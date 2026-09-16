@@ -360,13 +360,14 @@ export const resumePowerups = [
     rarity: 'epic',
     url: 'https://www.msg.com',
     bullets: [
-      'Led full-stack engineering for msg.com, supporting high-traffic consumer-facing platforms and digital experiences.',
-      'Introduced PHPUnit testing with Docker, establishing repeatable, containerized testing workflows.',
+      'Led full-stack engineering for MSG.com, a high-traffic WordPress-based consumer platform supporting Madison Square Garden\'s digital content and experiences.',
+      'Developed and maintained WordPress and PHP backend functionality integrated with React-based frontend applications, MySQL, AWS services, and content workflows.',
+      'Introduced PHPUnit testing with Docker, establishing repeatable, containerized testing workflows for PHP and WordPress development.',
       'Refactored backend systems to Doctrine ORM, improving code quality, maintainability, and testability using TDD practices.',
       'Enhanced search capabilities using AWS Elasticsearch, improving content discovery and performance.',
       'Developed a machine learning-based food recommendation system for the MSG venue app using Python, turicreate, and AWS Jupyter Notebooks.',
       'Built frontend features using React, Redux, and JavaScript ES6, supported by Jest unit testing.',
-      'Worked within a modern stack including WordPress, PHP 7, MySQL, AWS, React, and Redux.',
+      'Worked across the full application stack, including WordPress, PHP 7, MySQL, AWS, React, Redux, Elasticsearch, Docker, and PHPUnit.',
     ],
   },
 
@@ -412,7 +413,8 @@ export const resumePowerups = [
     url: 'https://www.ddbhealth.com',
     bullets: [
       'Developed interactive healthcare applications using Angular, TypeScript, Electron, and Node.js.',
-      'Delivered WordPress-based platforms and Veeva presentation systems for enterprise healthcare clients.',
+      'Developed and maintained WordPress-based websites and digital platforms for enterprise healthcare clients, integrating custom frontend functionality with CMS-managed content.',
+      'Delivered Veeva presentation systems and other interactive digital experiences for pharmaceutical and healthcare clients.',
     ],
   },
 
@@ -451,7 +453,7 @@ export const resumePowerups = [
     rarity: 'uncommon',
     url: 'https://www.gucci.com',
     bullets: [
-      'Built and maintained Gucci.com, mobile platforms, and a custom CMS using Ruby on Rails.',
+      'Built and maintained Gucci.com, mobile platforms, ecommerce experiences, and a custom CMS using Ruby on Rails.',
     ],
   },
 
@@ -487,7 +489,7 @@ export const resumePowerups = [
     rarity: 'uncommon',
     url: 'https://www.condenast.com',
     bullets: [
-      'Built interactive media experiences and authored technical specifications for editorial platforms.',
+      'Built interactive media experiences and authored technical specifications for large-scale editorial and content-driven platforms.',
     ],
   },
 
@@ -503,9 +505,9 @@ export const resumePowerups = [
     order: 36,
     iconKey: 'enterprise',
     rarity: 'rare',
-    detail: 'Earlier consulting and contract roles include Sundance Channel, CDM Group, DraftFCB, Arc90, Trimerous LLC, and multiple agencies.',
+    detail: 'Earlier consulting and contract roles include Sundance Channel, CDM Group, DraftFCB, Arc90, Trimerous LLC, and multiple digital agencies.',
     bullets: [
-      'Delivered large-scale web, ecommerce, and media platforms',
+      'Delivered WordPress and custom CMS solutions, large-scale web applications, ecommerce platforms, and interactive media experiences',
       'Multiple agencies and consulting engagements',
       'Foundational experience across diverse technology stacks and industries',
     ],
