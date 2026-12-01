@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Samurai Greg – The Quest for the Golden Résumé</title>
+<meta name="description" content="Scroll-driven story of Samurai Greg in seven chapters (Milestone 3 preview).">
+<meta name="theme-color" content="#07080b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+
+<div id="loader" role="status" aria-live="polite">
+  <div class="loader-inner">
+    <div class="loader-mark">侍</div>
+    <h2>SAMURAI GREG</h2>
+    <div class="bar"><i id="loadbar"></i></div>
+  </div>
+</div>
+
+<div id="scroller">
+  <div id="stage">
+
+    <!-- revealed when the katana slash splits the world apart (Phaser hand-off lands here in Milestone 4) -->
+    <section id="finale" aria-hidden="true">
+      <div class="finale-inner">
+        <div class="kicker">THE QUEST FOR THE GOLDEN RÉSUMÉ</div>
+        <h2>Enter the Game</h2>
+        <div class="tag">The story ends. The quest begins.</div>
+        <button id="enter" type="button" tabindex="-1">BEGIN THE QUEST</button>
+        <button id="replay" type="button" tabindex="-1">↺ Replay the story</button>
+        <small>Phaser game hand-off: Milestone 4</small>
+      </div>
+    </section>
+
+    <div id="scene">
+      <div id="world" class="world"></div>
+      <canvas id="mist"></canvas>
+      <div id="cutGlow"></div>
+      <div id="flash"></div>
+      <div id="veil"></div>
+      <canvas id="particles"></canvas>
+      <div id="vignette"></div>
+      <div id="burst"></div>
+    </div>
+
+    <!-- ================= UI (kept separate from the artwork) ================= -->
+    <div id="progress" aria-hidden="true"><i></i></div>
+
+    <header id="hero">
+      <div class="kicker">THE QUEST FOR THE GOLDEN RÉSUMÉ</div>
+      <h1>SAMURAI GREG</h1>
+      <div class="sub">Every legend begins with a single step.</div>
+    </header>
+    <div id="scrollcue" class="cue" aria-hidden="true"><span>Scroll to begin</span></div>
+    <div id="idlecue" class="cue" aria-hidden="true"><span>Keep scrolling</span></div>
+
+    <!--
+      Chapter copy: the wording below is the Milestone 2 story text plus placeholder résumé lines.
+      Final résumé/story wording to be agreed with Greg before Milestone 4.
+      data-in / data-out: story time (0–7) when the card enters and leaves.
+    -->
+    <section class="chapter" data-in="0.28" data-out="0.98">
+      <div class="numeral" aria-hidden="true">I</div>
+      <div class="kicker">Chapter I</div>
+      <h2 class="title">The Beginning</h2>
+      <div class="rule"></div>
+      <div class="place">Connecticut</div>
+      <p>In the quiet lands of Connecticut, a young warrior named Samurai Greg begins his journey.</p>
+      <ul class="dossier"><li>Origins</li><li>First lines of code</li></ul>
+    </section>
+    <section class="chapter" data-in="1.05" data-out="1.88">
+      <div class="numeral" aria-hidden="true">II</div>
+      <div class="kicker">Chapter II</div>
+      <h2 class="title">The Journey</h2>
+      <div class="rule"></div>
+      <div class="place">New York City</div>
+      <p>Samurai Greg travels to New York City, spending nearly two decades facing ever greater technological challenges.</p>
+      <ul class="dossier"><li>Nearly two decades</li><li>New York City</li></ul>
+    </section>
+    <section class="chapter chapter-mastery" data-in="1.95" data-out="2.9">
+      <div class="numeral" aria-hidden="true">III</div>
+      <div class="kicker">Chapter III</div>
+      <h2 class="title">Mastery</h2>
+      <div class="rule"></div>
+      <div class="place">Skills forged. Systems built.</div>
+      <p>Through countless battles he masters five disciplines.</p>
+      <ol class="skills">
+        <li>Frontend</li><li>Backend</li><li>Cloud</li><li>AI / ML</li><li>Enterprise</li>
+      </ol>
+    </section>
+    <section class="chapter" data-in="3.05" data-out="3.88">
+      <div class="numeral" aria-hidden="true">IV</div>
+      <div class="kicker">Chapter IV</div>
+      <h2 class="title">Darkness Falls</h2>
+      <div class="rule"></div>
+      <div class="place">The Demon Samurai rises</div>
+      <p>Darkness spreads across the digital realm. The Demon Samurai emerges and seals away the legendary Golden Résumé.</p>
+    </section>
+    <section class="chapter" data-in="4.2" data-out="4.92">
+      <div class="numeral" aria-hidden="true">V</div>
+      <div class="kicker">Chapter V</div>
+      <h2 class="title">The Crossroads</h2>
+      <div class="rule"></div>
+      <div class="place">A new path lies ahead</div>
+      <p>The darkness begins to lift. Samurai Greg reaches a crossroads, leaving the familiar path behind.</p>
+    </section>
+    <section class="chapter" data-in="5.3" data-out="6.02">
+      <div class="numeral" aria-hidden="true">VI</div>
+      <div class="kicker">Chapter VI</div>
+      <h2 class="title">The Final Quest</h2>
+      <div class="rule"></div>
+      <div class="place">The Golden Résumé awaits</div>
+      <p>In the distance the Golden Résumé glows, waiting to be reclaimed. The final quest begins.</p>
+    </section>
+    <section class="chapter chapter-final" data-in="6.06" data-out="6.33">
+      <div class="numeral" aria-hidden="true">VII</div>
+      <div class="kicker">Chapter VII</div>
+      <h2 class="title">Enter the Game</h2>
+      <div class="rule"></div>
+      <div class="place">Draw your sword</div>
+    </section>
+
+    <nav id="rail" aria-label="Story chapters">
+      <button type="button" data-go="0"><span>The Beginning</span></button>
+      <button type="button" data-go="1"><span>The Journey</span></button>
+      <button type="button" data-go="2"><span>Mastery</span></button>
+      <button type="button" data-go="3"><span>Darkness Falls</span></button>
+      <button type="button" data-go="4"><span>The Crossroads</span></button>
+      <button type="button" data-go="5"><span>The Final Quest</span></button>
+      <button type="button" data-go="6"><span>Enter the Game</span></button>
+    </nav>
+    <div id="scrollbar" aria-hidden="true"><i></i></div>
+    <div id="debug"></div>
+  </div>
+</div>
+
+<script src="js/manifest.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

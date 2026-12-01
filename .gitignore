@@ -39,3 +39,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Parallax source art (too large for GitHub); only parallax-demo and web-src are tracked
+parallax/*
+!parallax/parallax-demo/
+!parallax/web-src/
