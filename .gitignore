@@ -29,6 +29,9 @@ dist
 dist-ssr
 *.local
 
+# Local internal documentation and QA artifacts (never commit)
+/.private/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
