@@ -341,7 +341,9 @@ export function createParallaxEngine(root, options = {}) {
         const s = clamp(pxPerCanvasPx * Math.min(devicePixelRatio || 1, 2), 0.35, 1.25);
         if (Math.abs(s - scale) < 0.02) return;
         scale = s;
-        canvas.width = Math.round(box[2] * s); canvas.height = Math.round(box[3] * s);
+        const width = Math.round(box[2] * s), height = Math.round(box[3] * s);
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
         gl.viewport(0, 0, canvas.width, canvas.height);
       },
       render(phase, amp) {
@@ -443,7 +445,9 @@ export function createParallaxEngine(root, options = {}) {
     let shown = true;
     return {
       resize(w, h) {
-        canvas.width = Math.max(64, Math.round(w * 0.38)); canvas.height = Math.max(36, Math.round(h * 0.38));
+        const width = Math.max(64, Math.round(w * 0.38)), height = Math.max(36, Math.round(h * 0.38));
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform1f(u.aspect, w / h);
       },
@@ -622,9 +626,13 @@ export function createParallaxEngine(root, options = {}) {
   // =====================================================================================================
   // Layout
   // =====================================================================================================
-  let vw, vh, artW, artH, maxShift, narrow;
+  let vw, vh, artW, artH, maxShift, narrow, pixelRatio;
+  let viewportDirty = true;
   function layout() {
-    vw = root.clientWidth; vh = root.clientHeight;
+    const width = root.clientWidth, height = root.clientHeight;
+    const dpr = devicePixelRatio || 1;
+    if (!width || !height || width === vw && height === vh && dpr === pixelRatio) return false;
+    vw = width; vh = height; pixelRatio = dpr;
     const cover = Math.max(vw / CW, vh / CH) * OVERSCAN;
     artW = CW * cover; artH = CH * cover;
     maxShift = Math.max(0, (artW - vw) / 2);
@@ -633,6 +641,7 @@ export function createParallaxEngine(root, options = {}) {
     if (mist) mist.resize(vw, vh);
     sizeParticles();
     sizeScrollbar();
+    return true;
   }
 
   // =====================================================================================================
@@ -765,6 +774,12 @@ export function createParallaxEngine(root, options = {}) {
   const SCROLL_STRIKES = [3.0, 3.22, 3.45];
 
   function frame(time) {
+    // ResizeObserver runs after rAF. Reallocate backing stores only in the frame
+    // that also redraws them and updates the camera, never between painted frames.
+    if (viewportDirty || pixelRatio !== (devicePixelRatio || 1)) {
+      viewportDirty = false;
+      if (layout()) { endDrag(); nav.release(); }
+    }
     const dtMs = Math.min(100, time - lastFrame || 16); lastFrame = time;
     const dt = dtMs / 1000;
     nav.update(dtMs, time);
@@ -1204,7 +1219,9 @@ export function createParallaxEngine(root, options = {}) {
   })();
   function sizeParticles() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    cv.width = vw * dpr; cv.height = vh * dpr;
+    const width = Math.round(vw * dpr), height = Math.round(vh * dpr);
+    if (cv.width !== width) cv.width = width;
+    if (cv.height !== height) cv.height = height;
     cv.style.width = vw + "px"; cv.style.height = vh + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const n = reduceMotion ? 0 : Math.round(clamp(vw / 42, 14, 40));
@@ -1274,8 +1291,12 @@ export function createParallaxEngine(root, options = {}) {
     if (running) loop.resume(); else loop.pause();
     nav.release();
   }
-  const resize = new ResizeObserver(() => { if (!destroyed) { layout(); endDrag(); nav.release(); } });
+  const invalidateViewport = () => { viewportDirty = true; };
+  const resize = new ResizeObserver(invalidateViewport);
   resize.observe(root); cleanup.push(() => resize.disconnect());
+  listen(window, "resize", invalidateViewport);
+  if (window.visualViewport) listen(window.visualViewport, "resize", invalidateViewport);
+  listen(document, "fullscreenchange", invalidateViewport);
   const observer = new IntersectionObserver(entries => { intersecting = entries[0].isIntersecting; sync(); }, { threshold: 0 });
   observer.observe(root); cleanup.push(() => observer.disconnect());
   listen(document, "visibilitychange", () => { visible = !document.hidden; sync(); });
@@ -1292,6 +1313,7 @@ export function createParallaxEngine(root, options = {}) {
     setReducedMotion,
     render(t, sq = 0, ms = 16000) {
       loop.pause(); root.classList.add("sg-paused", "sg-deterministic");
+      viewportDirty = true;
       nav.setProgress(t); prevT = t; nav.lastScrollAt = performance.now(); seq = sq; seqDir = t >= SEQ_AT ? 1 : -1;
       lastFrame = ms; frame(ms); seq = sq; lastFrame = ms; frame(ms);
     },
