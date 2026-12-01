@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import CinematicHome from './components/CinematicHome.jsx';
 import Home from './components/Home.jsx';
 import GameContainer from './components/GameContainer.jsx';
 import ContactPage from './components/ContactPage.jsx';
@@ -24,7 +25,7 @@ function App() {
       <SeoRouteEffects />
       <Routes>
         {import.meta.env.DEV && <Route path="/intro-preview" element={<Suspense fallback={<p>Loading preview…</p>}><IntroPreview /></Suspense>} />}
-        <Route path="/" element={<GameContainer />} />
+        <Route path="/" element={import.meta.env.VITE_PARALLAX_INTRO === 'true' ? <CinematicHome /> : <GameContainer />} />
         <Route path="/home" element={<Home />} />
         <Route path="/resume" element={<ResumePage />} />
         <Route path="/contact" element={<ContactPage />} />

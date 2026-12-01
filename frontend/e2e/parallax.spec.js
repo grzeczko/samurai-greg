@@ -112,7 +112,7 @@ test('existing home, resume, contact, and gameplay routes', async ({ page, isMob
   await page.route('**/api/**', route => route.fulfill({ json: { data: [] } }));
   for (const route of ['/home', '/resume', '/contact', '/']) {
     await page.goto(route); await expect(page.locator('body')).not.toBeEmpty();
-    await expect(page.locator('.sg-parallax')).toHaveCount(0);
+    await expect(page.locator('.sg-parallax')).toHaveCount(route === '/' ? 1 : 0);
     if (route === '/contact') { await expect(page.locator('form')).toBeVisible(); }
     if (route === '/') await expect(page.locator('#phaser-container canvas')).toBeVisible();
   }

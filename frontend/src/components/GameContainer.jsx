@@ -7,6 +7,7 @@ import { eventBridge } from '../game/events.js';
 import { resumePowerups } from '../data/resumePowerups.js';
 import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
 import GameHeader from './GameHeader.jsx';
+import ShareQuestBar from './ShareQuestBar.jsx';
 import MobileRotatePrompt from './MobileRotatePrompt.jsx';
 import MobileTouchControls from './MobileTouchControls.jsx';
 import ObjectiveScreen from './ObjectiveScreen.jsx';
@@ -161,7 +162,7 @@ const EMPTY_RECORD_STATE = {
   error: '',
 };
 
-export default function GameContainer() {
+export default function GameContainer({ integrated = false, onReplayIntro }) {
   const gameInstanceRef = useRef(null);
   const gameAreaRef = useRef(null);
   const gameFrameRef = useRef(null);
@@ -275,7 +276,7 @@ export default function GameContainer() {
   }, [isMobileGameDevice, isLandscape]);
 
   useEffect(() => {
-    const lockViewport = isMobileGameDevice && gamePhase !== 'title';
+    const lockViewport = !integrated && isMobileGameDevice && gamePhase !== 'title';
     document.documentElement.classList.toggle('game-mobile-viewport-lock', lockViewport);
     document.body.classList.toggle('game-mobile-viewport-lock', lockViewport);
 
@@ -287,7 +288,7 @@ export default function GameContainer() {
       document.documentElement.classList.remove('game-mobile-viewport-lock');
       document.body.classList.remove('game-mobile-viewport-lock');
     };
-  }, [gamePhase, isMobileGameDevice]);
+  }, [gamePhase, isMobileGameDevice, integrated]);
 
   useEffect(() => {
     const keyboard = gameInstanceRef.current?.input?.keyboard;
@@ -311,8 +312,32 @@ export default function GameContainer() {
     return undefined;
   }, [gamePhase]);
 
+  useEffect(() => {
+    if (!integrated) return;
+    const syncKeyboard = () => {
+      const keyboard = gameInstanceRef.current?.input?.keyboard;
+      if (!keyboard) return;
+      const area = gameAreaRef.current;
+      const focused = area === document.activeElement || (document.activeElement?.tagName === 'CANVAS' && area?.contains(document.activeElement));
+      const box = area?.getBoundingClientRect();
+      const enabled = focused && box?.bottom > 64 && box?.top < window.innerHeight && gamePhase !== 'complete';
+      keyboard.enabled = !!enabled;
+      if (enabled) keyboard.addCapture?.(GAMEPLAY_CAPTURE_KEYS);
+      else keyboard.removeCapture?.(GAMEPLAY_CAPTURE_KEYS);
+    };
+    document.addEventListener('focusin', syncKeyboard);
+    window.addEventListener('scroll', syncKeyboard, { passive: true });
+    const timer = window.setInterval(syncKeyboard, 250);
+    syncKeyboard();
+    return () => {
+      document.removeEventListener('focusin', syncKeyboard);
+      window.removeEventListener('scroll', syncKeyboard);
+      window.clearInterval(timer);
+    };
+  }, [integrated, gamePhase]);
+
   const focusGameArea = useCallback(() => {
-    if (mobileDeviceRef.current) {
+    if (mobileDeviceRef.current && !integrated) {
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     } else {
       gameAreaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -321,7 +346,7 @@ export default function GameContainer() {
     window.requestAnimationFrame(() => {
       gameAreaRef.current?.focus({ preventScroll: true });
     });
-  }, []);
+  }, [integrated]);
 
   const getLevelScene = useCallback(() => {
     const levelScene = gameInstanceRef.current?.scene.getScene('Level1');
@@ -722,15 +747,23 @@ export default function GameContainer() {
     isMobileGameDevice ? 'game-shell--mobile' : 'game-shell--desktop',
     isLandscape ? 'game-shell--landscape' : 'game-shell--portrait',
     `game-phase-${gamePhase}`,
+    integrated ? 'game-shell--integrated' : '',
   ].join(' ');
 
   return (
     <div className={shellClasses}>
-      <GameHeader
+      {!integrated && <GameHeader
         onActionHover={handleHeroActionHover}
         onActionPress={handleHeroActionPress}
         onPressStart={handleHeroPressStart}
-      />
+      />}
+      {integrated && (
+        <div className="quest-entry">
+          <button onClick={handleHeroPressStart}>Press Start</button>
+          <button onClick={onReplayIntro}>Replay Intro</button>
+          <p>Begin the interactive résumé quest</p>
+        </div>
+      )}
 
       <main className="game-shell__main px-4 pb-10 sm:px-6 lg:pb-14">
         <section aria-label="Interactive portfolio summary" className="sr-only">
@@ -743,6 +776,10 @@ export default function GameContainer() {
         </section>
 
         <section
+          onPointerDownCapture={integrated ? event => {
+            if (event.target.tagName === 'CANVAS') gameAreaRef.current?.focus({ preventScroll: true });
+          } : undefined}
+          id="quest-game"
           ref={gameAreaRef}
           tabIndex={-1}
           aria-label="Samurai Greg Phaser game"
@@ -863,6 +900,7 @@ export default function GameContainer() {
           </div>
         </section>
       </main>
+      {integrated && <ShareQuestBar onActionHover={handleHeroActionHover} onActionPress={handleHeroActionPress} />}
       <footer aria-label="Site footer" className="border-t border-white/10 py-6 text-center text-sm text-gray-400">
         Built with <a href="https://phaser.io" target="_blank" rel="noreferrer" className="text-cyan-300 hover:text-cyan-200 font-semibold">Phaser 4</a>
         <span className="mx-2 text-gray-500">|</span>

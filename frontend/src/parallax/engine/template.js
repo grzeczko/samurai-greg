@@ -115,6 +115,6 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
       <button type="button" data-go="6"><span>Enter the Game</span></button>
     </nav>
     <div data-sg="scrollbar" aria-hidden="true"><i></i></div>
-    <div data-sg="debug"></div>
+    ${import.meta.env.DEV ? '<div data-sg="debug"></div>' : ''}
   </div>
 </div>`;

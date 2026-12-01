@@ -4,6 +4,10 @@ import { createNavigation } from "./navigation.js";
 import { createLoop } from "./lifecycle.js";
 export function createParallaxEngine(root, options = {}) {
   root.innerHTML = template;
+  if (options.integrated) {
+    root.querySelector('[data-sg="hero"]').replaceChildren();
+    root.querySelector('[data-sg="finale"] small').remove();
+  }
   const cleanup = [], images = new Set(), contexts = new Map(), timers = new Set();
   let destroyed = false, active = true, visible = !document.hidden, intersecting = true;
   let readyDone = false, completed = false, lastChapter = -1;
@@ -14,7 +18,7 @@ export function createParallaxEngine(root, options = {}) {
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); if (!destroyed) fn(); }, ms); timers.add(id); };
   const image = () => { const img = new Image(); images.add(img); img.dataset.sgOwned = "true"; return img; };
   let seed = options.seed ?? 12345;
-  const random = options.debug ? () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; } : Math.random;
+  const random = import.meta.env.DEV && options.debug ? () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; } : Math.random;
   const gradientId = `sg-smear-${crypto.randomUUID()}`;
   function resource(gl, type, ...args) {
     const object = gl[`create${type}`](...args);
@@ -689,10 +693,10 @@ export function createParallaxEngine(root, options = {}) {
   const enterBtn = $("enter"), replayBtn = $("replay");
   const skip = document.createElement("button");
   skip.className = "sg-skip"; skip.type = "button"; skip.textContent = "Skip Intro / Play Game";
-  listen(skip, "click", () => options.onEnterGame?.()); root.appendChild(skip);
+  listen(skip, "click", () => options.onEnterGame?.()); if (!options.integrated) root.appendChild(skip);
   listen(enterBtn, "click", () => { options.onEnterGame?.(); });   // Phaser hand-off (Milestone 4)
   listen(replayBtn, "click", () => { nav.play = null; nav.stop = 0; seq = 0; nav.target = nav.current = 0; });
-  if (options.debug) debug.style.display = "block";
+  if (import.meta.env.DEV && options.debug) debug.style.display = "block";
 
   // story scrollbar: drag the thumb or click the track to scrub; the scene eases toward it like the wheel.
   // The last stretch of the track is the katana sequence, which plays on its own once the story reaches it.
@@ -923,7 +927,7 @@ export function createParallaxEngine(root, options = {}) {
     const idleFor = performance.now() - nav.lastScrollAt;
     idleCue.classList.toggle("show", idleFor > 6000 && t > 0.4 && t < 6.1 && !document.hidden);
 
-    if (debug.style.display === "block") debug.textContent = `t=${t.toFixed(2)} storm=${storm.toFixed(2)} w5=${toW5.toFixed(2)} w6=${toW6.toFixed(2)} glow=${glow.toFixed(2)} ready=${ready.toFixed(2)} seq=${seq.toFixed(2)}`;
+    if (import.meta.env.DEV && debug.style.display === "block") debug.textContent = `t=${t.toFixed(2)} storm=${storm.toFixed(2)} w5=${toW5.toFixed(2)} w6=${toW6.toFixed(2)} glow=${glow.toFixed(2)} ready=${ready.toFixed(2)} seq=${seq.toFixed(2)}`;
 
     drawParticles(time, t, storm, toW6, ready, seq);
     options.onProgress?.(t, active);

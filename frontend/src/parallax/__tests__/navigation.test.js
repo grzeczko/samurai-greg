@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { captureDecision, createNavigation, mapProgress, nearestStop, STOPS } from '../engine/navigation.js';
+import { captureDecision, captureGeometry, createNavigation, mapProgress, nearestStop, STOPS } from '../engine/navigation.js';
 import { createLoop } from '../engine/lifecycle.js';
 
 const decision = override => captureDecision({ active: true, progress: 3, complete: false, delta: 20, ...override });
@@ -54,5 +54,13 @@ describe('animation loop ownership', () => {
     const clock = { requestAnimationFrame: vi.fn(() => 1), cancelAnimationFrame: vi.fn() };
     const loop = createLoop(() => loop.pause(), clock); loop.resume(); clock.requestAnimationFrame.mock.calls[0][0](16);
     expect(clock.requestAnimationFrame).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('persistent navigation viewport geometry', () => {
+  it('aligns below the header and releases when less than half is visible', () => {
+    expect(captureGeometry({ top: 64, bottom: 900 }, 836, 900, 64)).toEqual({ visible: true, aligned: true });
+    expect(captureGeometry({ top: -500, bottom: 336 }, 836, 900, 64)).toEqual({ visible: false, aligned: false });
+    expect(captureGeometry({ top: 100, bottom: 936 }, 836, 900, 64)).toEqual({ visible: true, aligned: false });
   });
 });

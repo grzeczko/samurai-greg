@@ -12,6 +12,12 @@ export function captureDecision({ active, progress, complete, delta, excluded = 
   return 'captured';
 }
 
+export function captureGeometry(box, containerHeight, viewportHeight, inset = 0) {
+  const height = Math.min(containerHeight, viewportHeight - inset);
+  const shown = Math.min(box.bottom, viewportHeight) - Math.max(box.top, inset);
+  return { visible: shown >= height * .5, aligned: Math.abs(box.top - inset) <= 1 };
+}
+
 export function createNavigation(root, config) {
   const cleanup = [];
   let destroyed = false, touch = null, pausedAt = null;
@@ -59,10 +65,10 @@ export function createNavigation(root, config) {
   }
   function alignForCapture() {
     const box = root.getBoundingClientRect();
-    const height = Math.min(root.clientHeight, window.innerHeight);
-    const shown = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0);
-    if (shown < height * .5) { n.release(); return false; }
-    if (Math.abs(box.top) > 1) root.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const inset = parseFloat(getComputedStyle(root).scrollMarginTop) || 0;
+    const geometry = captureGeometry(box, root.clientHeight, window.innerHeight, inset);
+    if (!geometry.visible) { n.release(); return false; }
+    if (!geometry.aligned) root.scrollIntoView({ block: 'start', behavior: 'instant' });
     return true;
   }
   listen('wheel', e => {
