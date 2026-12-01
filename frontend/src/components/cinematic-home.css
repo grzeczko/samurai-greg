@@ -10,7 +10,9 @@
 .portfolio-intro .sg-skip { display: none; }
 .intro-loading { height: 100%; background: #090c10; padding: 2rem; }
 .portfolio-opening { position: absolute; z-index: 55; inset: 0; padding: clamp(20px, 4vh, 50px) 32px; pointer-events: none; background: linear-gradient(90deg, #070a10c9, #070a1055 45%, transparent 80%); }
-.portfolio-opening[hidden] { display: none; }
+.portfolio-opening--past { background: none !important; }
+.portfolio-opening--past > :not(h1) { display: none; }
+.portfolio-opening--past h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .portfolio-opening h1 { font-family: 'SG Cinzel', Georgia, serif; font-size: clamp(36px, 5vw, 76px); line-height: 1.1; letter-spacing: .08em; margin: 12px 0; max-width: 650px; text-shadow: 0 2px 20px #000; }
 .portfolio-experience { color: #e2a453; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; }
 .portfolio-quest { font: italic clamp(18px, 2vw, 26px) Georgia, serif; color: #e6ccb1; }
@@ -92,3 +94,50 @@
 }
 .quest-audio-gesture { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; padding: 4px 12px; background: #090c10f5; border: 1px solid #e2a45370; font-size: 12px; }
 .quest-audio-gesture button { min-height: 44px; margin-left: 8px; text-decoration: underline; color: #e2a453; cursor: pointer; }
+
+.portfolio-name { color: #fff2d8; font-family: "SG Inter", system-ui, sans-serif; font-size: clamp(20px, 2.1vw, 32px); font-weight: 650; letter-spacing: .02em; }
+.portfolio-opening .portfolio-experience { color: #ffc479; }
+.portfolio-identity { margin-top: 20px; }
+.portfolio-identity nav { column-gap: 16px; }
+.portfolio-footer { border-top: 1px solid #e2a45330; padding: 24px 16px 16px; }
+.portfolio-footer .game-header__share-shell { margin: 0 auto; }
+.portfolio-attribution { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; color: #d1c4b1; font-size: .875rem; }
+.portfolio-attribution a { display: inline-flex; align-items: center; min-height: 44px; color: #ffc479; text-decoration: underline; text-underline-offset: .25em; }
+.portfolio-nav { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+.portfolio-nav a, .portfolio-nav button { white-space: nowrap; }
+.portfolio-nav a:focus-visible, .portfolio-nav button:focus-visible { outline-offset: -3px; }
+.cinematic-home .sg-parallax .cue span { color: #fff0d8; text-shadow: 0 1px 8px #000, 0 0 4px #000; }
+.cinematic-home .sg-parallax:focus-visible { outline: 2px solid #ffc479; }
+.cinematic-home .sg-parallax .dossier { color: #ddcdb3; }
+dialog.quest-leave { margin: auto; max-width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; color: inherit; overflow: auto; }
+dialog.quest-leave::backdrop { background: #030508db; }
+@media (min-width: 701px) {
+  .portfolio-nav { padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(28px, env(safe-area-inset-right)); }
+  .cinematic-home .sg-parallax [data-sg="rail"] { gap: 0; right: max(14px, env(safe-area-inset-right)); }
+  .cinematic-home .sg-parallax [data-sg="rail"] button { min-height: 32px; min-width: 32px; }
+}
+@media (max-width: 600px) {
+  .portfolio-nav nav { gap: clamp(4px, 1.7vw, 10px); }
+  .portfolio-nav button { max-width: none; }
+  .portfolio-opening h1 { font-size: clamp(28px, 9vw, 38px); }
+  .portfolio-identity { margin-top: 14px; }
+  .portfolio-identity nav { gap: 0 12px; margin-top: 4px; }
+  .portfolio-identity nav[aria-label="Résumé downloads"] { max-width: none; }
+}
+@media (max-width: 350px) {
+  .portfolio-nav { padding-inline: 6px; gap: 0; }
+  .portfolio-nav nav { gap: 5px; }
+  .portfolio-nav a, .portfolio-nav button { font-size: 10px; }
+  .portfolio-nav button { padding-inline: 4px; }
+  .cinematic-home .sg-parallax [data-sg="rail"] button { width: 40px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .portfolio-opening .portfolio-name { font-size: 20px; }
+  .portfolio-opening .portfolio-identity { margin-top: 0; }
+  .cinematic-home .sg-parallax .chapter p { display: block; font-size: .8rem; line-height: 1.4; }
+  .cinematic-home .sg-parallax .numeral { display: none; }
+  .cinematic-home .sg-parallax .chapter { bottom: max(12px, env(safe-area-inset-bottom)); padding: 10px 14px; }
+  .cinematic-home .sg-parallax .chapter .place { font-size: 16px; margin-top: 5px; }
+  .cinematic-home .sg-parallax .skills { gap: 3px 6px; margin-top: 6px; }
+  .cinematic-home .sg-parallax .skills li { font-size: 10px; letter-spacing: .08em; gap: 4px; }
+}

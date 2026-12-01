@@ -863,6 +863,8 @@ export default function GameContainer({ integrated = false, active = true, onRep
     integrated ? 'game-shell--integrated' : '',
   ].join(' ');
 
+  const GameContent = integrated ? "div" : "main";
+
   return (
     <div className={shellClasses} data-game-active={integrated ? active && !isPauseMenuOpen && !isHallOfFameOpen : undefined}
       onPointerDownCapture={event => {
@@ -890,7 +892,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
         </nav>
       </div>}
 
-      <main className="game-shell__main px-4 pb-10 sm:px-6 lg:pb-14">
+      <GameContent className="game-shell__main px-4 pb-10 sm:px-6 lg:pb-14">
         <section aria-label="Interactive portfolio summary" className="sr-only">
           <h2>Interactive software engineer portfolio</h2>
           <p>
@@ -922,8 +924,8 @@ export default function GameContainer({ integrated = false, active = true, onRep
             <div
               ref={gameFrameRef}
               className="game-stage-shell__frame relative aspect-[1024/600] w-full overflow-hidden bg-black"
-              role="img"
-              aria-label="Playable Samurai Greg portfolio game canvas"
+              role="group"
+              aria-label="Samurai Greg game stage"
             >
               {!gameBootError && <div id="phaser-container" className="h-full w-full bg-black" aria-hidden="true" />}
               {gameBootError && (
@@ -1034,7 +1036,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
             </aside>
           </div>
         </section>
-      </main>
+      </GameContent>
       {!integrated && <footer aria-label="Site footer" className="border-t border-white/10 py-6 text-center text-sm text-gray-400">
         Built with <a href="https://phaser.io" target="_blank" rel="noreferrer" className="text-cyan-300 hover:text-cyan-200 font-semibold">Phaser 4</a>
         <span className="mx-2 text-gray-500">|</span>

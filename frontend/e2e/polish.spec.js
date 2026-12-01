@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+import { beginQuest, mockGameApi, observeExperiences } from './helpers/experience.js';
+
+test('portfolio and chapter content fit compact and zoomed viewports', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await observeExperiences(page);
+  await page.goto('/');
+  await page.waitForFunction(() => window.__testIntro?.getState().ready);
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'SG Samurai Greg, replay the story' })).toBeVisible();
+  await expect(page.locator('.portfolio-name')).toHaveText('Gregory Rzeczko');
+  for (const [width, height] of [[320, 720], [360, 800], [768, 1024], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.evaluate(() => window.__testIntro.render(3.72, 0, 3000));
+    await expect(page.getByRole('button', { name: 'Darkness Falls' })).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByRole('heading', { name: 'Darkness Falls' })).toBeVisible();
+    await expect(page.locator('.chapter.on p')).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'The Journey' })).toHaveCount(0);
+    await page.evaluate(() => window.__testIntro.render(0, 0, 3000));
+  }
+});
+
+test('finale removes invisible chapter controls from the tab order and replay restores them', async ({ page }) => {
+  await observeExperiences(page);
+  await page.goto('/');
+  await page.waitForFunction(() => window.__testIntro?.getState().ready);
+  await page.getByRole('button', { name: 'Enter the Game', exact: true }).focus();
+  await page.evaluate(() => window.__testIntro.render(6.4, 1, 5000));
+  await expect(page.getByRole('navigation', { name: 'Story chapters' })).toHaveCount(0);
+  await expect(page.locator('.sg-parallax')).toBeFocused();
+  await page.getByRole('link', { name: 'SG Samurai Greg, replay the story' }).click();
+  await page.evaluate(() => window.__testIntro.resume());
+  await expect(page.getByRole('navigation', { name: 'Story chapters' })).toBeVisible();
+});
+
+test('quest departure dialog isolates keyboard focus and Escape keeps the quest', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 844, height: 390 });
+  await observeExperiences(page);
+  await mockGameApi(page);
+  await page.goto('/');
+  await beginQuest(page);
+  await page.getByRole('link', { name: 'View Resume' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByRole('button', { name: 'Keep playing' })).toBeFocused();
+  await page.locator('.portfolio-mark').evaluate(link => link.focus());
+  await expect(dialog.getByRole('button', { name: 'Keep playing' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#quest-game')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(true);
+});

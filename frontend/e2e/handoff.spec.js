@@ -203,10 +203,12 @@ test('keyboard and mobile controls retain ownership, rotation and manual pause',
   await expect(page.locator('#quest-game')).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.__testGame.input.keyboard.enabled)).toBe(true);
   if (!isMobile) {
+    // The first move can leave the player beside a platform, with rightward
+    // movement blocked by collision. Verify resumed input into open space.
     const resumedX = await page.evaluate(() => window.__testGame.scene.keys.Level1.player.getSprite().x);
-    await page.keyboard.down('ArrowRight');
-    await expect.poll(() => page.evaluate(() => window.__testGame.scene.keys.Level1.player.getSprite().x)).toBeGreaterThan(resumedX);
-    await page.keyboard.up('ArrowRight');
+    await page.keyboard.down('ArrowLeft');
+    await expect.poll(() => page.evaluate(() => window.__testGame.scene.keys.Level1.player.getSprite().x)).toBeLessThan(resumedX);
+    await page.keyboard.up('ArrowLeft');
   }
 });
 

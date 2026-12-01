@@ -260,9 +260,9 @@ export default function ContactForm() {
               <Mail size={18} aria-hidden="true" />
               <p className="text-xs font-bold uppercase tracking-[0.28em]">Samurai Greg Contact</p>
             </div>
-            <h2 id="contact-heading" className="contact-quest-panel__title mt-3 text-[clamp(2rem,4vw,3.4rem)] font-black uppercase leading-[0.95] tracking-[0.08em] text-white">
+            <h1 id="contact-heading" className="contact-quest-panel__title mt-3 text-[clamp(2rem,4vw,3.4rem)] font-black uppercase leading-[0.95] tracking-[0.08em] text-white">
               Contact Gregory
-            </h2>
+            </h1>
             <p className="contact-quest-panel__subtitle mt-3 max-w-2xl text-balance text-base italic leading-relaxed text-amber-100/82 sm:text-lg">
               Send a message without leaving the quest
             </p>

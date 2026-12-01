@@ -570,7 +570,7 @@ export function createParallaxEngine(root, options = {}) {
         d.appendChild(windEl);
       } else d.appendChild(inner);
       s.appendChild(d);
-      const rec = { el: d, inner, depth: l.depth, windEl, wind: l.wind };
+      const rec = { el: d, inner, set, depth: l.depth, windEl, wind: l.wind };
       if (l.fx) { FX[l.fx](inner, l); }
       else if (l.group) { rec.parts = GROUPS[l.group](inner, first); }
       else {
@@ -591,7 +591,7 @@ export function createParallaxEngine(root, options = {}) {
       }
       if (l.blend) d.style.mixBlendMode = l.blend;
       if (l.soft) { rec.o = l.soft; inner.classList.add("soft"); }
-      if (l.drift && !reduceMotion) {
+      if (l.drift) {
         const [dx, dy, dur, o0] = l.drift;
         inner.classList.add("drift");
         inner.style.setProperty("--dx", dx + "%"); inner.style.setProperty("--dy", dy + "%");
@@ -684,6 +684,7 @@ export function createParallaxEngine(root, options = {}) {
     let i = 0;
     title.innerHTML = title.textContent.trim().split(/\s+/).map(w =>
       `<span class="word">${[...w].map(ch => `<span class="ch" aria-hidden="true" style="--i:${i++}">${ch}</span>`).join("")}</span>`).join(" ");
+    c.setAttribute("aria-hidden", "true");
     return { el: c, a: +c.dataset.in, b: +c.dataset.out, on: false };
   });
   const skillItems = [...root.querySelectorAll(".skills li")];
@@ -752,7 +753,7 @@ export function createParallaxEngine(root, options = {}) {
   // =====================================================================================================
   // Frame
   // =====================================================================================================
-  let lastFrame = 0, lastT = 0, flashT = 0, nextIdleFlash = 0, shakeT = 0;
+  let lastFrame = 0, lastT = 0, flashT = 0, nextIdleFlash = 0, lastStrike = -Infinity, shakeT = 0;
   // layers placed by the story code below rather than by the generic camera pass
   const MANAGED = new Set(["mountains", "nyc", "nycLights", "fogValley", "fog1", "icons", "storm", "demon",
     "shade1", "lanternGlow", "s6resume", "s6glow", "shade6", "greg", "shadow", "swing1", "swing2", "swing3", "swing4", "swing5",
@@ -760,6 +761,7 @@ export function createParallaxEngine(root, options = {}) {
   const windIds = order.filter(id => L[id].wind);
   let prevT = 0, scrollWind = 0, windTravel = 0, fogClock = 0;
   const vignetteEl = $("vignette"), particlesEl = $("particles");
+  const setVisible = {};
   const SCROLL_STRIKES = [3.0, 3.22, 3.45];
 
   function frame(time) {
@@ -772,12 +774,7 @@ export function createParallaxEngine(root, options = {}) {
     const vel = dt > 0 ? (t - prevT) / dt : 0;  prevT = t;          // story units / s
     scrollWind = lerp(scrollWind, clamp(Math.abs(vel) / 1.5), 1 - Math.exp(-dt * 4));
     windTravel += Math.abs(vel) * dt * 0.6;                         // gusts push the sky on a little further
-    if (!reduceMotion) for (const id of windIds) {
-      const r = L[id];
-      let off = r.wind * (t + windTravel);
-      off = ((off + 1) % 2 + 2) % 2 - 1;                             // mirrored pattern repeats every 2 widths
-      S(r.windEl, "transform", `translate3d(${(off * 100).toFixed(3)}%, 0, 0)`);
-    }
+
 
     // ---- katana sequence clock ----
     if (t >= SEQ_AT) seqDir = 1; else if (t < SEQ_BACK) seqDir = -1;
@@ -802,7 +799,16 @@ export function createParallaxEngine(root, options = {}) {
 
     // narrow screens can't show the whole canvas: follow Greg, swing left to the Scene 3 icons, then the résumé
     const toIcons = er(t, 1.75, 2.1) * (1 - er(t, 2.85, 3.15));
-    const focus = lerp(FOCUS_X, FOCUS_X_QUEST, er(t, 4.95, 5.6));
+    let focus = lerp(FOCUS_X, FOCUS_X_QUEST, er(t, 4.95, 5.6));
+    if (options.integrated && vw / vh < 1) {
+      // Reframe the phone crop between focal subjects without changing the desktop camera.
+      const opening = 1 - er(t, 0.08, 0.58);
+      const waterfall = er(t, 0.14, 0.55) * (1 - er(t, 0.58, 1.32));
+      const demonFocus = er(t, 2.98, 3.65) * (1 - er(t, 3.82, 4.44));
+      focus = lerp(focus, 0.51, opening);
+      focus = lerp(focus, 0.35, waterfall);
+      focus = lerp(focus, 0.33, demonFocus);
+    }
     const cGreg = 0.5 - (0.5 - focus) * narrow;                  // centre of the frame, as a fraction of the art
     // the icon row spans ICON_ROW of the art: frame it whole if it fits, otherwise follow the icon being lit
     const vf = vw / artW, [r0, r1] = ICON_ROW;
@@ -832,20 +838,29 @@ export function createParallaxEngine(root, options = {}) {
     S(setEls.w6, "visibility", toW6 <= 0 ? "hidden" : "visible");
     // a hidden world is taken out of rendering entirely: its fog animations would otherwise keep dozens of
     // full-screen GPU layers alive, and on large screens the compositor starts dropping tiles (flicker)
-    for (const set of ["w1", "w5", "w6"]) S(setEls[set], "display", setEls[set].style.visibility === "hidden" ? "none" : "");
+    for (const set of ["w1", "w5", "w6", "char"]) {
+      setVisible[set] = setEls[set].style.visibility !== "hidden";
+      S(setEls[set], "display", setVisible[set] ? "" : "none");
+    }
     S(setEls.w5, "transform", `scale(${(1 + 0.06 * (1 - toW5)).toFixed(4)})`);
     S(setEls.w6, "transform", `scale(${(1 + 0.06 * (1 - toW6)).toFixed(4)})`);
     S(setEls.w1, "transform", `scale(${(1 + 0.05 * toW5).toFixed(4)})`);
 
-    for (const id of order) if (!MANAGED.has(id)) place(id, camI, { o: L[id].o ?? 1 });
+    for (const id of order) {
+      if (setVisible[L[id].set] && !MANAGED.has(id)) place(id, camI, { o: L[id].o ?? 1 });
+    }
 
     // ---- lightning ----
-    if (toW5 < 1 && !reduceMotion) {
-      for (const s of SCROLL_STRIKES) if ((lastT < s && t >= s) || (lastT > s && t <= s)) flashT = 1;
-      if (storm > 0.6 && time > nextIdleFlash) { flashT = Math.max(flashT, 0.5 + random() * 0.5); nextIdleFlash = time + 2400 + random() * 4500; }
+    if (toW5 < 1 && !reduceMotion && time - lastStrike >= 400) {
+      const crossed = SCROLL_STRIKES.some(s => (lastT < s && t >= s) || (lastT > s && t <= s));
+      if (crossed || (storm > 0.6 && time > nextIdleFlash)) {
+        flashT = crossed ? 1 : 0.5 + random() * 0.5;
+        lastStrike = time;
+        nextIdleFlash = time + 2400 + random() * 4500;
+      }
     }
     flashT *= Math.exp(-dt * 9);
-    const fl = flashT > 0.02 ? flashT * (0.7 + 0.3 * Math.sin(time / 18)) : 0;
+    const fl = flashT > 0.02 ? flashT : 0;
 
     // ---- S1–S4 world ----
     if (toW5 < 1) {
@@ -875,6 +890,13 @@ export function createParallaxEngine(root, options = {}) {
       // lantern flame: organic flicker, harder in the wind
       const gust = noise(time / 260, 1) * (0.25 + storm * 0.35);
       place("lanternGlow", camI, { o: reduceMotion ? 0.9 : clamp(0.62 + 0.38 * noise(time / 140, 2) - gust * 0.3) });
+    }
+    if (!reduceMotion) for (const id of windIds) {
+      const r = L[id];
+      if (!setVisible[r.set] || r.el.style.visibility === "hidden") continue;
+      let off = r.wind * (t + windTravel);
+      off = ((off + 1) % 2 + 2) % 2 - 1;                             // mirrored pattern repeats every 2 widths
+      S(r.windEl, "transform", `translate3d(${(off * 100).toFixed(3)}%, 0, 0)`);
     }
     S(flash, "opacity", (fl * storm).toFixed(3));
     lastT = t;
@@ -913,12 +935,23 @@ export function createParallaxEngine(root, options = {}) {
     let active = 0;
     chapters.forEach((c, i) => {
       const on = t >= c.a && t < c.b && !(i === 6 && seq > 0.35);
-      if (on !== c.on) { c.on = on; c.el.classList.toggle("on", on); c.el.classList.toggle("gone", !on && t >= c.b); }
+      if (on !== c.on) { c.on = on; c.el.classList.toggle("on", on); c.el.classList.toggle("gone", !on && t >= c.b); c.el.setAttribute("aria-hidden", String(!on)); }
       if (t >= c.a - 0.12) active = i;
     });
-    railBtns.forEach((b, i) => { b.classList.toggle("on", i === active); b.classList.toggle("done", i < active); });
+    if (lastChapter !== active) railBtns.forEach((button, i) => {
+      button.classList.toggle("on", i === active);
+      button.classList.toggle("done", i < active);
+      if (i === active) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+    });
     const uiOut = 1 - clamp(splitP * 3);
     S(rail, "opacity", uiOut.toFixed(3));
+    const railHidden = uiOut < 0.05;
+    if (rail.inert !== railHidden) {
+      if (railHidden && rail.contains(document.activeElement)) root.focus({ preventScroll: true });
+      rail.inert = railHidden;
+      rail.setAttribute("aria-hidden", String(railHidden));
+    }
     S(progress, "opacity", uiOut.toFixed(3));
     S(progressBar, "transform", `scaleX(${clamp(t / SEQ_AT).toFixed(4)})`);
     S(scrollbar, "opacity", uiOut.toFixed(3));
@@ -1171,10 +1204,10 @@ export function createParallaxEngine(root, options = {}) {
   })();
   function sizeParticles() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    cv.width = root.clientWidth * dpr; cv.height = root.clientHeight * dpr;
-    cv.style.width = root.clientWidth + "px"; cv.style.height = root.clientHeight + "px";
+    cv.width = vw * dpr; cv.height = vh * dpr;
+    cv.style.width = vw + "px"; cv.style.height = vh + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = reduceMotion ? 0 : Math.round(clamp(root.clientWidth / 42, 14, 40));
+    const n = reduceMotion ? 0 : Math.round(clamp(vw / 42, 14, 40));
     petals = Array.from({ length: n }, () => newPetal(true));
     embers = Array.from({ length: reduceMotion ? 0 : Math.round(n * 0.8) }, () => newEmber(true));
   }
@@ -1182,21 +1215,21 @@ export function createParallaxEngine(root, options = {}) {
     const z = random();                                 // 0 far … 1 near the camera
     return {
       // most petals leave the cherry tree on the right
-      x: anywhere ? random() * root.clientWidth : root.clientWidth * (0.5 + random() * 0.6),
-      y: anywhere ? random() * root.clientHeight : -30 - random() * root.clientHeight * 0.2,
+      x: anywhere ? random() * vw : vw * (0.5 + random() * 0.6),
+      y: anywhere ? random() * vh : -30 - random() * vh * 0.2,
       z, s: 0.35 + z * 0.9, vx: -(0.25 + random() * 0.5) * (0.6 + z), vy: (0.28 + random() * 0.4) * (0.6 + z),
       a: random() * 6.28, va: (random() - .5) * 0.05, flip: random() * 6.28, vf: 0.02 + random() * 0.04,
       o: 0.45 + random() * 0.45, sprite: petalSprites[(random() * 3) | 0], ph: random() * 100
     };
   }
   function newEmber(anywhere) {
-    return { x: root.clientWidth * (0.25 + random() * 0.5), y: anywhere ? random() * root.clientHeight : root.clientHeight * (0.95 + random() * 0.2),
+    return { x: vw * (0.25 + random() * 0.5), y: anywhere ? random() * vh : vh * (0.95 + random() * 0.2),
       r: 0.8 + random() * 2, v: 0.25 + random() * 0.5, ph: random() * 6.28, o: 0.35 + random() * 0.5 };
   }
   let lastPT = 0;
   function drawParticles(time, t, storm, temple, ready, seq) {
     const dt = Math.min(48, time - lastPT || 16) / 16; lastPT = time;
-    ctx.clearRect(0, 0, root.clientWidth, root.clientHeight);
+    ctx.clearRect(0, 0, vw, vh);
     const petalAmt = 1 - er(t, 3.8, 4.2);
     const emberAmt = temple * (1 - clamp(seq * 3));
     if (petalAmt > 0) {
@@ -1207,7 +1240,7 @@ export function createParallaxEngine(root, options = {}) {
         q.x += (q.vx * wind + Math.sin(time / 1100 + q.ph) * 0.3) * dt;
         q.y += (q.vy + Math.cos(time / 1500 + q.ph) * 0.12) * dt;
         q.a += q.va * dt * wind; q.flip += q.vf * dt * (1 + gust);
-        if (q.y > root.clientHeight + 30 || q.x < -40) Object.assign(q, newPetal(false));
+        if (q.y > vh + 30 || q.x < -40) Object.assign(q, newPetal(false));
         const sz = 13 * q.s;
         ctx.save();
         ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.scale(1, Math.max(0.15, Math.abs(Math.sin(q.flip))));
@@ -1223,8 +1256,8 @@ export function createParallaxEngine(root, options = {}) {
       for (const q of embers) {
         q.y -= (q.v + ready * 0.6) * dt;
         q.x += Math.sin(time / 1100 + q.ph * 3) * 0.3 * dt;
-        if (q.y < root.clientHeight * 0.08) Object.assign(q, newEmber(false));
-        const life = clamp((q.y - root.clientHeight * 0.08) / (root.clientHeight * 0.5));
+        if (q.y < vh * 0.08) Object.assign(q, newEmber(false));
+        const life = clamp((q.y - vh * 0.08) / (vh * 0.5));
         ctx.globalAlpha = q.o * emberAmt * life * (0.7 + 0.3 * Math.sin(time / 200 + q.ph));
         ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283); ctx.fill();
       }
