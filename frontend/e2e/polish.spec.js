@@ -50,3 +50,21 @@ test('quest departure dialog isolates keyboard focus and Escape keeps the quest'
   await expect(page.locator('#quest-game')).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(true);
 });
+
+test('recognition and résumé controls expose their visible names on compact screens', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  const region = page.getByRole('region', { name: 'Featured In' });
+  const article = region.getByRole('link', { name: 'Samurai Greg: The Interactive Résumé Built with Phaser 4 and Laravel', exact: true });
+  await expect(article).toHaveAttribute('href', 'https://phaser.io/news/2026/07/samurai-greg-phaser-resume-game');
+  await expect(region.getByText('Phaser News', { exact: true })).toBeVisible();
+  await expect(region.locator('time')).toHaveAttribute('datetime', '2026-07-17');
+  await article.focus();
+  await expect(article).toBeFocused();
+  await expect(article).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.goto('/resume');
+  await expect(page.getByRole('link', { name: 'Contact Me', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download PDF Resume', exact: true })).toHaveAttribute('download', /\.pdf$/);
+  await expect(page.getByRole('link', { name: 'Download DOCX Resume', exact: true })).toHaveAttribute('download', /\.docx$/);
+});

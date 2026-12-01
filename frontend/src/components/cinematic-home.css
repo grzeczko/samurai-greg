@@ -100,7 +100,8 @@
 .portfolio-identity { margin-top: 20px; }
 .portfolio-identity nav { column-gap: 16px; }
 .portfolio-footer { border-top: 1px solid #e2a45330; padding: 24px 16px 16px; }
-.portfolio-footer .game-header__share-shell { margin: 0 auto; }
+.portfolio-sharing { padding: 24px 16px 0; }
+.portfolio-sharing .game-header__share-shell { margin: 0 auto; }
 .portfolio-attribution { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; color: #d1c4b1; font-size: .875rem; }
 .portfolio-attribution a { display: inline-flex; align-items: center; min-height: 44px; color: #ffc479; text-decoration: underline; text-underline-offset: .25em; }
 .portfolio-nav { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
@@ -141,3 +142,36 @@ dialog.quest-leave::backdrop { background: #030508db; }
   .cinematic-home .sg-parallax .skills { gap: 3px 6px; margin-top: 6px; }
   .cinematic-home .sg-parallax .skills li { font-size: 10px; letter-spacing: .08em; gap: 4px; }
 }
+
+.portfolio-recognition {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 1.75rem;
+  text-align: center;
+}
+.portfolio-recognition h2 {
+  color: #ffc479;
+  font: 650 .75rem/1.5 "SG Inter", system-ui, sans-serif;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.portfolio-recognition li { margin-top: .65rem; }
+.recognition-byline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 .75rem;
+  color: #d1c4b1;
+  font-size: .8125rem;
+}
+.portfolio-recognition a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: .25rem;
+  color: #f6d7a9;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.portfolio-recognition p { color: #d1c4b1; font-size: .875rem; line-height: 1.6; }

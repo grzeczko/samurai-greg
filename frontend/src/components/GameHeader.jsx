@@ -19,7 +19,6 @@ export default function GameHeader({ onActionHover, onActionPress, onPressStart 
       >
         <Link
           to="/resume"
-          aria-label="View Gregory resume"
           onPointerEnter={onActionHover}
           onFocus={onActionHover}
           onClick={onActionPress}
@@ -31,7 +30,6 @@ export default function GameHeader({ onActionHover, onActionPress, onPressStart 
 
         <Link
           to="/contact"
-          aria-label="Contact Gregory"
           onPointerEnter={onActionHover}
           onFocus={onActionHover}
           onClick={onActionPress}

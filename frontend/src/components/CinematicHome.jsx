@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useRef, useReducer, useEffect } from 'reac
 import { Link, useBlocker, useBeforeUnload } from 'react-router-dom';
 import GameSlot from './GameSlot.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
+import PortfolioRecognition from './PortfolioRecognition.jsx';
 import { focusQuestGame } from '../experience/focus.js';
 import { initialExperience, experienceReducer, experienceState } from '../experience/state.js';
 import { GAME_HEADER_COPY as copy } from './gameHeaderCopy.js';
@@ -134,9 +135,10 @@ export default function CinematicHome() {
       </section>
       <GameSlot requested={state.requested} active={gameActive} onEnterGame={enterGame} onReplayIntro={replay}
         onReady={ready} onPhaseChange={phase} onVisibilityChange={visible} onFailure={failure} onRetry={retry} />
+      <div className="portfolio-sharing"><ShareQuestBar /></div>
+      <PortfolioRecognition />
     </main>
     <footer aria-label="Site footer" className="portfolio-footer">
-      <ShareQuestBar />
       <div className="portfolio-attribution">
         Built with <a href="https://phaser.io" target="_blank" rel="noreferrer">Phaser 4</a>
         <span className="mx-2" aria-hidden="true">|</span><a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer">GitHub Repo</a>
