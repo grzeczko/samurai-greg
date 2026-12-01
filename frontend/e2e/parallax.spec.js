@@ -114,7 +114,11 @@ test('existing home, resume, contact, and gameplay routes', async ({ page, isMob
     await page.goto(route); await expect(page.locator('body')).not.toBeEmpty();
     await expect(page.locator('.sg-parallax')).toHaveCount(route === '/' ? 1 : 0);
     if (route === '/contact') { await expect(page.locator('form')).toBeVisible(); }
-    if (route === '/') await expect(page.locator('#phaser-container canvas')).toBeVisible();
+    if (route === '/') {
+      await expect(page.locator('#phaser-container canvas')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+      await expect(page.locator('#phaser-container canvas')).toBeVisible();
+    }
   }
 });
 
@@ -131,6 +135,7 @@ test('context loss recovers and no-WebGL uses the canvas cloak fallback', async 
     window.__glResources = () => live.size;
   });
   await open(page);
+  await page.evaluate(() => window.__intro.pause());
   await page.evaluate(() => {
     const canvas = document.querySelector('.cloak-gl');
     const gl = canvas.getContext('webgl'); const extension = gl.getExtension('WEBGL_lose_context');
@@ -139,6 +144,8 @@ test('context loss recovers and no-WebGL uses the canvas cloak fallback', async 
   await expect.poll(() => page.locator('.sg-skip').count(), { timeout: 20000 }).toBe(1);
   await expect.poll(async () => (await state(page)).destroyed).toBe(false);
   await page.waitForFunction(() => window.__intro.getState().ready && document.querySelector('.cloak-gl')?.style.visibility !== 'hidden');
+  await page.waitForTimeout(150);
+  expect((await state(page)).running).toBe(false);
   await page.getByRole('button', { name: 'Unmount cinematic' }).click();
   expect(await page.evaluate(() => window.__glResources())).toBe(0);
   await page.addInitScript(() => {

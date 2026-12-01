@@ -37,7 +37,9 @@ export function createParallaxEngine(root, options = {}) {
     const t = nav.current, sq = seq, shouldRun = active, wasVisible = visible, wasIntersecting = intersecting;
     api.destroy();
     const replacement = createParallaxEngine(root, { ...options, reducedMotion: motionOverride });
-    replacement.setProgress(t); replacement.render(t, sq); if (shouldRun && wasVisible && wasIntersecting) replacement.resume();
+    replacement.setProgress(t); replacement.render(t, sq);
+    if (!shouldRun) replacement.pause();
+    else if (wasVisible && wasIntersecting) replacement.resume();
     api = replacement;
   }
 
@@ -1253,6 +1255,7 @@ export function createParallaxEngine(root, options = {}) {
     resume() { active = true; root.classList.remove("sg-deterministic"); lastFrame = 0; sync(); },
     goTo,
     setProgress(t) { nav.setProgress(t); },
+    replay() { nav.setProgress(0); seq = 0; seqDir = -1; completed = false; },
     setReducedMotion,
     render(t, sq = 0, ms = 16000) {
       loop.pause(); root.classList.add("sg-paused", "sg-deterministic");

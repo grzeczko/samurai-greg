@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { GAME_HEADER_COPY } from '../src/components/gameHeaderCopy.js';
 import { resumeLinks } from '../src/data/resumeData.js';
+import { observeExperiences } from './helpers/experience.js';
 
 async function open(page) {
+  await observeExperiences(page);
   await page.route('**/api/**', route => route.fulfill({ json: { data: [], high_scores: [] } }));
   await page.goto('/');
 }
@@ -38,9 +40,9 @@ test('first-paint skip works with delayed assets and does not start the game', a
   await page.route('**/parallax/assets/**', async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue().catch(() => {}); });
   await open(page);
   await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
-  await expect(page.locator('#quest-game')).toBeFocused();
-  await expect(page.locator('#quest-game')).toBeInViewport();
-  await expect(page.locator('.objective-screen')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement.id)).toMatch(/quest-(section|game)/);
+  await expect(page.locator('#quest-section')).toBeInViewport();
+  await expect(page.locator('.game-phase-playing')).toHaveCount(0);
   await page.getByRole('button', { name: 'Replay Intro' }).click();
   await expect(page.locator('.portfolio-opening')).toBeVisible();
   await page.reload(); await expect(page.locator('.portfolio-opening')).toBeInViewport();
@@ -61,22 +63,10 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
   await expect(page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true }).click();
   await expect(page.locator('#quest-game')).toBeFocused();
-  await expect.poll(() => page.evaluate(async () => {
-    const { eventBridge } = await import('/src/game/events.js');
-    return eventBridge.listenerCount('ui:press-start');
-  })).toBeGreaterThan(0);
-  // Read the existing scene through the test-loaded event module; no app debug API.
-  await page.evaluate(async () => {
-    const { eventBridge } = await import('/src/game/events.js');
-    window.__testGame = eventBridge._events['ui:press-start'].context.game;
-  });
-  const canvas = page.locator('#phaser-container canvas');
-  const box = await canvas.boundingBox();
-  await page.mouse.click(box.x + box.width * (880 / 1024), box.y + box.height * (560 / 600));
+  await expect(page.locator('.objective-screen')).toBeVisible();
+  await page.getByRole('button', { name: 'Hall of Fame', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Hall of Fame', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /Close Hall of Fame/i }).click();
-  await page.getByRole('button', { name: 'Press Start', exact: true }).click();
-  await expect(page.locator('.objective-screen')).toBeVisible();
   {
     await page.getByRole('button', { name: /Begin Journey/i }).click();
     await expect(page.locator('.objective-screen')).toHaveCount(0);
@@ -93,7 +83,7 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
     else await page.keyboard.press('Escape', { delay: 100 });
     await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Replay Intro' }).click();
+  await page.getByRole('button', { name: /Return to the story/ }).click();
   await expect(page.locator('.portfolio-opening')).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/game-mobile-viewport-lock/);
 });

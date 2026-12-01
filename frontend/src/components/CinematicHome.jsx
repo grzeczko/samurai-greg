@@ -1,6 +1,9 @@
-import { lazy, Suspense, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
-import GameContainer from './GameContainer.jsx';
+import { lazy, Suspense, useCallback, useRef, useReducer, useEffect } from 'react';
+import { Link, useBlocker, useBeforeUnload } from 'react-router-dom';
+import GameSlot from './GameSlot.jsx';
+import ShareQuestBar from './ShareQuestBar.jsx';
+import { focusQuestGame } from '../experience/focus.js';
+import { initialExperience, experienceReducer, experienceState } from '../experience/state.js';
 import { GAME_HEADER_COPY as copy } from './gameHeaderCopy.js';
 import { resumeLinks } from '../data/resumeData.js';
 import { RESUME_FILES } from '../data/resumeFiles.js';
@@ -11,35 +14,77 @@ const ParallaxExperience = import.meta.env.VITE_PARALLAX_INTRO === 'true' ? lazy
 export default function CinematicHome() {
   const engine = useRef(null);
   const opening = useRef(null);
-  const attach = useCallback(value => { engine.current = value; }, []);
+  const intro = useRef(null);
+  const [state, dispatch] = useReducer(experienceReducer, initialExperience);
+  const owner = useRef(state.owner);
+  const entryFocus = useRef(null);
+  const questInProgress = ['playing', 'portal'].includes(state.phase);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => questInProgress && currentLocation.pathname !== nextLocation.pathname);
+  useBeforeUnload(useCallback(event => {
+    if (questInProgress) { event.preventDefault(); event.returnValue = ''; }
+  }, [questInProgress]));
+  useEffect(() => () => { owner.current = 'route-departure'; engine.current?.pause(); if (entryFocus.current !== null) cancelAnimationFrame(entryFocus.current); }, []);
+  const gameActive = state.owner === 'game' && state.foreground && state.gameVisible && blocker.state !== 'blocked';
+  useEffect(() => { owner.current = state.owner; }, [state.owner]);
+  const attach = useCallback(value => {
+    engine.current = value;
+    if (value && owner.current !== 'cinematic') value.pause();
+  }, []);
+  useEffect(() => {
+    if (state.owner === 'cinematic' && state.foreground) engine.current?.resume();
+    else engine.current?.pause();
+  }, [state.owner, state.foreground]);
+  useEffect(() => {
+    const visibility = () => dispatch({ type: 'FOREGROUND', visible: !document.hidden });
+    visibility(); document.addEventListener('visibilitychange', visibility);
+    const observer = new IntersectionObserver(entries => {
+      if (entries[0].intersectionRatio >= .6) dispatch({ type: 'VIEW_INTRO' });
+    }, { threshold: [.6] });
+    observer.observe(intro.current);
+    return () => { document.removeEventListener('visibilitychange', visibility); observer.disconnect(); };
+  }, []);
   const enterGame = useCallback(() => {
     engine.current?.pause();
-    const game = document.getElementById('quest-game');
+    dispatch({ type: 'ENTER_GAME' });
+    const game = document.getElementById('quest-section');
     game?.scrollIntoView({ block: 'start', behavior: 'instant' });
     game?.focus({ preventScroll: true });
+    if (entryFocus.current !== null) cancelAnimationFrame(entryFocus.current);
+    entryFocus.current = requestAnimationFrame(() => {
+      entryFocus.current = requestAnimationFrame(() => {
+        entryFocus.current = null;
+        if (owner.current === 'game') focusQuestGame();
+      });
+    });
   }, []);
-  const replay = () => {
-    engine.current?.setProgress(0);
-    engine.current?.resume();
+  const replay = useCallback(() => {
+    // Keep the existing Phaser session mounted; only story progress is rewound.
+    dispatch({ type: 'REPLAY' });
+    engine.current?.replay();
     document.getElementById('cinematic-intro')?.scrollIntoView({ block: 'start', behavior: 'instant' });
     document.querySelector('.sg-parallax')?.focus({ preventScroll: true });
-  };
-  const progress = useCallback(progress => {
-    // Keep ambient frame updates outside React; hidden actions must leave tab order.
-    if (opening.current) opening.current.hidden = progress >= .28;
   }, []);
-  return <div className="cinematic-home">
+  const progress = useCallback(progress => {
+    if (opening.current && opening.current.hidden !== (progress >= .28)) opening.current.hidden = progress >= .28;
+  }, []);
+  const ready = useCallback(() => dispatch({ type: 'GAME_READY' }), []);
+  const phase = useCallback((phase, paused) => dispatch({ type: 'GAME_PHASE', phase, paused }), []);
+  const visible = useCallback(visible => dispatch({ type: 'GAME_VISIBILITY', visible }), []);
+  const failure = useCallback(() => dispatch({ type: 'FAILURE' }), []);
+  const retry = useCallback(() => dispatch({ type: 'RETRY' }), []);
+  const finale = useCallback(() => dispatch({ type: 'FINALE' }), []);
+  return <div className="cinematic-home" data-experience={experienceState(state)}>
     <header className="portfolio-nav">
       <a href="#cinematic-intro" className="portfolio-mark" onClick={event => { event.preventDefault(); replay(); }}>SG <span>Samurai Greg</span></a>
       <nav aria-label="Primary">
         <Link to="/resume">View Resume</Link>
         <Link to="/contact">Contact Me</Link>
-        <button onClick={enterGame}>Skip Intro / Play Game</button>
+        <button onClick={enterGame}>{state.ready ? 'Return to Game' : 'Skip Intro / Play Game'}</button>
       </nav>
     </header>
-    <section id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
+    <section ref={intro} id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
       <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-        <ParallaxExperience integrated onEngine={attach} onProgress={progress} onEnterGame={enterGame} />
+        <ParallaxExperience integrated onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} />
       </Suspense>
       <div ref={opening} className="portfolio-opening">
         <p className="portfolio-experience">{copy.badge}</p>
@@ -59,6 +104,18 @@ export default function CinematicHome() {
         </div>
       </div>
     </section>
-    <GameContainer integrated onReplayIntro={replay} />
+    <GameSlot requested={state.requested} active={gameActive} onEnterGame={enterGame} onReplayIntro={replay}
+      onReady={ready} onPhaseChange={phase} onVisibilityChange={visible} onFailure={failure} onRetry={retry} />
+    <ShareQuestBar />
+    <footer aria-label="Site footer" className="border-t border-white/10 py-6 text-center text-sm text-gray-400">
+      Built with <a href="https://phaser.io" target="_blank" rel="noreferrer" className="text-cyan-300">Phaser 4</a>
+      <span className="mx-2">|</span><a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer" className="text-cyan-300">GitHub Repo</a>
+    </footer>
+    {blocker.state === 'blocked' && <div className="quest-leave" role="alertdialog" aria-modal="true" aria-labelledby="leave-quest-heading">
+      <div><h2 id="leave-quest-heading">Leave this quest?</h2><p>Leaving this page ends the current quest. Replay within this page keeps your progress.</p>
+        <button autoFocus onClick={() => { blocker.reset(); document.getElementById('quest-game')?.focus({ preventScroll: true }); }}>Keep playing</button>
+        <button onClick={() => blocker.proceed()}>Leave quest</button>
+      </div>
+    </div>}
   </div>;
 }

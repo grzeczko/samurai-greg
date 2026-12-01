@@ -64,3 +64,31 @@
   .portfolio-intro .sg-parallax [data-sg="rail"] button { width: 44px; height: 44px; justify-content: center; }
   .portfolio-opening { padding-top: 58px; }
 }
+.quest-slot { scroll-margin-top: calc(var(--portfolio-header) + 12px); outline-offset: -4px; }
+.quest-loading { display: flex; min-height: 360px; padding: 40px 24px; flex-wrap: wrap; align-content: center; justify-content: center; gap: 18px; text-align: center; background: radial-gradient(ellipse at center, #30201666, #07080c 75%); }
+.quest-loading h2, .quest-entry h2 { width: 100%; font-family: 'SG Cinzel', Georgia, serif; font-size: clamp(24px, 3vw, 36px); letter-spacing: .08em; }
+.quest-loading p { width: 100%; max-width: 650px; }
+.quest-loading .portfolio-experience { flex-basis: 100%; max-width: none; }
+.quest-loading button, .quest-leave button { padding: 12px 20px; min-height: 44px; border: 1px solid #e2a45370; color: #f3ead8; cursor: pointer; background: #e2a4530d; }
+.quest-loading--overlay { position: absolute; inset: 0; z-index: 80; min-height: 0; background: #090c10; }
+.quest-entry { padding: 24px 16px 16px; }
+.quest-entry nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+.quest-entry button { margin: 0; font-size: 13px; }
+.quest-leave { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; padding: 20px; background: #030508e8; }
+.quest-leave > div { max-width: 480px; padding: 28px; border: 1px solid #e2a45370; background: #0b0f15; }
+.quest-leave h2 { font: 28px Georgia, serif; margin-bottom: 16px; }
+.quest-leave button { margin: 20px 12px 0 0; }
+.game-shell--integrated[data-game-active="false"] *, .game-shell--integrated[data-game-active="false"] *::before, .game-shell--integrated[data-game-active="false"] *::after { animation-play-state: paused !important; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .cinematic-home[data-experience="game-active"], .cinematic-home[data-experience="game-paused"] { --portfolio-header: calc(44px + env(safe-area-inset-top, 0px)); }
+  .cinematic-home[data-experience="game-active"] .portfolio-nav, .cinematic-home[data-experience="game-paused"] .portfolio-nav { min-height: var(--portfolio-header); }
+  .cinematic-home[data-experience="game-active"] .portfolio-mark span, .cinematic-home[data-experience="game-paused"] .portfolio-mark span { display: none; }
+  .cinematic-home[data-experience="game-active"] .quest-entry h2, .cinematic-home[data-experience="game-paused"] .quest-entry h2 { font-size: 18px; }
+}
+.cinematic-home .game-shell--integrated .game-stage-shell__frame { max-height: calc(100svh - var(--portfolio-header) - 190px); }
+@media (orientation: landscape) and (max-height: 600px) {
+  .cinematic-home[data-experience="game-active"] .quest-entry, .cinematic-home[data-experience="game-paused"] .quest-entry { display: none; }
+  .cinematic-home .game-shell--integrated .game-stage-shell__frame { max-height: none; }
+}
+.quest-audio-gesture { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; padding: 4px 12px; background: #090c10f5; border: 1px solid #e2a45370; font-size: 12px; }
+.quest-audio-gesture button { min-height: 44px; margin-left: 8px; text-decoration: underline; color: #e2a453; cursor: pointer; }

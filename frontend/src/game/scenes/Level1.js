@@ -1760,6 +1760,7 @@ export class Level1 extends Phaser.Scene {
     };
 
     this.handleGameNativeUnlockRetry = () => {
+      if (this.game.isPaused) return;
       const settings = audioManager.getSettings();
       const contextState = this.sound?.context?.state;
       const shouldRetry = settings.musicEnabled
@@ -1776,6 +1777,7 @@ export class Level1 extends Phaser.Scene {
       }
     };
 
+    this.game.events.on(Phaser.Core.Events.RESUME, this.handleGameUnlockRetry, this);
     this.input.on('pointerdown', this.handleGameUnlockRetry, this);
     this.input.on('pointerup', this.handleGameUnlockRetry, this);
     this.input.keyboard?.on('keydown', this.handleGameUnlockRetryKey, this);
@@ -1785,11 +1787,11 @@ export class Level1 extends Phaser.Scene {
   }
 
   requestGameAudioUnlockAndStart({ force = false } = {}) {
-    if (!this.sound) {
-      return;
-    }
-
+    if (!this.sound) return;
     this.pendingGameMusicRetry = true;
+    // An entry/visibility pause can precede async audio resolution. Retry only
+    // the pending request on the supported Game RESUME event.
+    if (this.game.isPaused) return;
 
     if (this.waitingForGameAudioUnlock && !force) {
       this.refreshGameSoundHud();
@@ -1802,15 +1804,20 @@ export class Level1 extends Phaser.Scene {
       .then((unlocked) => {
         this.waitingForGameAudioUnlock = false;
 
+        if (!this.sys.isActive() || this.game.isPaused) return;
         if (!unlocked || this.sound?.locked) {
+          eventBridge.emit('game:audio-blocked', true);
           this.pendingGameMusicRetry = true;
           this.refreshGameSoundHud();
           return;
         }
 
+        eventBridge.emit('game:audio-blocked', false);
         this.startGameMusic();
       })
       .catch(() => {
+        if (!this.sys.isActive() || this.game.isPaused) return;
+        eventBridge.emit('game:audio-blocked', true);
         this.waitingForGameAudioUnlock = false;
         this.pendingGameMusicRetry = true;
         this.refreshGameSoundHud();
@@ -1823,6 +1830,7 @@ export class Level1 extends Phaser.Scene {
     }
 
     this.tweens.killTweensOf(this.gameMusic);
+    const cachedTrack = this.__audioTracks?.level1;
 
     if (this.gameMusic) {
       this.gameMusic.stop();
@@ -1830,6 +1838,9 @@ export class Level1 extends Phaser.Scene {
       this.gameMusic = null;
     }
 
+    if (cachedTrack && !cachedTrack.pendingRemove) {
+      cachedTrack.stop(); cachedTrack.destroy();
+    }
     this.sound.stopByKey(SFX_KEYS.GAME_BGM);
     this.sound.stopByKey(SFX_KEYS.BOSS_BGM);
     if (this.__audioTracks?.level1) {
@@ -1852,6 +1863,7 @@ export class Level1 extends Phaser.Scene {
     }
 
     if (this.handleGameUnlockRetry) {
+      this.game.events.off(Phaser.Core.Events.RESUME, this.handleGameUnlockRetry, this);
       this.input.off('pointerdown', this.handleGameUnlockRetry, this);
       this.input.off('pointerup', this.handleGameUnlockRetry, this);
       this.handleGameUnlockRetry = null;

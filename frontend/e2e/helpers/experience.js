@@ -1,0 +1,38 @@
+import { expect } from '@playwright/test';
+export async function observeExperiences(page) {
+  // Test-only interception: application builds expose no diagnostic globals.
+  for (const [module, marker, replacement] of [
+    ['components/GameContainer.jsx', 'gameInstanceRef.current = game;', 'gameInstanceRef.current = game; window.__testGame = game; window.__gameBoots = (window.__gameBoots || 0) + 1;'],
+    ['parallax/ParallaxExperience.jsx', 'instance.current = engine;', 'instance.current = engine; window.__testIntro = engine;'],
+  ]) {
+    await page.route(`**/src/${module}*`, async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace(marker, replacement) });
+    });
+  }
+}
+export async function mockGameApi(page, requests = []) {
+  await page.route('**/api/**', route => {
+    const request = route.request(); requests.push({ url: request.url(), method: request.method(), body: request.postDataJSON() });
+    return route.fulfill({ json: request.method() === 'POST'
+      ? { accepted: true, message: 'Local QA run recorded.', session_id: 'local-test-session', submission_token: 'local-test-token', score: { player_name: 'QA Warrior', completion_time_ms: 10000, rank: 1 }, scores: [] }
+      : { scores: [], data: [] } });
+  });
+}
+export async function enterQuest(page) {
+  await page.getByRole('button', { name: /Skip Intro \/ Play Game|Return to Game/ }).click();
+  await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
+}
+export async function beginQuest(page) {
+  await enterQuest(page);
+  await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
+  await page.waitForFunction(() => window.__testGame?.scene.keys.Level1?.isGameActive);
+  await page.locator('#quest-game').focus();
+}
+export async function hidden(page, value) {
+  await page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: value ? 'hidden' : 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, value);
+}

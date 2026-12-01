@@ -93,8 +93,7 @@ export class Player {
     this.handleKeyDown = (event) => this.trackKey(event, true);
     this.handleKeyUp = (event) => this.trackKey(event, false);
     this.handleBlur = () => {
-      this.pressedKeys.clear();
-      this.controlsState.resetAll();
+      this.releaseInput();
     };
 
     window.addEventListener('keydown', this.handleKeyDown);
@@ -102,7 +101,16 @@ export class Player {
     window.addEventListener('blur', this.handleBlur);
   }
 
+  releaseInput() {
+    this.pressedKeys.clear();
+    this.controlsState.resetAll();
+  }
+
   trackKey(event, isDown) {
+    if (!this.scene.input.keyboard.enabled || !this.scene.game.input.keyboard.enabled || this.scene.game.isPaused) {
+      this.releaseInput();
+      return;
+    }
     const eventTarget = event.target;
     const isEditableTarget = eventTarget instanceof HTMLElement
       && (
@@ -561,7 +569,9 @@ export class Player {
   }
 
   clearThrowProjectiles() {
-    this.throwProjectiles?.getChildren().forEach((projectile) => {
+    // The physics plugin can destroy its groups before the Player shutdown hook.
+    if (!this.throwProjectiles?.scene) return;
+    this.throwProjectiles.getChildren().forEach((projectile) => {
       this.destroyThrowProjectile(projectile);
     });
   }

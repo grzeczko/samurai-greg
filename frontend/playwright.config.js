@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-const artifacts = fileURLToPath(new URL('../.private/parallax-integration/playwright/', import.meta.url));
+const artifacts = fileURLToPath(new URL('../.private/parallax-integration/m4-playwright/', import.meta.url));
 export default defineConfig({
   testDir: './e2e', outputDir: artifacts, workers: 1, fullyParallel: false,
   reporter: [['list']], timeout: 45000,
