@@ -15,7 +15,9 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   for (const link of await page.locator('a[download]').all()) expect((await page.request.get(await link.getAttribute('href'))).ok()).toBe(true);
   if (enabled) {
     await expect(page.locator('#phaser-container canvas')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Featured In' }).getByRole('link')).toHaveAttribute('href', /phaser\.io\/news\//);
+    const featured = page.getByRole('region', { name: 'Featured In' });
+    await expect(featured.getByRole('link', { name: /Samurai Greg:/ })).toHaveAttribute('href', /phaser\.io\/news\//);
+    await expect(featured.getByRole('link', { name: 'View Press & Recognition' })).toHaveAttribute('href', '/press');
     expect(scripts.some(url => /GameContainer-/.test(url))).toBe(false);
     await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
     await expect(page.locator('.objective-screen')).toBeVisible();
@@ -26,7 +28,7 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   await expect(page).toHaveURL(/\/resume$/);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('GREGORY W. RZECZKO');
-  await expect(page.getByRole('link', { name: 'Contact Me', exact: true })).toBeVisible();
+  await expect(page.locator('.resume-action-bar').getByRole('link', { name: 'Contact Me', exact: true })).toBeVisible();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com/resume');
   await page.goto('/contact');
   await expect(page.getByRole('heading', { name: 'Contact Gregory', level: 1 })).toBeVisible();
@@ -37,4 +39,25 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
     expect(response.ok()).toBe(true);
     expect(response.headers()['content-type']).toMatch(type);
   }
+});
+
+test('press reloads with its own crawler metadata and no game resources', async ({ page }) => {
+  const response = await page.request.get('/press');
+  const html = await response.text();
+  expect(response.ok()).toBe(true);
+  expect(html).toContain('<title>Press &amp; Recognition | Gregory Rzeczko</title>');
+  expect(html).toContain('property="og:url" content="https://rzeczko.com/press"');
+  expect(html).toContain('name="twitter:title" content="Press &amp; Recognition | Gregory Rzeczko"');
+  expect(await (await page.request.get('/sitemap.xml')).text()).toContain('https://rzeczko.com/press');
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name: 'Press & Recognition' }).click();
+  await expect(page).toHaveURL(/\/press$/);
+  const scripts = [];
+  page.on('request', req => { if (req.resourceType() === 'script') scripts.push(req.url()); });
+  await page.goto('/press');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Press & Recognition', level: 1 })).toBeVisible();
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com/press');
+  await expect(page.locator('canvas')).toHaveCount(0);
+  expect(scripts.some(url => /GameContainer-|ParallaxExperience-/.test(url))).toBe(false);
 });

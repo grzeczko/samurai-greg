@@ -6,6 +6,9 @@
     RewriteRule ^api/?$ api/index.php?__api_path= [L,QSA]
     RewriteRule ^api/(.*)$ api/index.php?__api_path=/$1 [L,QSA]
 
+    # Serve route-specific metadata to crawlers and direct visitors.
+    RewriteRule ^press/?$ press.html [L]
+
     # Serve existing Vite assets and public files directly.
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d

@@ -104,6 +104,7 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.locator('.portfolio-mark').focus();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'View Resume', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Contact Me', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.getByRole('button', { name: 'Skip Intro / Play Game' })).toBeFocused();
+  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Press & Recognition', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Contact Me', exact: true })).toBeFocused();
 });

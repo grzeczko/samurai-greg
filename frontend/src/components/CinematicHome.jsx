@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useRef, useReducer, useEffect } from 'react';
-import { Link, useBlocker, useBeforeUnload } from 'react-router-dom';
+import { useBlocker, useBeforeUnload } from 'react-router-dom';
 import GameSlot from './GameSlot.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
 import PortfolioRecognition from './PortfolioRecognition.jsx';
@@ -8,7 +8,7 @@ import { initialExperience, experienceReducer, experienceState } from '../experi
 import { GAME_HEADER_COPY as copy } from './gameHeaderCopy.js';
 import { resumeLinks } from '../data/resumeData.js';
 import { RESUME_FILES } from '../data/resumeFiles.js';
-import './cinematic-home.css';
+import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
 const ParallaxExperience = import.meta.env.VITE_PARALLAX_INTRO === 'true' ? lazy(() => import('../parallax/ParallaxExperience.jsx')) : null;
 
@@ -102,14 +102,7 @@ export default function CinematicHome() {
   const retry = useCallback(() => dispatch({ type: 'RETRY' }), []);
   const finale = useCallback(() => dispatch({ type: 'FINALE' }), []);
   return <div className="cinematic-home" data-experience={experienceState(state)}>
-    <header className="portfolio-nav">
-      <a href="#cinematic-intro" aria-label="SG Samurai Greg, replay the story" className="portfolio-mark" onClick={event => { event.preventDefault(); replay(); }}>SG <span>Samurai Greg</span></a>
-      <nav aria-label="Primary">
-        <Link to="/resume">View Resume</Link>
-        <Link to="/contact">Contact Me</Link>
-        <button onClick={enterGame}>{state.ready ? 'Return to Game' : 'Skip Intro / Play Game'}</button>
-      </nav>
-    </header>
+    <SiteHeader onReplay={replay} playAction={<button onClick={enterGame}>{state.ready ? 'Return to Game' : 'Skip Intro / Play Game'}</button>} />
     <main>
       <section ref={intro} id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
         <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
@@ -138,12 +131,7 @@ export default function CinematicHome() {
       <div className="portfolio-sharing"><ShareQuestBar /></div>
       <PortfolioRecognition />
     </main>
-    <footer aria-label="Site footer" className="portfolio-footer">
-      <div className="portfolio-attribution">
-        Built with <a href="https://phaser.io" target="_blank" rel="noreferrer">Phaser 4</a>
-        <span className="mx-2" aria-hidden="true">|</span><a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer">GitHub Repo</a>
-      </div>
-    </footer>
+    <SiteFooter />
     {blocker.state === 'blocked' && <LeaveQuestDialog onStay={() => {
       blocker.reset();
       document.getElementById('quest-game')?.focus({ preventScroll: true });

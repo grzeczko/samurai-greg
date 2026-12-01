@@ -1,3 +1,4 @@
+import { pressPage } from './data/pressPage.js';
 import { resumeLinks } from './data/resumeData.js';
 
 const SITE_URL = 'https://rzeczko.com';
@@ -37,6 +38,7 @@ const routeMeta = {
     path: '/resume',
     type: 'profile'
   },
+  '/press': pressPage,
   '/contact': {
     title: 'Contact Gregory Rzeczko | Interactive Portfolio',
     description: 'Contact Gregory Rzeczko about software engineering, architecture leadership, product builds, and full-stack collaborations.',
@@ -160,7 +162,7 @@ function buildStructuredData(meta) {
 }
 
 export function applySeoForRoute(pathname) {
-  const meta = routeMeta[pathname] ?? routeMeta['/'];
+  const meta = routeMeta[pathname.replace(/\/$/, '') || '/'] ?? routeMeta['/'];
   const url = absoluteUrl(meta.path);
 
   document.title = meta.title;

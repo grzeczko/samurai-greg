@@ -1,5 +1,5 @@
-import { ChevronDown, ExternalLink, Mail, Play } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronDown, ExternalLink, Play } from 'lucide-react';
+import { PrimaryNavigation } from './SiteChrome.jsx';
 import { resumeLinks } from '../data/resumeData.js';
 import { GAME_HEADER_COPY } from './gameHeaderCopy.js';
 import ResumeDownloadButtons from './ResumeDownloadButtons.jsx';
@@ -13,32 +13,12 @@ export default function GameHeader({ onActionHover, onActionPress, onPressStart 
       <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_0%,rgba(239,68,68,0.2),transparent_34%),linear-gradient(180deg,rgba(7,8,12,0.98),rgba(17,24,39,0.88)_48%,rgba(7,8,12,0.96))]" />
       <div className="game-header__fog pointer-events-none absolute inset-x-0 top-0 -z-10 h-full opacity-70" />
 
-      <nav
-        aria-label="Primary"
-        className="mb-6 flex flex-wrap items-center justify-center gap-2 sm:absolute sm:right-6 sm:top-5 sm:mb-0 sm:justify-end"
-      >
-        <Link
-          to="/resume"
-          onPointerEnter={onActionHover}
-          onFocus={onActionHover}
-          onClick={onActionPress}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-orange-200/35 bg-black/25 px-4 py-2 text-xs font-bold uppercase tracking-normal text-orange-50 shadow-[0_0_18px_rgba(249,115,22,0.1)] backdrop-blur transition hover:border-orange-200/70 hover:bg-orange-300/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
-        >
-          <ExternalLink size={15} aria-hidden="true" />
-          View Resume
-        </Link>
-
-        <Link
-          to="/contact"
-          onPointerEnter={onActionHover}
-          onFocus={onActionHover}
-          onClick={onActionPress}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-amber-200/35 bg-black/25 px-4 py-2 text-xs font-bold uppercase tracking-normal text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.1)] backdrop-blur transition hover:border-amber-200/70 hover:bg-amber-300/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
-        >
-          <Mail size={15} aria-hidden="true" />
-          Contact Me
-        </Link>
-      </nav>
+      <PrimaryNavigation
+        playAction={<a href="#quest-game" aria-current="page">Play Game</a>}
+        onActionHover={onActionHover}
+        onActionPress={onActionPress}
+        className="legacy-primary mb-6 flex flex-wrap items-center justify-center gap-2 xl:absolute xl:right-6 xl:top-5 xl:mb-0"
+      />
 
       <div className="mx-auto flex max-w-5xl flex-col items-center">
         <div className="game-header__badge inline-flex items-center rounded-full border border-orange-300/35 bg-orange-500/10 px-4 py-2 text-sm font-bold text-orange-100 shadow-[0_0_28px_rgba(249,115,22,0.2)]">

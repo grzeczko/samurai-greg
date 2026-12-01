@@ -64,7 +64,54 @@ test('recognition and résumé controls expose their visible names on compact sc
   await expect(article).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto('/resume');
-  await expect(page.getByRole('link', { name: 'Contact Me', exact: true })).toBeVisible();
+  await expect(page.locator('.resume-action-bar').getByRole('link', { name: 'Contact Me', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download PDF Resume', exact: true })).toHaveAttribute('download', /\.pdf$/);
   await expect(page.getByRole('link', { name: 'Download DOCX Resume', exact: true })).toHaveAttribute('download', /\.docx$/);
+});
+
+test('press is reachable from primary routes and has accessible, responsive article content', async ({ page }) => {
+  for (const [route, width, height] of [['/', 320, 720], ['/home', 768, 1024], ['/resume', 1440, 900], ['/contact', 390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(route);
+    const press = page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name: 'Press & Recognition' });
+    await expect(press).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await press.click();
+    const heading = page.getByRole('heading', { name: 'Press & Recognition', level: 1 });
+    await expect(heading).toBeFocused();
+    await expect(press).toHaveAttribute('aria-current', 'page');
+    const article = page.getByRole('article');
+    await expect(article.getByRole('link', { name: 'Read Full Article on Phaser News' })).toHaveAttribute('href', 'https://phaser.io/news/2026/07/samurai-greg-phaser-resume-game');
+    await expect(article.getByRole('img')).toBeVisible();
+    await expect.poll(() => article.getByRole('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/\/contact$/);
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Press & Recognition', exact: true })).toBeVisible();
+});
+
+test('press navigation cleans up active and paused experiences after departure confirmation', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 844, height: 390 });
+  await observeExperiences(page);
+  await mockGameApi(page);
+  await page.goto('/');
+  await page.waitForFunction(() => window.__testIntro?.getState().ready);
+  const press = page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name: 'Press & Recognition' });
+  await press.click();
+  await expect(page).toHaveURL(/\/press$/);
+  await expect.poll(() => page.evaluate(() => window.__testIntro.getState().destroyed)).toBe(true);
+  await page.goBack();
+  await beginQuest(page);
+  await page.evaluate(() => { window.__pressTestAudio = window.__testGame.sound.context; });
+  await press.click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
+  await dialog.getByRole('button', { name: 'Leave quest' }).click();
+  await expect(page).toHaveURL(/\/press$/);
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => !window.__pressTestAudio || window.__pressTestAudio.state === 'closed')).toBe(true);
+  expect(await page.evaluate(async () => (await import('/src/game/events.js')).eventBridge.listenerCount('ui:press-start'))).toBe(0);
 });
