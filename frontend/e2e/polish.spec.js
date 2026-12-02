@@ -12,6 +12,7 @@ test('portfolio and chapter content fit compact and zoomed viewports', async ({ 
   for (const [width, height] of [[320, 720], [360, 800], [768, 1024], [667, 375]]) {
     await page.setViewportSize({ width, height });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.locator('.sg-parallax').evaluate(element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await page.evaluate(() => window.__testIntro.render(3.72, 0, 3000));
     await expect(page.getByRole('button', { name: 'Darkness Falls' })).toHaveAttribute('aria-current', 'step');
     await expect(page.getByRole('heading', { name: 'Darkness Falls' })).toBeVisible();
