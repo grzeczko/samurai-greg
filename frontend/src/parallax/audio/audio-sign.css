@@ -87,11 +87,6 @@
   .sg-audio-sign[data-mobile="true"] { top: calc(var(--portfolio-header) + 48px); }
 }
 
-/* The mobile chapter rail and hanging sign occupy the first two rows. */
-.mobile-cinematic .sg-parallax:has(+ .sg-audio-sign) [data-sg="hero"] {
-  top: max(108px, 14cqh);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sg-audio-sign__suspension[data-swinging="true"] { animation: none; }
   .sg-audio-sign__plate { transition: none; }

@@ -29,6 +29,10 @@ test('mobile portfolio stays static through rotation and loads Phaser only on re
   await expect(page.locator(mobileOpening).getByRole('heading', { name: 'SAMURAI GREG', exact: true })).toBeVisible();
   await expect(page.locator(`${mobileOpening} img`)).toHaveJSProperty('complete', true);
   expect(await page.locator(`${mobileOpening} img`).evaluate(img => img.naturalWidth)).toBe(960);
+  await page.getByRole('button', { name: 'Begin the Journey', exact: true }).click();
+  const transcript = page.locator('#story-transcript');
+  await expect(transcript.locator('summary')).toBeFocused();
+  await expect(transcript.getByRole('heading', { name: 'Chapter VII · Enter the Game' })).toBeVisible();
   await page.getByRole('region', { name: 'Featured In' }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
   await page.setViewportSize({ width: 844, height: 390 });
@@ -149,8 +153,9 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   await expect(story.locator('.chapter').nth(3)).toHaveClass(/\bon\b/, { timeout: 10000 });
   await expect(story.locator('img[src*="s6_08_golden_resume"]')).toHaveCount(0);
   await rail.nth(6).click();
+  await story.getByRole('button', { name: 'Draw your sword', exact: true }).tap();
   await expect(story.locator('[data-sg=worldB]')).toBeAttached({ timeout: 12000 });
-  const enter = page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true });
+  const enter = page.getByRole('button', { name: 'Begin the Quest', exact: true });
   await expect(enter).toBeVisible();
   expect(await page.evaluate(() => window.__introContexts)).toEqual(expect.arrayContaining(['2d']));
   expect(await page.evaluate(() => window.__introContexts.some(kind => kind.includes('webgl')))).toBe(false);

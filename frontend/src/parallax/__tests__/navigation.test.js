@@ -30,7 +30,10 @@ describe('navigation lifecycle', () => {
   }
   it('interpolates adjacent stops and reports a separate visible chapter and destination', () => {
     const { nav } = setup();
+    // Fractional frame timestamps can round down when the start is subtracted.
+    const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(648.0001373060552);
     nav.next();
+    clock.mockRestore();
     nav.update(nav.play.start + NAVIGATION.transitionMs / 2, () => true);
     expect(nav.current).toBeCloseTo(.275);
     expect(nav.transitioning).toBe(true);

@@ -1,10 +1,11 @@
+import { PROFESSIONAL_TITLE } from './components/gameHeaderCopy.js';
 import { pressPage } from './data/pressPage.js';
 import { resumeLinks } from './data/resumeData.js';
 
 const SITE_URL = 'https://rzeczko.com';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/samurai-greg-og.png`;
-const DEFAULT_TITLE = 'Samurai Greg and the Quest for the Golden Resume | Interactive Software Engineer Portfolio';
-const DEFAULT_DESCRIPTION = 'Interactive samurai-themed resume game by Gregory Rzeczko, a full-stack software engineer. Explore a React, Phaser, and Laravel portfolio with boss battles, resume power-ups, and a Hall of Fame leaderboard.';
+const DEFAULT_TITLE = 'Samurai Greg | Gregory Rzeczko, Senior Software Architect & Engineer';
+const DEFAULT_DESCRIPTION = 'Gregory Rzeczko, Senior Software Architect & Engineer. Explore his résumé, seven cinematic chapters, and the playable Quest for the Golden Résumé.';
 
 const routeMeta = {
   '/': {
@@ -33,8 +34,8 @@ const routeMeta = {
     type: 'website'
   },
   '/resume': {
-    title: 'Gregory Rzeczko Resume | Senior Software Engineer and Architect',
-    description: 'Resume of Gregory Rzeczko, a senior software engineer and architect with React, Laravel, cloud, AI, and full-stack delivery experience.',
+    title: `Gregory Rzeczko Résumé | ${PROFESSIONAL_TITLE}`,
+    description: `Résumé of Gregory Rzeczko, ${PROFESSIONAL_TITLE}, with React, Laravel, cloud, AI, and full-stack delivery experience.`,
     path: '/resume',
     type: 'profile'
   },
@@ -90,7 +91,7 @@ function buildStructuredData(meta) {
         '@id': `${SITE_URL}#person`,
         name: 'Gregory Rzeczko',
         alternateName: 'Samurai Greg',
-        jobTitle: 'Software Engineer',
+        jobTitle: PROFESSIONAL_TITLE,
         description: DEFAULT_DESCRIPTION,
         url: SITE_URL,
         image: DEFAULT_OG_IMAGE,

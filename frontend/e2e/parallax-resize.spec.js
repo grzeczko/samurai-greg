@@ -88,7 +88,7 @@ test('resizing during forward and reverse transitions preserves environments and
     if (isMobile) window.__testIntro.setProgress(6.4);
     else window.__testIntro.render(6.4, 1);
   }, isMobile);
-  await expect(page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('button', { name: 'Begin the Quest', exact: true })).toBeVisible({ timeout: 20000 });
 });
 
 test('Fullscreen API entry and exit keep the cinematic renderer active', async ({ page, isMobile }) => {

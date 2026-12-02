@@ -12,7 +12,7 @@
   --sans: "SG Inter", system-ui, sans-serif;
 }
 .sg-parallax * { box-sizing: border-box; margin: 0; padding: 0; }
-.sg-parallax { background: var(--ink); color: var(--ivory); font-family: var(--sans); overflow-x: hidden; }
+.sg-parallax { background: var(--ink); color: var(--ivory); font-family: var(--sans); overflow: clip; }
 .sg-parallax button { font: inherit; }
 
 /* ---------- loader ---------- */
@@ -221,45 +221,84 @@
 
 /* ---------- chapter cards ---------- */
 .sg-parallax .chapter {
-  position: absolute; left: clamp(16px, 5cqw, 84px); bottom: var(--chapter-card-bottom);
-  width: min(460px, calc(100cqw - 32px)); padding: 24px 26px 26px;
-  background: linear-gradient(135deg, rgba(8, 9, 13, .74), rgba(8, 9, 13, .34));
-  border-left: 1px solid var(--amber-soft);
-  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  pointer-events: none; visibility: hidden; opacity: 0; transform: translateY(26px);
-  transition: opacity .9s ease, transform 1.1s cubic-bezier(.2, .7, .2, 1), visibility 0s linear .9s;
+  --panel-padding: clamp(14px, 2cqw, 26px);
+  --panel-room: calc(100cqh - var(--chapter-card-bottom) - 64px);
+  position: absolute;
+  left: max(env(safe-area-inset-left), clamp(16px, 5cqw, 84px));
+  bottom: var(--chapter-card-bottom);
+  width: min(500px, 55cqw);
+  max-height: var(--panel-room);
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  background: linear-gradient(145deg, #0c1018f5, #10151ee6);
+  border: 1px solid #d4ae723b;
+  border-top-color: #d4ae7299;
+  border-radius: 4px;
+  box-shadow: 0 12px 32px #04050950;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 200ms ease, transform 200ms ease, visibility 0s 200ms;
 }
-.sg-parallax .chapter.on { pointer-events: auto; visibility: visible; opacity: 1; transform: none; transition: opacity .9s ease, transform 1.1s cubic-bezier(.2, .7, .2, 1), visibility 0s; }
-.sg-parallax .chapter.gone { transform: translateY(-18px); }
-.sg-parallax .numeral {
-  position: absolute; right: 14px; top: -58px; font-family: var(--display); font-weight: 700; font-size: 84px; line-height: 1;
-  color: transparent; -webkit-text-stroke: 1px rgba(226, 164, 83, .3); pointer-events: none;
-  transform: translateY(14px); opacity: 0; transition: opacity 1.4s ease .3s, transform 1.6s cubic-bezier(.2, .7, .2, 1) .3s;
+.sg-parallax .chapter.on {
+  visibility: visible; pointer-events: auto; opacity: 1; transform: none;
+  transition: opacity 260ms ease, transform 260ms ease, visibility 0s;
 }
-.sg-parallax .chapter .kicker { font-size: 11px; letter-spacing: .42em; opacity: 0; transition: opacity .8s ease .15s; }
-.sg-parallax .chapter .title { font-family: var(--display); font-weight: 500; font-size: clamp(24px, 2.5cqw, 37px); letter-spacing: .05em; margin: 8px 0 10px; line-height: 1.1; }
-.sg-parallax .title .word { display: inline-block; white-space: nowrap; }
-.sg-parallax .title .ch { display: inline-block; opacity: 0; transform: translateY(.35em); filter: blur(6px);
-  transition: opacity .7s ease, transform .9s cubic-bezier(.2, .7, .2, 1), filter .7s ease; transition-delay: calc(.2s + var(--i) * 38ms); }
-.sg-parallax .rule { height: 1px; width: 0; background: linear-gradient(90deg, var(--amber), transparent); transition: width 1.2s cubic-bezier(.2, .7, .2, 1) .45s; }
-.sg-parallax .chapter .place { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--amber); margin-top: 10px; }
-.sg-parallax .chapter p { font-size: 15px; line-height: 1.65; color: var(--ivory-dim); margin-top: 10px; }
-.sg-parallax .chapter .place, .sg-parallax .chapter p, .sg-parallax .dossier, .sg-parallax .skills { opacity: 0; transform: translateY(10px); transition: opacity .9s ease .6s, transform 1s cubic-bezier(.2, .7, .2, 1) .6s; }
-.sg-parallax .chapter p { transition-delay: .75s; }
-.sg-parallax .dossier, .sg-parallax .skills { transition-delay: .9s; }
-.sg-parallax .dossier { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--ivory-faint); }
-.sg-parallax .dossier li::before { content: "◆"; color: var(--amber); font-size: 7px; margin-right: 8px; vertical-align: 2px; }
-.sg-parallax .chapter.on .numeral { opacity: 1; transform: none; }
-.sg-parallax .chapter.on .kicker { opacity: 1; }
-.sg-parallax .chapter.on .title .ch { opacity: 1; transform: none; filter: none; }
-.sg-parallax .chapter.on .rule { width: 72%; }
-.sg-parallax .chapter.on .place, .sg-parallax .chapter.on p, .sg-parallax .chapter.on .dossier, .sg-parallax .chapter.on .skills { opacity: 1; transform: none; }
+.sg-parallax .chapter.gone { transform: translateY(-8px); }
+.sg-parallax .chapter[data-chapter="IV"] { background: linear-gradient(145deg, #130e18f5, #160d15e8); }
 
 .sg-parallax [data-sg-overflow] {
-  max-height: max(80px, calc(100cqh - var(--chapter-card-bottom) - 98px));
-  overflow-y: auto;
+  min-height: 0;
+  padding: var(--panel-padding);
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #b99a6a #171820;
+  overscroll-behavior-y: contain;
+  color-scheme: dark;
 }
-.sg-parallax [data-sg-overflow]:focus-visible { outline: 2px solid var(--amber-hot); outline-offset: -2px; }
+.sg-parallax .chapter.reading [data-sg-overflow] { overflow-y: auto; }
+.sg-parallax [data-sg-overflow]::-webkit-scrollbar { width: 7px; }
+.sg-parallax [data-sg-overflow]::-webkit-scrollbar-track { background: #171820; }
+.sg-parallax [data-sg-overflow]::-webkit-scrollbar-thumb { background: #b99a6a; border-radius: 5px; }
+.sg-parallax [data-sg-overflow]:focus-visible { outline: 2px solid var(--amber-hot); outline-offset: -3px; }
+
+.sg-parallax .chapter .kicker {
+  font: 650 10px/1.4 var(--sans); letter-spacing: .23em; text-transform: uppercase; color: #dbb77f;
+}
+.sg-parallax .chapter .title {
+  font: 600 clamp(28px, 3.1cqw, 38px)/1.12 var(--display);
+  letter-spacing: .015em; margin: 5px 0; overflow-wrap: anywhere;
+}
+.sg-parallax .chapter .place { font: 600 13px/1.4 var(--sans); letter-spacing: .04em; color: #dcb780; }
+.sg-parallax .chapter-quote {
+  border-block-start: 1px solid #d4ae724a;
+  padding-top: 12px; margin-top: 12px;
+  font: italic 600 clamp(18px, 2cqw, 21px)/1.3 var(--serif);
+  color: #eedbc0;
+}
+.sg-parallax .chapter-story { font: 400 clamp(16px, 1.28cqw, 17px)/1.55 var(--sans); color: #efe7d9; }
+.sg-parallax .chapter-story p { margin-top: 10px; }
+.sg-parallax .chapter-story .chapter-motto { font-weight: 600; color: #e4c58f; }
+.sg-parallax .chapter.on .chapter-heading { animation: sg-chapter-reveal 200ms ease 35ms both; }
+.sg-parallax .chapter.on .chapter-quote { animation: sg-chapter-reveal 220ms ease 85ms both; }
+.sg-parallax .chapter.on .chapter-story p { animation: sg-chapter-reveal 220ms ease calc(135ms + var(--paragraph, 4) * 30ms) both; }
+.sg-parallax .chapter.on .dossier, .sg-parallax .chapter.on .skills { animation: sg-chapter-reveal 220ms ease 270ms both; }
+@keyframes sg-chapter-reveal { from { opacity: 0; } }
+.sg-parallax .dossier {
+  list-style: none; display: flex; flex-wrap: wrap; gap: 6px 12px;
+  margin-top: 14px; padding-top: 11px; border-top: 1px solid #d4ae7240;
+  font: 600 11px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #ddcdb3;
+}
+.sg-parallax .dossier li + li::before { content: "·"; color: #dcb780; margin-right: 12px; }
+.sg-parallax [data-sg="draw-sword"] {
+  align-self: flex-start; flex: none;
+  min-height: 44px; margin: 0 var(--panel-padding) 8px; padding: 0 12px;
+  border: 1px solid #d4ae7280; background: #16141a; color: #f4d198; cursor: pointer;
+}
+.sg-parallax [data-sg="draw-sword"]:disabled { cursor: default; opacity: .65; }
 
 /* Mastery: the five disciplines light up with their icons in the artwork */
 .sg-parallax .skills { list-style: none; counter-reset: s; margin-top: 14px; display: grid; gap: 6px; }
@@ -273,11 +312,9 @@
 .sg-parallax .skills li.lit::before { color: var(--amber); }
 .sg-parallax .skills li.lit::after { transform: scaleX(.6); }
 
-.sg-parallax .chapter-final { background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
-
 /* ---------- finale (under the scene; revealed by the slash) ---------- */
 .sg-parallax [data-sg="finale"] {
-  position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 16px 52px;
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 44px max(16px, env(safe-area-inset-right), env(safe-area-inset-left)) 62px; overflow: hidden; scrollbar-gutter: stable both-edges; scrollbar-width: thin; color-scheme: dark;
   background:
     radial-gradient(ellipse at 50% 45%, rgba(120, 30, 30, .35), transparent 60%),
     radial-gradient(ellipse at 50% 60%, rgba(226, 164, 83, .14), transparent 50%),
@@ -288,20 +325,31 @@
 .sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(2) { transition-delay: .15s; }
 .sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(3) { transition-delay: .35s; }
 .sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(4) { transition-delay: .55s; }
-.sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(5), .sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(6) { transition-delay: .8s; }
-.sg-parallax [data-sg="finale"] h2 { font-family: var(--display); font-weight: 700; font-size: clamp(36px, 6cqw, 92px); letter-spacing: .08em; line-height: 1.05; margin-top: 12px; text-shadow: 0 0 40px rgba(226, 164, 83, .25); }
-.sg-parallax [data-sg="finale"] .tag { font-family: var(--serif); font-style: italic; font-size: clamp(18px, 2cqw, 26px); color: var(--ivory-dim); margin-top: 8px; }
-.sg-parallax [data-sg="enter"] {
-  margin-top: 34px; display: inline-block; cursor: pointer; font-family: var(--display); font-size: 14px; letter-spacing: .3em; color: var(--ivory);
-  background: transparent; border: 1px solid var(--amber); padding: 15px 32px; position: relative; overflow: hidden;
-  transition: background .3s, box-shadow .3s;
+.sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(5) { transition-delay: .65s; }
+.sg-parallax [data-sg="finale"].live { overflow-y: auto; }
+.sg-parallax [data-sg="finale"] h2 {
+  font: 600 clamp(30px, min(5.4cqw, 10cqh), 72px)/1.08 var(--display);
+  letter-spacing: .025em; margin: 9px 0;
 }
-.sg-parallax [data-sg="enter"]::before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 220, 160, .25) 50%, transparent 70%); transform: translateX(-100%); animation: sg-sheen 3.5s ease-in-out infinite 1s; }
-@keyframes sg-sheen { 40%, 100% { transform: translateX(100%); } }
-.sg-parallax [data-sg="enter"]:hover, .sg-parallax [data-sg="enter"]:focus-visible { background: rgba(226, 164, 83, .14); box-shadow: 0 0 26px rgba(226, 164, 83, .4); outline: none; }
-.sg-parallax [data-sg="replay"] { display: block; margin: 18px auto 0; background: none; border: 0; color: var(--ivory-faint); font-size: 12px; letter-spacing: .18em; cursor: pointer; }
-.sg-parallax [data-sg="replay"]:hover, .sg-parallax [data-sg="replay"]:focus-visible { color: var(--ivory); outline: none; }
-.sg-parallax [data-sg="finale"] small { display: block; margin-top: 18px; font-size: 10.5px; letter-spacing: .2em; color: rgba(243, 234, 216, .35); }
+.sg-parallax [data-sg="finale"] .tag {
+  max-width: 45ch; margin-inline: auto;
+  font: 400 clamp(14px, min(1.45cqw, 4.4cqh), 18px)/1.45 var(--sans); color: #e8dcc9;
+}
+.sg-parallax .finale-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
+.sg-parallax .finale-actions :is(button, a) {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 4px 16px; border: 1px solid #d4ae7280;
+  font: 650 13px var(--sans); text-decoration: none; cursor: pointer;
+}
+.sg-parallax [data-sg="enter"] { background: #dec193; color: #181319; }
+.sg-parallax [data-sg="resume"] { background: #141218; color: #f4d198; }
+.sg-parallax [data-sg="replay"] {
+  min-height: 44px; padding-inline: 12px; margin-top: 8px; background: none; border: 0;
+  color: #d6c9b6; text-decoration: underline; text-underline-offset: 4px; font-size: 13px; cursor: pointer;
+}
+.sg-parallax :is([data-sg="draw-sword"], .finale-inner button, .finale-inner a):focus-visible {
+  outline: 2px solid var(--amber-hot); outline-offset: 2px;
+}
 
 /* ---------- progress ---------- */
 .sg-parallax [data-sg="progress"] { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: rgba(243, 234, 216, .06); transition: opacity .6s; }
@@ -335,23 +383,29 @@
 .sg-parallax [data-sg="debug"] { position: absolute; left: 16px; top: 16px; font: 11px/1.4 ui-monospace, monospace; color: var(--ivory-dim); background: rgba(0, 0, 0, .55); padding: 6px 8px; display: none; z-index: 5; }
 
 @container (max-width: 700px) {
-  .sg-parallax .chapter { padding: 18px 20px 20px; }
-  .sg-parallax .chapter p { font-size: 14px; }
-  .sg-parallax .numeral { font-size: 60px; top: -44px; }
+  .sg-parallax .chapter {
+    --panel-room: min(44cqh, calc(100cqh - var(--chapter-card-bottom) - 50px));
+    width: min(460px, calc(100cqw - max(32px, env(safe-area-inset-left) + env(safe-area-inset-right) + 24px)));
+  }
+  .sg-parallax .chapter .title { font-size: clamp(24px, 5cqw, 30px); }
+  .sg-parallax .chapter-story { font-size: 15px; }
   .sg-parallax [data-sg="rail"] { top: calc(14px + env(safe-area-inset-top)); right: auto; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 0; }
   .sg-parallax [data-sg="rail"]::before { right: 6px; left: 6px; top: 50%; bottom: auto; width: auto; height: 1px; }
   .sg-parallax [data-sg="rail"] button span { display: none; }
   .sg-parallax [data-sg="rail"] button { justify-content: center; }
   .sg-parallax .skills { grid-template-columns: 1fr 1fr; }
 }
+/* Leave the animated icon row clear of the Mastery panel on landscape stages. */
+@container (min-width: 701px) and (aspect-ratio > 1) {
+  .sg-parallax .chapter[data-chapter="III"] {
+    --panel-room: calc(100cqh - var(--chapter-card-bottom) - clamp(88px, 22cqh, 240px));
+  }
+}
 @container (max-height: 560px) and (aspect-ratio > 1) {
-  .sg-parallax .chapter { padding: 10px 14px; width: min(380px, 55cqw); }
-  .sg-parallax .numeral { display: none; }
-  .sg-parallax [data-sg-overflow] { max-height: max(80px, calc(100cqh - var(--chapter-card-bottom) - 72px)); }
+  .sg-parallax .chapter { --panel-padding: 12px; --panel-room: calc(100cqh - var(--chapter-card-bottom) - 50px); width: min(420px, 55cqw); }
   .sg-parallax [data-sg="rail"] button { min-height: 32px; }
-  .sg-parallax [data-sg="finale"] { padding-top: 40px; }
-  .sg-parallax [data-sg="enter"] { margin-top: 12px; }
-  .sg-parallax [data-sg="replay"] { margin-top: 8px; }
+  .sg-parallax [data-sg="finale"] { padding-block: 38px 62px; }
+  .sg-parallax .finale-actions, .sg-parallax [data-sg="replay"] { margin-top: 6px; }
 }
 
 .sg-parallax { position: relative; isolation: isolate; line-height: normal; font-weight: 400; font-size: 16px; container-type: size; width: 100%; height: 100svh; min-height: 320px; outline-offset: -4px; }

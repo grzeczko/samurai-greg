@@ -16,7 +16,7 @@ test('seven chapters, finale, replay, and assets', async ({ page }) => {
     await render(page, t); await expect(page.locator('.sg-parallax .chapter').nth(i)).toHaveClass(/on/);
   }
   await page.waitForFunction(() => [...document.querySelectorAll('.sg-parallax img')].every(img => img.complete && img.naturalWidth));
-  await render(page, 6.4, 1); await expect(page.getByRole('button', { name: 'BEGIN THE QUEST' })).toBeVisible();
+  await render(page, 6.4, 1); await expect(page.getByRole('button', { name: 'Begin the Quest' })).toBeVisible();
   await page.getByRole('button', { name: 'Replay the story' }).click();
   await page.evaluate(() => window.__intro.resume()); await expect.poll(async () => (await state(page)).progress).toBe(0);
   expect(errors).toEqual([]);

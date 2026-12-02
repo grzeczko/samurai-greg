@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { GAME_HEADER_COPY } from '../src/components/gameHeaderCopy.js';
+import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from '../src/components/gameHeaderCopy.js';
 import { resumeLinks } from '../src/data/resumeData.js';
 import { observeExperiences } from './helpers/experience.js';
 
@@ -12,11 +12,14 @@ async function open(page) {
 test('integrated professional content, links, downloads, sharing and route history', async ({ page }) => {
   await open(page);
   await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
-  for (const text of [GAME_HEADER_COPY.badge, GAME_HEADER_COPY.brandTitle, GAME_HEADER_COPY.questTitle, GAME_HEADER_COPY.identity, ...GAME_HEADER_COPY.roles]) {
-    await expect(page.locator('.portfolio-opening, .mobile-opening').getByText(text, { exact: true })).toBeVisible();
+  const hero = page.locator('.portfolio-opening, .mobile-opening:not(.mobile-opening--animated)');
+  for (const text of [GAME_HEADER_COPY.brandTitle, GAME_HEADER_COPY.questTitle, PROFESSIONAL_TITLE]) {
+    await expect(hero.getByText(text, { exact: true })).toBeVisible();
   }
+  await expect(hero.locator('.portfolio-experience')).toHaveText(`${GAME_HEADER_COPY.identity} · ${GAME_HEADER_COPY.badge}`);
+  await expect(hero.getByRole('link', { name: 'View Résumé', exact: true })).toHaveAttribute('href', '/resume');
   for (const [name, href] of [['LinkedIn', resumeLinks.linkedIn], ['Stack Overflow', resumeLinks.stackOverflow], ['GitHub', resumeLinks.github]]) {
-    await expect(page.getByRole('navigation', { name: 'Professional profiles' }).getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+    await expect(hero.getByRole('navigation', { name: 'Professional profiles' }).getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
   }
   for (const link of await page.locator('.portfolio-opening a[download], .mobile-opening a[download]').all()) {
     const response = await page.request.get(await link.getAttribute('href'));
@@ -61,8 +64,9 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
   }
   await rail.nth(2).click(); await expect(page.locator('.chapter').nth(2)).toHaveClass(/on/);
   await rail.nth(6).click();
-  await expect(page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true }).click();
+  await page.getByRole('button', { name: 'Draw your sword', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Begin the Quest', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
   await expect(page.locator('#quest-game')).toBeFocused();
   await expect(page.locator('.objective-screen')).toBeVisible();
   await page.getByRole('button', { name: 'Hall of Fame', exact: true }).click();
