@@ -39,7 +39,7 @@ function LeaveQuestDialog({ onStay, onLeave }) {
 export default function CinematicHome() {
   const engine = useRef(null);
   const opening = useRef(null);
-  const intro = useRef(null);
+  const stage = useRef(null);
   const [state, dispatch] = useReducer(experienceReducer, initialExperience);
   const owner = useRef(state.owner);
   const entryFocus = useRef(null);
@@ -65,7 +65,7 @@ export default function CinematicHome() {
     const observer = new IntersectionObserver(entries => {
       if (entries[0].intersectionRatio >= .6) dispatch({ type: 'VIEW_INTRO' });
     }, { threshold: [.6] });
-    observer.observe(intro.current);
+    observer.observe(stage.current);
     return () => { document.removeEventListener('visibilitychange', visibility); observer.disconnect(); };
   }, []);
   const enterGame = useCallback(() => {
@@ -104,10 +104,7 @@ export default function CinematicHome() {
   return <div className="cinematic-home" data-experience={experienceState(state)}>
     <SiteHeader onReplay={replay} playAction={<button onClick={enterGame}>{state.ready ? 'Return to Game' : 'Skip Intro / Play Game'}</button>} />
     <main>
-      <section ref={intro} id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
-        <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-          <ParallaxExperience integrated onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} />
-        </Suspense>
+      <section id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
         <div ref={opening} className="portfolio-opening">
           <p className="portfolio-name">{copy.identity}</p>
           <p className="portfolio-experience">{copy.badge}</p>
@@ -124,6 +121,11 @@ export default function CinematicHome() {
               {Object.values(RESUME_FILES).map(file => <a key={file.filename} href={file.href} download={file.filename}>{file.label}</a>)}
             </nav>
           </div>
+        </div>
+        <div ref={stage} className="portfolio-stage">
+          <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
+            <ParallaxExperience integrated onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} />
+          </Suspense>
         </div>
       </section>
       <GameSlot requested={state.requested} active={gameActive} onEnterGame={enterGame} onReplayIntro={replay}

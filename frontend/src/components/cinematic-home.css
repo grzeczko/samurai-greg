@@ -6,11 +6,12 @@
 .portfolio-nav button, .quest-entry button { border: 1px solid #e2a45370; padding: 10px 16px; color: #f3ead8; background: #e2a4530d; cursor: pointer; }
 .cinematic-home a:focus-visible, .cinematic-home button:focus-visible { outline: 2px solid #e2a453; outline-offset: 3px; }
 .portfolio-intro { position: relative; scroll-margin-top: var(--portfolio-header); height: calc(100svh - var(--portfolio-header)); min-height: 620px; }
+.portfolio-stage { height: 100%; }
 .portfolio-intro .sg-parallax { height: 100%; scroll-margin-top: var(--portfolio-header); }
 .portfolio-intro .sg-skip { display: none; }
 .intro-loading { height: 100%; background: #090c10; padding: 2rem; }
 .portfolio-opening { position: absolute; z-index: 55; inset: 0; padding: clamp(20px, 4vh, 50px) 32px; pointer-events: none; background: linear-gradient(90deg, #070a10c9, #070a1055 45%, transparent 80%); }
-.portfolio-opening--past { background: none !important; }
+.portfolio-opening.portfolio-opening--past { background: none; }
 .portfolio-opening--past > :not(h1) { display: none; }
 .portfolio-opening--past h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .portfolio-opening h1 { font-family: 'SG Cinzel', Georgia, serif; font-size: clamp(36px, 5vw, 76px); line-height: 1.1; letter-spacing: .08em; margin: 12px 0; max-width: 650px; text-shadow: 0 2px 20px #000; }
@@ -141,6 +142,47 @@ dialog.quest-leave::backdrop { background: #030508db; }
   .cinematic-home .sg-parallax .chapter .place { font-size: 16px; margin-top: 5px; }
   .cinematic-home .sg-parallax .skills { gap: 3px 6px; margin-top: 6px; }
   .cinematic-home .sg-parallax .skills li { font-size: 10px; letter-spacing: .08em; gap: 4px; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .portfolio-opening {
+    /* Allow extra room for the opening camera crop on narrower stage ratios. */
+    --opening-safe-edge: 34%;
+    padding-inline-end: calc(100% - var(--opening-safe-edge) + 1rem);
+    overflow-wrap: anywhere;
+  }
+  .portfolio-opening h1 { font-size: clamp(2rem, 4.3vw, 4.75rem); }
+  .portfolio-opening .portfolio-identity {
+    position: static;
+    margin-top: clamp(.75rem, 2vh, 1.25rem);
+    font-size: .875rem;
+  }
+  .portfolio-opening .portfolio-identity nav { max-width: 30rem; }
+  .portfolio-opening .portfolio-identity a { min-width: 0; }
+}
+
+/* At this width the stage stays at least 3:2 even at its desktop minimum height. */
+@media (hover: hover) and (pointer: fine) and (min-width: 950px) and (min-aspect-ratio: 3/2) {
+  .portfolio-opening { --opening-safe-edge: 41%; }
+}
+
+@media (hover: hover) and (pointer: fine) and ((width < 800px) or (max-height: 560px) or (aspect-ratio < 5/4)) {
+  .portfolio-intro { height: auto; min-height: 0; }
+  .portfolio-stage { height: max(620px, 100svh - var(--portfolio-header)); }
+  .portfolio-opening {
+    position: static;
+    padding: clamp(1rem, 3vh, 2rem) clamp(1rem, 4vw, 2rem);
+    background: #090c10;
+    pointer-events: auto;
+  }
+  /* Keep the in-flow copy available without shifting the stage when progress changes. */
+  .portfolio-opening.portfolio-opening--past { background: #090c10; }
+  .portfolio-opening--past > :not(h1) { display: block; }
+  .portfolio-opening--past h1 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
+
+@media (hover: hover) and (pointer: fine) and (max-height: 560px) and (orientation: landscape) {
+  .portfolio-stage { height: max(320px, 100svh - var(--portfolio-header)); }
 }
 
 .portfolio-recognition {
