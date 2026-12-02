@@ -9,8 +9,9 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'chromium-webgl', grep: /context loss/, use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }, viewport: { width: 1440, height: 900 } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
-    { name: "firefox", testMatch: "**/polish.spec.js", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } } },
+    { name: 'firefox', testMatch: ['**/polish.spec.js', '**/background-audio.spec.js'], use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } },
+    { name: 'mobile-chromium', testMatch: '**/background-audio.spec.js', use: { ...devices['Pixel 7'] } },
   ],
   webServer: { command: 'VITE_PARALLAX_INTRO=true npm run dev -- --host 127.0.0.1 --port 5175 --strictPort', url: 'http://127.0.0.1:5175', reuseExistingServer: true },
 });
