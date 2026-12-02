@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useRef, useReducer, useEffect } from 'react';
+import { Component, lazy, Suspense, useCallback, useRef, useReducer, useEffect, useState } from 'react';
 import { useBlocker, useBeforeUnload } from 'react-router-dom';
 import GameSlot from './GameSlot.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
@@ -11,6 +11,15 @@ import { RESUME_FILES } from '../data/resumeFiles.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
 const ParallaxExperience = import.meta.env.VITE_PARALLAX_INTRO === 'true' ? lazy(() => import('../parallax/ParallaxExperience.jsx')) : null;
+const mobilePreference = 'samurai-greg-mobile-intro';
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+
+class MobileIntroBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFailure(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 function LeaveQuestDialog({ onStay, onLeave }) {
   const dialog = useRef(null);
@@ -60,6 +69,29 @@ export default function CinematicHome({ lightweight = false }) {
   const engine = useRef(null);
   const opening = useRef(null);
   const stage = useRef(null);
+  const [staticIntro, setStaticIntro] = useState(() => {
+    if (!lightweight) return false;
+    try { return localStorage.getItem(mobilePreference) === 'static'; } catch { return false; }
+  });
+  const [reducedMotion, setReducedMotion] = useState(() => lightweight && matchMedia(reducedMotionQuery).matches);
+  const [introFailed, setIntroFailed] = useState(false);
+  const mobileAnimated = lightweight && ParallaxExperience !== null && !staticIntro && !reducedMotion;
+  useEffect(() => {
+    if (!lightweight) return;
+    const media = matchMedia(reducedMotionQuery);
+    const change = event => setReducedMotion(event.matches);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, [lightweight]);
+  const setMobileStatic = useCallback(value => {
+    setStaticIntro(value);
+    try { localStorage.setItem(mobilePreference, value ? 'static' : 'animated'); } catch { /* Keep the current session usable. */ }
+  }, []);
+  const mobileIntroFailure = useCallback(() => {
+    setIntroFailed(true);
+    setMobileStatic(true);
+    document.getElementById('cinematic-intro')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [setMobileStatic]);
   const [state, dispatch] = useReducer(experienceReducer, initialExperience);
   const owner = useRef(state.owner);
   const entryFocus = useRef(null);
@@ -82,12 +114,12 @@ export default function CinematicHome({ lightweight = false }) {
   useEffect(() => {
     const visibility = () => dispatch({ type: 'FOREGROUND', visible: !document.hidden });
     visibility(); document.addEventListener('visibilitychange', visibility);
-    const observer = lightweight ? null : new IntersectionObserver(entries => {
+    const observer = lightweight && !mobileAnimated ? null : new IntersectionObserver(entries => {
       if (entries[0].intersectionRatio >= .6) dispatch({ type: 'VIEW_INTRO' });
     }, { threshold: [.6] });
     observer?.observe(stage.current);
     return () => { document.removeEventListener('visibilitychange', visibility); observer?.disconnect(); };
-  }, [lightweight]);
+  }, [lightweight, mobileAnimated]);
   const enterGame = useCallback(() => {
     engine.current?.pause();
     dispatch({ type: 'ENTER_GAME' });
@@ -106,10 +138,11 @@ export default function CinematicHome({ lightweight = false }) {
     // Keep the existing Phaser session mounted while returning to the opening.
     dispatch({ type: 'REPLAY' });
     engine.current?.replay();
-    document.getElementById('cinematic-intro')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const openingId = mobileAnimated ? 'mobile-cinematic' : 'cinematic-intro';
+    document.getElementById(openingId)?.scrollIntoView({ block: 'start', behavior: 'instant' });
     const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax');
     target?.focus({ preventScroll: true });
-  }, [lightweight]);
+  }, [lightweight, mobileAnimated]);
   const progress = useCallback(progress => {
     const pastOpening = progress >= .28;
     if (opening.current && opening.current.classList.contains('portfolio-opening--past') !== pastOpening) {
@@ -124,13 +157,33 @@ export default function CinematicHome({ lightweight = false }) {
   const finale = useCallback(() => dispatch({ type: 'FINALE' }), []);
   return <div className={lightweight ? 'cinematic-home mobile-portfolio' : 'cinematic-home'} data-experience={experienceState(state)}>
     <SiteHeader onReplay={lightweight ? undefined : replay}
-      playAction={<button onClick={enterGame}>{state.ready ? 'Return to Game' : lightweight ? 'Play Game' : 'Skip Intro / Play Game'}</button>} />
+      playAction={<button onClick={enterGame}>{state.ready ? 'Return to Game' : lightweight && !mobileAnimated ? 'Play Game' : 'Skip Intro / Play Game'}</button>} />
     <main>
       {lightweight ? (
-        <section id="cinematic-intro" ref={stage} tabIndex={-1} className="mobile-opening" aria-label="Samurai Greg portfolio">
-          <img src="/mobile-samurai-opening.webp" width="960" height="600" alt="" fetchPriority="high" />
-          <div className="mobile-opening-copy"><OpeningCopy /></div>
-        </section>
+        <>
+          <section id="cinematic-intro" ref={mobileAnimated ? null : stage} tabIndex={-1}
+            className={mobileAnimated ? 'mobile-opening mobile-opening--animated' : 'mobile-opening'} aria-label="Samurai Greg portfolio">
+            {!mobileAnimated && <img src="/mobile-samurai-opening.webp" width="960" height="600" alt="" fetchPriority="high" />}
+            <div className="mobile-opening-copy">
+              <OpeningCopy />
+              {ParallaxExperience && !reducedMotion && <div className="mobile-intro-controls">
+                <button onClick={() => { setIntroFailed(false); setMobileStatic(mobileAnimated); }}>
+                  {mobileAnimated ? 'Use static view' : 'Play animated intro'}
+                </button>
+                {mobileAnimated && <button onClick={replay}>Replay Intro</button>}
+              </div>}
+              {introFailed && <p role="status">The animated intro could not load. The static portfolio is available.</p>}
+            </div>
+          </section>
+          {mobileAnimated && <section id="mobile-cinematic" ref={stage} tabIndex={-1} className="mobile-cinematic" aria-label="Animated intro">
+            {state.owner === 'cinematic' && <MobileIntroBoundary onFailure={mobileIntroFailure}>
+              <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
+                <ParallaxExperience integrated mobileDom onEngine={attach} onComplete={finale} onEnterGame={enterGame}
+                  onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
+              </Suspense>
+            </MobileIntroBoundary>}
+          </section>}
+        </>
       ) : (
         <section id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
           <div ref={opening} className="portfolio-opening"><OpeningCopy /></div>
@@ -142,7 +195,7 @@ export default function CinematicHome({ lightweight = false }) {
         </section>
       )}
       <GameSlot requested={state.requested} active={gameActive} onEnterGame={enterGame} onReplayIntro={replay}
-        returnLabel={lightweight ? 'Back to portfolio' : undefined}
+        returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
         onReady={ready} onPhaseChange={phase} onVisibilityChange={visible} onFailure={failure} onRetry={retry} />
       <div className="portfolio-sharing"><ShareQuestBar /></div>
       <PortfolioRecognition />

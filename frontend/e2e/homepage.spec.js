@@ -89,7 +89,7 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
   await expect(page.locator('body')).not.toHaveClass(/game-mobile-viewport-lock/);
 });
 
-test('responsive navigation, focus order and no horizontal overflow', async ({ page, browserName, isMobile }) => {
+test('responsive navigation, focus order and no horizontal overflow', async ({ page, browserName }) => {
   await open(page);
   for (const viewport of [{width:1920,height:1080},{width:1440,height:900},{width:1280,height:720},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:844,height:390}]) {
     await page.setViewportSize(viewport);
@@ -105,7 +105,7 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.locator('.portfolio-mark').focus();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'View Resume', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.locator('.portfolio-nav').getByRole('button', { name: isMobile ? 'Play Game' : 'Skip Intro / Play Game', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(page.locator('.portfolio-nav').getByRole('button', { name: 'Skip Intro / Play Game', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Press & Recognition', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Contact Me', exact: true })).toBeFocused();
 });
