@@ -138,10 +138,10 @@ test('all 18 codexes, completion, mocked high-score submission and play-again pr
       const scene = window.__testGame.scene.keys.Level1;
       scene.onCollectibleCollected(scene.collectibles[0]);
     });
-    await expect(page.locator('.scroll-codex-overlay')).toBeVisible();
+    await expect(page.locator('.codex-folio[open]')).toBeVisible();
     await expect(page.locator('.game-stage-progress')).toHaveText(`Skills collected: ${i + 1} / 18`);
     await page.getByRole('button', { name: 'Continue Journey', exact: true }).click();
-    await expect(page.locator('.scroll-codex-overlay')).toHaveCount(0);
+    await expect(page.locator('.codex-folio[open]')).toHaveCount(0);
   }
   await page.evaluate(() => {
     const scene = window.__testGame.scene.keys.Level1;

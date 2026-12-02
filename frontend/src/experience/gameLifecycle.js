@@ -12,14 +12,18 @@ export function destroyGame(game, audioContext) {
 // Phaser is deliberately not imported here. Use only its public Game/TimeStep,
 // scene, sound, keyboard and input APIs; the host owns focus and visibility.
 export function createGameLifecycle(game, { captureKeys, resetControls, audioContext, onAudioBlocked = () => {} }) {
-  let active = false, focused = false, manualPause = false, running = null, destroyed = false;
+  let active = false, focused = false, manualPause = false, codexOpen = false, running = null, destroyed = false;
   let pausedSounds = [], contextWasRunning = false;
   const scenes = () => game.scene.getScenes(false);
   const context = game.sound.context;
+  const hasCodexAudio = () => active && codexOpen;
   const guardContext = () => {
-    // Phaser's iOS visibility workaround can resume its context independently.
-    // Keep it suspended while this host owns a paused/inactive experience.
-    if (!destroyed && running === false && context?.state === 'running') context.suspend().catch(() => {});
+    if (destroyed || running !== false || !context) return;
+    // Keep reward cues audible during reading and suspend them when the game loses ownership.
+    if (!hasCodexAudio() && context.state === 'running') context.suspend().catch(() => {});
+    if (hasCodexAudio() && contextWasRunning && context.state === 'suspended') {
+      context.resume().catch(onAudioBlocked);
+    }
   };
   context?.addEventListener('statechange', guardContext);
   function keyboard() {
@@ -42,22 +46,23 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
     const shouldRun = active && !manualPause;
     keyboard();
     game.input.enabled = shouldRun;
-    if (running === shouldRun) return;
+    if (running === shouldRun) {
+      guardContext();
+      return;
+    }
     running = shouldRun;
     if (!shouldRun) {
       scenes().forEach(scene => scene.runTimer?.pauseRun('experience-inactive'));
       pausedSounds = game.sound.getAll().filter(sound => sound.isPlaying);
       pausedSounds.forEach(sound => sound.pause());
-      const context = game.sound.context;
       contextWasRunning = context?.state === 'running';
-      if (contextWasRunning) context.suspend().catch(() => {});
+      guardContext();
       game.pause();
       game.loop.sleep();
     } else {
       scenes().forEach(scene => scene.runTimer?.resumeRun('experience-inactive'));
       game.resume();
       game.loop.wake();
-      const context = game.sound.context;
       if ((contextWasRunning || pausedSounds.length) && context?.state === 'suspended') context.resume().catch(onAudioBlocked);
       pausedSounds.forEach(sound => { if (sound.isPaused) sound.resume(); });
       pausedSounds = [];
@@ -66,7 +71,11 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
   return {
     setActive(value) { active = value; sync(); },
     setFocused(value) { focused = value; keyboard(); },
-    setManualPause(value) { manualPause = value; sync(); },
+    setManualPause(value, { withCodexAudio = false } = {}) {
+      manualPause = value;
+      codexOpen = withCodexAudio;
+      sync();
+    },
     sync,
     destroy() {
       if (destroyed) return;

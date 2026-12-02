@@ -36,7 +36,7 @@ export const resumePowerups = [
     order: 2,
     iconKey: 'education',
     rarity: 'uncommon',
-    detail: 'Python, K-means, Regression Models, Decision Trees, Random Forests, Neural Networks',
+    technologies: ['Python', 'K-means', 'Regression Models', 'Decision Trees', 'Random Forests', 'Neural Networks'],
     url: 'https://generalassemb.ly',
     bullets: [
       'Data Science / Machine Learning specialization',

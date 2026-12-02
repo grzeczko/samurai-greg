@@ -148,6 +148,10 @@ function normalizeCompletionRun(payload = {}) {
   };
 }
 
+function isFullscreenStage(frame) {
+  return !!frame && (document.fullscreenElement || document.webkitFullscreenElement) === frame;
+}
+
 const EMPTY_COMPLETION_LEADERBOARD = {
   checked: false,
   loading: false,
@@ -331,14 +335,18 @@ export default function GameContainer({ integrated = false, active = true, onRep
   useEffect(() => {
     activeRef.current = active && inView && !document.hidden;
     lifecycleRef.current?.setActive(activeRef.current);
-    lifecycleRef.current?.setManualPause(isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate');
+    lifecycleRef.current?.setManualPause(isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate', {
+      withCodexAudio: !!currentPowerup,
+    });
   }, [active, inView, isPauseMenuOpen, isHallOfFameOpen, currentPowerup, gamePhase]);
 
   useEffect(() => {
     if (!integrated) return;
     const area = gameAreaRef.current;
     const focus = () => lifecycleRef.current?.setFocused(
-      document.activeElement === area || (document.activeElement?.tagName === 'CANVAS' && area.contains(document.activeElement))
+      document.activeElement === area
+        || (document.activeElement === gameFrameRef.current && isFullscreenStage(gameFrameRef.current))
+        || (document.activeElement?.tagName === 'CANVAS' && area.contains(document.activeElement))
     );
     const visibility = () => {
       activeRef.current = active && inView && !document.hidden;
@@ -355,12 +363,24 @@ export default function GameContainer({ integrated = false, active = true, onRep
 
   useEffect(() => {
     if (!integrated) return;
-    const observer = new IntersectionObserver(entries => {
-      const visible = entries[0].isIntersecting && entries[0].intersectionRatio >= .2;
-      setInView(visible); callbacks.current.onVisibilityChange?.(visible);
+    let areaVisible = false;
+    const updateVisibility = () => {
+      const visible = areaVisible || isFullscreenStage(gameFrameRef.current);
+      setInView(visible);
+      callbacks.current.onVisibilityChange?.(visible);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      areaVisible = entry.isIntersecting && entry.intersectionRatio >= .2;
+      updateVisibility();
     }, { threshold: [0, .2] });
     observer.observe(gameAreaRef.current);
-    return () => observer.disconnect();
+    document.addEventListener('fullscreenchange', updateVisibility);
+    document.addEventListener('webkitfullscreenchange', updateVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('fullscreenchange', updateVisibility);
+      document.removeEventListener('webkitfullscreenchange', updateVisibility);
+    };
   }, [integrated]);
 
   useEffect(() => { callbacks.current.onPhaseChange?.(gamePhase, isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate'); }, [gamePhase, isPauseMenuOpen, isHallOfFameOpen, currentPowerup]);
@@ -376,6 +396,11 @@ export default function GameContainer({ integrated = false, active = true, onRep
     if (focusFrameRef.current !== null) window.cancelAnimationFrame(focusFrameRef.current);
     const applyFocus = () => {
       focusFrameRef.current = null;
+      const frame = gameFrameRef.current;
+      if (isFullscreenStage(frame)) {
+        frame.focus({ preventScroll: true });
+        return;
+      }
       if (integrated) {
         if (document.hidden || (!realign && !activeRef.current)) return;
         focusQuestGame();
@@ -924,6 +949,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
           <div className="game-stage-shell relative overflow-hidden rounded-[1.65rem] border border-orange-200/12 bg-[#050607] shadow-[0_28px_95px_rgba(0,0,0,0.62),0_0_65px_rgba(251,146,60,0.08)]">
             <div
               ref={gameFrameRef}
+              tabIndex={-1}
               className="game-stage-shell__frame relative aspect-[1024/600] w-full overflow-hidden bg-black"
               role="group"
               aria-label="Samurai Greg game stage"

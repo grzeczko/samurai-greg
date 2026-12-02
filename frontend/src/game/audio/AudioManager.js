@@ -236,7 +236,7 @@ class AudioManager {
 
     const category = options.category || this.resolveCategoryFromKey(key);
     const minInterval = options.minInterval ?? 35;
-    const now = scene.time?.now ?? Date.now();
+    const now = category === 'ui' ? performance.now() : scene.time?.now ?? performance.now();
 
     if (!scene.__audioLastPlay) {
       scene.__audioLastPlay = new Map();
