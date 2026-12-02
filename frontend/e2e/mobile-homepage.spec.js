@@ -1,0 +1,185 @@
+import { test, expect } from '@playwright/test';
+import { mockGameApi } from './helpers/experience.js';
+
+const cinematicRequest = /\/parallax\/(?:assets|mobile)\/|\/src\/parallax\/(?:ParallaxExperience|engine\/)|ParallaxExperience-/;
+const gameRequest = /GameContainer[.-]|\/src\/game\/|\/assets\/(?:characters|sounds)\//;
+const mobileOpening = '.mobile-opening';
+const play = page => page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true });
+
+test.beforeEach(({ isMobile }) => {
+  test.skip(!isMobile, 'Requires phone touch and screen emulation');
+});
+
+test('mobile portfolio stays static through rotation and loads Phaser only on request', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => requests.push(request.url()));
+  await page.addInitScript(() => {
+    window.__graphicsCalls = 0;
+    for (const prototype of [HTMLCanvasElement.prototype, globalThis.OffscreenCanvas?.prototype].filter(Boolean)) {
+      const getContext = prototype.getContext;
+      prototype.getContext = function (...args) {
+        window.__graphicsCalls++;
+        return getContext.apply(this, args);
+      };
+    }
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockGameApi(page);
+  await page.goto('/');
+  await expect(page.locator(mobileOpening).getByRole('heading', { name: 'SAMURAI GREG', exact: true })).toBeVisible();
+  await expect(page.locator(`${mobileOpening} img`)).toHaveJSProperty('complete', true);
+  expect(await page.locator(`${mobileOpening} img`).evaluate(img => img.naturalWidth)).toBe(960);
+  await page.getByRole('region', { name: 'Featured In' }).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator(mobileOpening)).toBeVisible();
+  await expect(page.locator('canvas, .sg-parallax')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__graphicsCalls)).toBe(0);
+  expect(requests.some(url => cinematicRequest.test(url) || gameRequest.test(url))).toBe(false);
+  await play(page).click();
+  await expect(page.locator('#phaser-container canvas')).toBeAttached();
+  expect(requests.some(url => gameRequest.test(url))).toBe(true);
+  await expect(page.locator('.objective-screen')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to portfolio', exact: true }).click();
+  await expect(page.locator(mobileOpening)).toBeFocused();
+  await expect(page.locator('.sg-parallax')).toHaveCount(0);
+  expect(requests.some(url => cinematicRequest.test(url))).toBe(false);
+});
+
+test('mobile portfolio links remain usable when the game module fails', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route(/GameContainer[.-]/, route => route.abort());
+  await page.goto('/');
+  await play(page).click();
+  await expect(page.getByRole('heading', { name: 'The quest could not load' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to portfolio', exact: true }).click();
+  const opening = page.locator(mobileOpening);
+  await expect(opening.getByRole('navigation', { name: 'Professional profiles' }).getByRole('link')).toHaveCount(3);
+  const downloads = opening.locator('a[download]');
+  await expect(downloads).toHaveCount(2);
+  for (const link of await downloads.all()) {
+    const response = await page.request.get(await link.getAttribute('href'));
+    expect(response.ok()).toBe(true);
+    expect((await response.body()).length).toBeGreaterThan(1000);
+  }
+  for (const [name, path] of [['View Resume', '/resume'], ['Press & Recognition', '/press'], ['Contact Me', '/contact']]) {
+    await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name, exact: true }).click();
+    await expect(page).toHaveURL(url => url.pathname === path);
+    await page.goBack();
+    await expect(opening).toBeVisible();
+  }
+});
+
+test('phone restores the DOM story with progressive art and keeps Phaser lazy', async ({ page }) => {
+  test.setTimeout(90000);
+  const requests = [];
+  page.on('request', request => requests.push(new URL(request.url()).pathname));
+  await page.addInitScript(() => {
+    window.__introContexts = [];
+    window.__cloakDraws = 0;
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      if (this.canvas.classList.contains('cloak-fallback')) window.__cloakDraws++;
+      return drawImage.apply(this, args);
+    };
+    for (const prototype of [HTMLCanvasElement.prototype, globalThis.OffscreenCanvas?.prototype].filter(Boolean)) {
+      const getContext = prototype.getContext;
+      prototype.getContext = function (kind, ...args) {
+        window.__introContexts.push(kind);
+        return getContext.call(this, kind, ...args);
+      };
+    }
+  });
+  await mockGameApi(page);
+  await page.goto('/');
+  const align = () => page.locator('.mobile-cinematic').evaluate(element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+  const story = page.locator('.sg-parallax');
+  const opening = await page.evaluate(() => ({
+    stageTop: document.querySelector('.mobile-cinematic').getBoundingClientRect().top,
+    headerBottom: document.querySelector('.portfolio-nav').getBoundingClientRect().bottom,
+    cueBottom: document.querySelector('[data-sg=scrollcue]').getBoundingClientRect().bottom,
+  }));
+  expect(Math.abs(opening.stageTop - opening.headerBottom)).toBeLessThan(2);
+  expect(opening.cueBottom).toBeLessThan(await page.evaluate(() => innerHeight));
+  await expect(story.getByText('Swipe up to explore', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Portfolio', exact: true })).toBeInViewport();
+  const rail = story.locator('[data-sg=rail] button');
+  await expect(story.locator('.cloak-fallback')).toBeVisible();
+  const cloakDraws = await page.evaluate(() => window.__cloakDraws);
+  await expect.poll(() => page.evaluate(() => window.__cloakDraws)).toBeGreaterThan(cloakDraws);
+  await expect(story.locator('.drift').first()).toHaveCSS('animation-play-state', 'running');
+  await expect(story.locator('.fx-flow .fx-band').first()).toHaveCSS('animation-play-state', 'running');
+  await expect(story.locator('img[src*="s1_02_clouds_dark"]')).toHaveCount(1);
+  await expect(story.locator('canvas.nyc-lights, canvas.cloak-fallback, canvas[data-sg=particles]')).toHaveCount(3);
+  expect(requests.some(url => /s[567]_(?:0|1)/.test(url))).toBe(false);
+
+  // WebKit lacks a native swipe driver. Verify the engine consumes only an
+  // aligned story swipe with the same cancelable touch events as its listener.
+  const swipe = (start, end) => story.evaluate((element, [a, b]) => {
+    const touch = clientY => ({ identifier: 1, target: element, clientX: 160, clientY });
+    const dispatch = (type, touches, changedTouches = []) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, { touches: { value: touches }, changedTouches: { value: changedTouches } });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    dispatch('touchstart', [touch(a)]);
+    const consumed = dispatch('touchmove', [touch(b)]);
+    dispatch('touchend', [], [touch(b)]);
+    return consumed;
+  }, [start, end]);
+  expect(await swipe(390, 190)).toBe(true);
+  await expect(story.locator('.chapter').nth(0)).toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await align();
+  for (const index of [1, 2, 3, 4, 5]) {
+    await rail.nth(index).click();
+    await expect(story.locator('.chapter').nth(index)).toHaveClass(/\bon\b/, { timeout: 8000 });
+    if (index === 2) await expect(story.locator('img[src*="s3_beam_"]')).toHaveCount(5);
+    if (index === 3) {
+      await expect(story.locator('[data-sg=set-w1] .fx-shade')).toBeAttached();
+      expect(requests.some(url => /s4_03_storm_sky_lightning|s4_04_demon_samurai/.test(url))).toBe(false);
+    }
+  }
+  await expect(story.locator('img[src*="s6_08_golden_resume"]')).toBeVisible();
+  await expect(story.locator('img[src*="s1_08_far_mountains"]')).toHaveCount(0);
+  await rail.nth(3).click();
+  await expect(story.locator('.chapter').nth(3)).toHaveClass(/\bon\b/, { timeout: 10000 });
+  await expect(story.locator('img[src*="s6_08_golden_resume"]')).toHaveCount(0);
+  await rail.nth(6).click();
+  await expect(story.locator('[data-sg=worldB]')).toBeAttached({ timeout: 12000 });
+  const enter = page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true });
+  await expect(enter).toBeVisible();
+  expect(await page.evaluate(() => window.__introContexts)).toEqual(expect.arrayContaining(['2d']));
+  expect(await page.evaluate(() => window.__introContexts.some(kind => kind.includes('webgl')))).toBe(false);
+  await expect(story.locator('canvas[data-sg-artwork], [data-sg=mist], .cloak-gl')).toHaveCount(0);
+  expect(requests.some(url => url.endsWith('/s2_nyc_windows.webp'))).toBe(true);
+  expect(requests.some(url => gameRequest.test(url))).toBe(false);
+
+  await enter.click();
+  await expect(page.locator('#phaser-container canvas')).toBeAttached();
+  await expect(story).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Game options' }).getByRole('button', { name: 'Replay Intro', exact: true }).click();
+  await expect(story.locator('[data-sg=loader]')).toHaveClass('done');
+  await expect(page.locator('#mobile-cinematic')).toBeFocused();
+});
+
+test('animated artwork failure selects the static preference without automatic retries', async ({ page }) => {
+  await page.route('**/parallax/mobile/s1_01_sky.webp', route => route.abort());
+  await page.goto('/');
+  await page.locator('.mobile-cinematic').evaluate(element => element.scrollIntoView({ block: 'start' }));
+  await expect(page.getByText('The animated intro could not load.', { exact: false })).toBeVisible();
+  await expect(page.locator('.sg-parallax')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play animated intro' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.mobile-opening img')).toBeVisible();
+  await expect(page.locator('.sg-parallax')).toHaveCount(0);
+  await page.unroute('**/parallax/mobile/s1_01_sky.webp');
+  await page.getByRole('button', { name: 'Play animated intro' }).click();
+  await page.locator('.mobile-cinematic').evaluate(element => element.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+  await page.getByRole('button', { name: 'Use static view' }).click();
+  await expect(page.locator('.sg-parallax')).toHaveCount(0);
+});

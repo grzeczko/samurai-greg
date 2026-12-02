@@ -7,6 +7,10 @@ import { eventBridge } from '../game/events.js';
 import { resumePowerups } from '../data/resumePowerups.js';
 import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
 import GameHeader from './GameHeader.jsx';
+import { focusQuestGame } from '../experience/focus.js';
+import { createGameLifecycle, destroyGame } from '../experience/gameLifecycle.js';
+import { createQuestAudioContext, authorizeQuestAudio } from '../experience/audioContext.js';
+import { gameControls } from '../game/input/controlsState.js';
 import MobileRotatePrompt from './MobileRotatePrompt.jsx';
 import MobileTouchControls from './MobileTouchControls.jsx';
 import ObjectiveScreen from './ObjectiveScreen.jsx';
@@ -161,8 +165,20 @@ const EMPTY_RECORD_STATE = {
   error: '',
 };
 
-export default function GameContainer() {
+export default function GameContainer({ integrated = false, active = true, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
   const gameInstanceRef = useRef(null);
+  const focusFrameRef = useRef(null);
+  useEffect(() => () => {
+    if (focusFrameRef.current !== null) window.cancelAnimationFrame(focusFrameRef.current);
+  }, []);
+  const lifecycleRef = useRef(null);
+  const activeRef = useRef(active);
+  const callbacks = useRef({});
+  const [titleReady, setTitleReady] = useState(!integrated);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [inView, setInView] = useState(true);
+  useEffect(() => { callbacks.current = { onReady, onPhaseChange, onVisibilityChange, onFailure }; });
   const gameAreaRef = useRef(null);
   const gameFrameRef = useRef(null);
   const lastHeroHoverAtRef = useRef(0);
@@ -170,7 +186,7 @@ export default function GameContainer() {
   const runSessionRef = useRef(null);
   const mobileDeviceRef = useRef(false);
   const landscapeRef = useRef(true);
-  const [gamePhase, setGamePhase] = useState('title');
+  const [gamePhase, setGamePhase] = useState(integrated ? 'loading' : 'title');
   const [gameBootError, setGameBootError] = useState(null);
   const [isGameAudioPanelOpen, setIsGameAudioPanelOpen] = useState(false);
   const [isPauseMenuOpen, setIsPauseMenuOpen] = useState(false);
@@ -275,7 +291,7 @@ export default function GameContainer() {
   }, [isMobileGameDevice, isLandscape]);
 
   useEffect(() => {
-    const lockViewport = isMobileGameDevice && gamePhase !== 'title';
+    const lockViewport = !integrated && isMobileGameDevice && gamePhase !== 'title';
     document.documentElement.classList.toggle('game-mobile-viewport-lock', lockViewport);
     document.body.classList.toggle('game-mobile-viewport-lock', lockViewport);
 
@@ -287,9 +303,10 @@ export default function GameContainer() {
       document.documentElement.classList.remove('game-mobile-viewport-lock');
       document.body.classList.remove('game-mobile-viewport-lock');
     };
-  }, [gamePhase, isMobileGameDevice]);
+  }, [gamePhase, isMobileGameDevice, integrated]);
 
   useEffect(() => {
+    if (integrated) return;
     const keyboard = gameInstanceRef.current?.input?.keyboard;
 
     if (!keyboard) {
@@ -309,19 +326,74 @@ export default function GameContainer() {
     keyboard.addCapture?.(GAMEPLAY_CAPTURE_KEYS);
 
     return undefined;
-  }, [gamePhase]);
+  }, [gamePhase, integrated]);
 
-  const focusGameArea = useCallback(() => {
-    if (mobileDeviceRef.current) {
+  useEffect(() => {
+    activeRef.current = active && inView && !document.hidden;
+    lifecycleRef.current?.setActive(activeRef.current);
+    lifecycleRef.current?.setManualPause(isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate');
+  }, [active, inView, isPauseMenuOpen, isHallOfFameOpen, currentPowerup, gamePhase]);
+
+  useEffect(() => {
+    if (!integrated) return;
+    const area = gameAreaRef.current;
+    const focus = () => lifecycleRef.current?.setFocused(
+      document.activeElement === area || (document.activeElement?.tagName === 'CANVAS' && area.contains(document.activeElement))
+    );
+    const visibility = () => {
+      activeRef.current = active && inView && !document.hidden;
+      lifecycleRef.current?.setActive(activeRef.current);
+    };
+    document.addEventListener('focusin', focus);
+    document.addEventListener('visibilitychange', visibility);
+    focus(); visibility();
+    return () => {
+      document.removeEventListener('focusin', focus);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [active, inView, integrated]);
+
+  useEffect(() => {
+    if (!integrated) return;
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries[0].isIntersecting && entries[0].intersectionRatio >= .2;
+      setInView(visible); callbacks.current.onVisibilityChange?.(visible);
+    }, { threshold: [0, .2] });
+    observer.observe(gameAreaRef.current);
+    return () => observer.disconnect();
+  }, [integrated]);
+
+  useEffect(() => { callbacks.current.onPhaseChange?.(gamePhase, isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate'); }, [gamePhase, isPauseMenuOpen, isHallOfFameOpen, currentPowerup]);
+
+  const focusGameArea = useCallback((realign = false) => {
+    if (integrated && !realign && !activeRef.current) return;
+    if (mobileDeviceRef.current && !integrated) {
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    } else {
+    } else if (!integrated) {
       gameAreaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    window.requestAnimationFrame(() => {
+    if (focusFrameRef.current !== null) window.cancelAnimationFrame(focusFrameRef.current);
+    const applyFocus = () => {
+      focusFrameRef.current = null;
+      if (integrated) {
+        if (document.hidden || (!realign && !activeRef.current)) return;
+        focusQuestGame();
+        return;
+      }
       gameAreaRef.current?.focus({ preventScroll: true });
+    };
+    focusFrameRef.current = window.requestAnimationFrame(() => {
+      // The parent phase effect commits the compact header after this component.
+      // Align on the following frame so both default and optional-title entry fit.
+      if (integrated) focusFrameRef.current = window.requestAnimationFrame(applyFocus);
+      else applyFocus();
     });
-  }, []);
+  }, [integrated]);
+
+  useEffect(() => {
+    if (integrated && gamePhase === 'playing') focusGameArea();
+  }, [integrated, gamePhase, focusGameArea]);
 
   const getLevelScene = useCallback(() => {
     const levelScene = gameInstanceRef.current?.scene.getScene('Level1');
@@ -388,6 +460,7 @@ export default function GameContainer() {
   }, []);
 
   useEffect(() => {
+    let disposed = false, bootReady = false, bootTimer = null, ownedAudioContext;
     // Only initialize if not already done
     if (gameInstanceRef.current) {
       return;
@@ -465,6 +538,7 @@ export default function GameContainer() {
 
       try {
         const payload = await createHighScoreSession();
+        if (disposed) return;
         runSessionRef.current = {
           sessionId: payload.session_id,
           submissionToken: payload.submission_token,
@@ -474,7 +548,7 @@ export default function GameContainer() {
         runSessionRef.current = null;
       }
 
-      eventBridge.emit('game:start');
+      if (!disposed) eventBridge.emit('game:start');
     };
 
     eventBridge.on('collectible:collected', handleCollectibleCollected);
@@ -488,28 +562,66 @@ export default function GameContainer() {
     eventBridge.on('game:pause-change', handlePauseChange);
     eventBridge.on('hall-of-fame:open', handleHallOfFameOpen);
 
-    let bootErrorFrame = null;
+    const fail = () => {
+      if (!integrated || disposed || bootReady) return;
+      setGameBootError(new Error('The game could not finish loading.'));
+      callbacks.current.onFailure?.();
+    };
+    const handleTitleReady = () => {
+      if (disposed) return;
+      window.clearTimeout(bootTimer);
+      if (integrated && !bootReady) {
+        setTitleReady(true);
+        setGamePhase(mobileDeviceRef.current && !landscapeRef.current ? 'rotate' : 'objective');
+        if (activeRef.current) focusGameArea();
+      }
+      bootReady = true;
+      lifecycleRef.current?.sync();
+      callbacks.current.onReady?.();
+    };
+    const handleLoadProgress = value => { if (!disposed) setLoadProgress(value); };
+    const handleAudioBlocked = blocked => { if (!disposed) setAudioBlocked(blocked); };
+    eventBridge.on('game:audio-blocked', handleAudioBlocked);
+    eventBridge.on('game:title-ready', handleTitleReady);
+    eventBridge.on('game:load-error', fail);
+    eventBridge.on('game:load-progress', handleLoadProgress);
 
-    try {
-      const game = new Phaser.Game({
-        ...gameConfig,
-        scene: [TitleScene, Level1],
-      });
-
-      gameInstanceRef.current = game;
-    } catch (error) {
-      console.error('Failed to initialize Phaser game:', error);
-      const bootError = error instanceof Error ? error : new Error('Unable to initialize the game.');
-      bootErrorFrame = window.requestAnimationFrame(() => {
-        setGameBootError(bootError);
-      });
-    }
+    // StrictMode cancels its first effect before this task can create a game.
+    queueMicrotask(() => {
+      if (disposed) return;
+      try {
+        ownedAudioContext = integrated ? createQuestAudioContext() : undefined;
+        const game = new Phaser.Game({ ...gameConfig, ...(ownedAudioContext ? { audio: { ...gameConfig.audio, context: ownedAudioContext } } : {}), scene: [TitleScene, Level1] });
+        gameInstanceRef.current = game;
+        if (integrated) {
+          game.events.once(Phaser.Core.Events.READY, () => queueMicrotask(() => {
+            if (disposed) { game.loop.tick(); return; }
+            lifecycleRef.current = createGameLifecycle(game, {
+              captureKeys: GAMEPLAY_CAPTURE_KEYS, resetControls: () => gameControls.resetAll(), audioContext: ownedAudioContext,
+              onAudioBlocked: () => { if (!disposed) setAudioBlocked(true); },
+            });
+            lifecycleRef.current.setActive(activeRef.current);
+            lifecycleRef.current.setFocused(document.activeElement === gameAreaRef.current);
+          }));
+          bootTimer = window.setTimeout(fail, 30000);
+        }
+      } catch (error) {
+        ownedAudioContext?.close().catch(() => {});
+        if (!disposed) {
+          setGameBootError(error instanceof Error ? error : new Error('Unable to initialize the game.'));
+          callbacks.current.onFailure?.();
+        }
+      }
+    });
 
     // Cleanup on unmount
     return () => {
-      if (bootErrorFrame !== null) {
-        window.cancelAnimationFrame(bootErrorFrame);
-      }
+      disposed = true;
+      window.clearTimeout(bootTimer);
+      eventBridge.off('game:audio-blocked', handleAudioBlocked);
+      eventBridge.off('game:title-ready', handleTitleReady);
+      eventBridge.off('game:load-error', fail);
+      eventBridge.off('game:load-progress', handleLoadProgress);
 
       eventBridge.off('collectible:collected', handleCollectibleCollected);
       eventBridge.off('title:begin', handleTitleBegin);
@@ -523,11 +635,15 @@ export default function GameContainer() {
       eventBridge.off('hall-of-fame:open', handleHallOfFameOpen);
 
       if (gameInstanceRef.current) {
-        gameInstanceRef.current.destroy(true);
+        if (lifecycleRef.current) lifecycleRef.current.destroy();
+        else {
+          destroyGame(gameInstanceRef.current, ownedAudioContext);
+        }
+        lifecycleRef.current = null;
         gameInstanceRef.current = null;
       }
     };
-  }, []);
+  }, [integrated, reportRunProgress, focusGameArea]);
 
   useEffect(() => {
     if (gamePhase !== 'rotate' || !isMobileGameDevice || !isLandscape) {
@@ -571,10 +687,11 @@ export default function GameContainer() {
   }, []);
 
   const unlockGameFromGesture = useCallback(() => {
+    if (integrated) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
     requestMobileFullscreen();
     eventBridge.emit('ui:press-start');
     focusGameArea();
-  }, [focusGameArea, requestMobileFullscreen]);
+  }, [focusGameArea, requestMobileFullscreen, integrated]);
 
   const handleHeroPressStart = useCallback(() => {
     unlockGameFromGesture();
@@ -595,17 +712,37 @@ export default function GameContainer() {
     focusGameArea();
   }, [focusGameArea, isLandscape, isMobileGameDevice, requestMobileFullscreen]);
 
+  const closeHallOfFame = useCallback(() => {
+    setIsHallOfFameOpen(false);
+    if (integrated) {
+      lifecycleRef.current?.setManualPause(isPauseMenuOpen);
+      focusGameArea();
+    }
+  }, [integrated, isPauseMenuOpen, focusGameArea]);
+
   const handlePauseRequest = useCallback(() => {
     eventBridge.emit('game:pause-request');
   }, []);
 
   const handlePauseResume = useCallback(() => {
+    lifecycleRef.current?.setManualPause(false);
     eventBridge.emit('game:pause-resume');
-  }, []);
+    // An explicit Resume can arrive before the visibility observer updates after fullscreen.
+    if (integrated) focusGameArea(true);
+  }, [integrated, focusGameArea]);
 
   const handlePauseRestartCheckpoint = useCallback(() => {
+    lifecycleRef.current?.setManualPause(false);
     eventBridge.emit('game:pause-restart-checkpoint');
-  }, []);
+    if (integrated) focusGameArea();
+  }, [integrated, focusGameArea]);
+
+  const returnToStory = useCallback(() => {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if ((document.fullscreenElement || document.webkitFullscreenElement) && exit) {
+      Promise.resolve(exit.call(document)).catch(() => {}).finally(() => onReplayIntro?.());
+    } else onReplayIntro?.();
+  }, [onReplayIntro]);
 
   const handlePlayAgain = useCallback(() => {
     setGamePhase('title');
@@ -621,7 +758,8 @@ export default function GameContainer() {
     pendingStartRef.current = false;
     gameInstanceRef.current?.scene.stop('Level1');
     gameInstanceRef.current?.scene.start('TitleScene');
-  }, []);
+    if (integrated) focusGameArea();
+  }, [integrated, focusGameArea]);
 
   const handleRecordRun = useCallback(async ({ playerName, location }) => {
     if (!completionRun?.completionTimeMs) {
@@ -711,7 +849,8 @@ export default function GameContainer() {
   const completionList = completionPowerups.length > 0 ? completionPowerups : collectedPowerupObjects;
   const activeControlGroups = isMobileGameDevice ? MOBILE_CONTROL_GROUPS : CONTROL_GROUPS;
   const controlHeading = isMobileGameDevice ? 'Touch Codex' : 'Control Codex';
-  const mobileTouchControlsVisible = isMobileGameDevice
+  const mobileTouchControlsVisible = (!integrated || active)
+    && isMobileGameDevice
     && isLandscape
     && (gamePhase === 'playing' || gamePhase === 'portal')
     && !currentPowerup
@@ -722,17 +861,39 @@ export default function GameContainer() {
     isMobileGameDevice ? 'game-shell--mobile' : 'game-shell--desktop',
     isLandscape ? 'game-shell--landscape' : 'game-shell--portrait',
     `game-phase-${gamePhase}`,
+    integrated ? 'game-shell--integrated' : '',
   ].join(' ');
 
+  const GameContent = integrated ? "div" : "main";
+
   return (
-    <div className={shellClasses}>
-      <GameHeader
+    <div className={shellClasses} data-game-active={integrated ? active && !isPauseMenuOpen && !isHallOfFameOpen : undefined}
+      onPointerDownCapture={event => {
+        if (integrated && activeRef.current && event.isTrusted) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
+      }}
+      onKeyDownCapture={event => {
+        if (integrated && activeRef.current && event.isTrusted) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
+      }}
+      onKeyDown={event => {
+        if (!integrated || !active || event.key !== 'Escape') return;
+        if (isHallOfFameOpen) { event.preventDefault(); event.stopPropagation(); closeHallOfFame(); }
+        else if (isPauseMenuOpen) { event.preventDefault(); event.stopPropagation(); handlePauseResume(); }
+      }}>
+      {!integrated && <GameHeader
         onActionHover={handleHeroActionHover}
         onActionPress={handleHeroActionPress}
         onPressStart={handleHeroPressStart}
-      />
+      />}
+      {integrated && <div className="quest-entry">
+        <h2>The Interactive Quest</h2>
+        <nav aria-label="Game options">
+          {gamePhase !== 'title' && !['playing', 'portal'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(); }}>View Title Screen</button>}
+          <button disabled={!titleReady} onClick={() => setIsHallOfFameOpen(true)}>Hall of Fame</button>
+          <button onClick={returnToStory}>{returnLabel ?? 'Replay Intro'}</button>
+        </nav>
+      </div>}
 
-      <main className="game-shell__main px-4 pb-10 sm:px-6 lg:pb-14">
+      <GameContent className="game-shell__main px-4 pb-10 sm:px-6 lg:pb-14">
         <section aria-label="Interactive portfolio summary" className="sr-only">
           <h2>Interactive software engineer portfolio</h2>
           <p>
@@ -743,6 +904,10 @@ export default function GameContainer() {
         </section>
 
         <section
+          onPointerDownCapture={integrated ? event => {
+            if (event.target.tagName === 'CANVAS') gameAreaRef.current?.focus({ preventScroll: true });
+          } : undefined}
+          id="quest-game"
           ref={gameAreaRef}
           tabIndex={-1}
           aria-label="Samurai Greg Phaser game"
@@ -760,8 +925,8 @@ export default function GameContainer() {
             <div
               ref={gameFrameRef}
               className="game-stage-shell__frame relative aspect-[1024/600] w-full overflow-hidden bg-black"
-              role="img"
-              aria-label="Playable Samurai Greg portfolio game canvas"
+              role="group"
+              aria-label="Samurai Greg game stage"
             >
               {!gameBootError && <div id="phaser-container" className="h-full w-full bg-black" aria-hidden="true" />}
               {gameBootError && (
@@ -773,6 +938,15 @@ export default function GameContainer() {
                   </p>
                 </div>
               )}
+              {integrated && audioBlocked && <div className="quest-audio-gesture" role="status">
+                Sound needs a tap. <button onClick={() => {
+                  authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
+                  eventBridge.emit('ui:press-start'); setAudioBlocked(false);
+                }}>Enable audio</button>
+              </div>}
+              {!gameBootError && integrated && !titleReady && <div className="quest-loading quest-loading--overlay" role="status">
+                <h2>Preparing the quest…</h2><p>Loading game artwork and sound: {Math.round(loadProgress * 100)}%</p>
+              </div>}
               {!gameBootError && gamePhase === 'objective' && (
                 <ObjectiveScreen onBeginJourney={handleBeginJourney} onBeginJourneyGesture={unlockGameFromGesture} />
               )}
@@ -807,6 +981,7 @@ export default function GameContainer() {
                   isMobile={isMobileGameDevice}
                   onResume={handlePauseResume}
                   onRestartCheckpoint={handlePauseRestartCheckpoint}
+                  onReplayIntro={integrated ? returnToStory : undefined} returnLabel={returnLabel}
                 />
               )}
               {!gameBootError && (
@@ -815,7 +990,7 @@ export default function GameContainer() {
                   scores={hallOfFameScores}
                   loading={hallOfFameLoading}
                   error={hallOfFameError}
-                  onClose={() => setIsHallOfFameOpen(false)}
+                  onClose={closeHallOfFame}
                   onRefresh={loadHallOfFameScores}
                 />
               )}
@@ -862,12 +1037,12 @@ export default function GameContainer() {
             </aside>
           </div>
         </section>
-      </main>
-      <footer aria-label="Site footer" className="border-t border-white/10 py-6 text-center text-sm text-gray-400">
+      </GameContent>
+      {!integrated && <footer aria-label="Site footer" className="border-t border-white/10 py-6 text-center text-sm text-gray-400">
         Built with <a href="https://phaser.io" target="_blank" rel="noreferrer" className="text-cyan-300 hover:text-cyan-200 font-semibold">Phaser 4</a>
         <span className="mx-2 text-gray-500">|</span>
         <a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer" className="text-cyan-300 hover:text-cyan-200 font-semibold">GitHub Repo</a>
-      </footer>
+      </footer>}
     </div>
   );
 }

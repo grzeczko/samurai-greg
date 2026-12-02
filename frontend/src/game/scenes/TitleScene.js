@@ -55,7 +55,14 @@ export class TitleScene extends Phaser.Scene {
     this.levelStarting = false;
   }
 
+  init() {
+    this.menuStarted = false;
+    this.levelStarting = false;
+  }
+
   preload() {
+    this.load.on(Phaser.Loader.Events.PROGRESS, value => eventBridge.emit('game:load-progress', value));
+    this.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, () => eventBridge.emit('game:load-error'));
     preloadGameAssets(this);
   }
 
@@ -78,6 +85,7 @@ export class TitleScene extends Phaser.Scene {
     eventBridge.on('ui:menu-confirm', this.handleExternalMenuConfirm, this);
     eventBridge.on('ui:press-start', this.handleExternalPressStart, this);
     eventBridge.on('objective:begin-journey', this.handleBeginJourney, this);
+    eventBridge.emit('game:title-ready');
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       eventBridge.off('ui:menu-hover', this.handleExternalMenuHover, this);
@@ -421,6 +429,7 @@ export class TitleScene extends Phaser.Scene {
     };
 
     this.handleNativeUnlockRetry = () => {
+      if (this.game.isPaused) return;
       const settings = audioManager.getSettings();
       const contextState = this.sound?.context?.state;
       const shouldRetry = settings.musicEnabled
@@ -437,6 +446,7 @@ export class TitleScene extends Phaser.Scene {
       }
     };
 
+    this.game.events.on(Phaser.Core.Events.RESUME, this.handleUnlockRetry, this);
     this.input.on('pointerdown', this.handleUnlockRetry, this);
     this.input.on('pointerup', this.handleUnlockRetry, this);
     this.input.keyboard?.on('keydown', this.handleUnlockRetryKey, this);
@@ -1024,11 +1034,11 @@ export class TitleScene extends Phaser.Scene {
   }
 
   requestAudioUnlockAndStart({ force = false } = {}) {
-    if (!this.sound) {
-      return;
-    }
-
+    if (!this.sound) return;
     this.pendingMusicRetry = true;
+    // An entry/visibility pause can precede async audio resolution. Retry only
+    // the pending request on the supported Game RESUME event.
+    if (this.game.isPaused) return;
 
     if (this.waitingForAudioUnlock && !force) {
       this.refreshMusicUi();
@@ -1041,15 +1051,20 @@ export class TitleScene extends Phaser.Scene {
       .then((unlocked) => {
         this.waitingForAudioUnlock = false;
 
+        if (!this.sys.isActive() || this.game.isPaused) return;
         if (!unlocked || this.sound?.locked) {
+          eventBridge.emit('game:audio-blocked', true);
           this.pendingMusicRetry = true;
           this.refreshMusicUi();
           return;
         }
 
+        eventBridge.emit('game:audio-blocked', false);
         this.tryStartTitleMusic();
       })
       .catch(() => {
+        if (!this.sys.isActive() || this.game.isPaused) return;
+        eventBridge.emit('game:audio-blocked', true);
         this.waitingForAudioUnlock = false;
         this.pendingMusicRetry = true;
         this.refreshMusicUi();
@@ -1104,6 +1119,7 @@ export class TitleScene extends Phaser.Scene {
       this.titleMusic.destroy();
       this.titleMusic = null;
     }
+    if (this.__audioTracks) this.__audioTracks.title = null;
 
     this.pendingMusicRetry = false;
     this.waitingForAudioUnlock = false;
@@ -1116,6 +1132,7 @@ export class TitleScene extends Phaser.Scene {
     this.audioPanelBounds = null;
 
     if (this.handleUnlockRetry) {
+      this.game.events.off(Phaser.Core.Events.RESUME, this.handleUnlockRetry, this);
       this.input.off('pointerdown', this.handleUnlockRetry, this);
       this.input.off('pointerup', this.handleUnlockRetry, this);
       this.handleUnlockRetry = null;

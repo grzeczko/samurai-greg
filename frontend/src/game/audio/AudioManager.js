@@ -391,11 +391,11 @@ class AudioManager {
     }
 
     const existing = scene.__audioTracks[slot];
-    if (existing && existing.key === key) {
+    if (existing && existing.key === key && !existing.pendingRemove) {
       return existing;
     }
 
-    if (existing) {
+    if (existing && !existing.pendingRemove) {
       existing.stop();
       existing.destroy();
       scene.__audioTracks[slot] = null;

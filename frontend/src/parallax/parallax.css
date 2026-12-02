@@ -1,0 +1,331 @@
+.sg-parallax {
+  --ink: #07080b;
+  --ivory: #f3ead8;
+  --ivory-dim: rgba(243, 234, 216, .74);
+  --ivory-faint: rgba(243, 234, 216, .42);
+  --amber: #e2a453;
+  --amber-hot: #ffc874;
+  --amber-soft: rgba(226, 164, 83, .35);
+  --line: rgba(243, 234, 216, .18);
+  --display: "SG Cinzel", "Times New Roman", serif;
+  --serif: "SG Cormorant Garamond", Georgia, serif;
+  --sans: "SG Inter", system-ui, sans-serif;
+}
+.sg-parallax * { box-sizing: border-box; margin: 0; padding: 0; }
+.sg-parallax { background: var(--ink); color: var(--ivory); font-family: var(--sans); overflow-x: hidden; }
+.sg-parallax button { font: inherit; }
+
+/* ---------- loader ---------- */
+.sg-parallax [data-sg="loader"] {
+  position: absolute; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: var(--ink); transition: opacity 1.1s ease, visibility 1.1s;
+}
+.sg-parallax [data-sg="loader"].done { opacity: 0; visibility: hidden; }
+.sg-parallax .loader-inner { text-align: center; width: min(320px, 80cqw); }
+.sg-parallax .loader-mark { font-size: 34px; color: var(--amber); opacity: .8; margin-bottom: 14px; animation: sg-breathe 2.4s ease-in-out infinite; }
+.sg-parallax .loader-inner h2 { font-family: var(--display); font-weight: 500; letter-spacing: .3em; font-size: 13px; color: var(--ivory-dim); }
+.sg-parallax .bar { margin-top: 18px; height: 1px; background: var(--line); overflow: hidden; }
+.sg-parallax .bar i { display: block; height: 100%; width: 0; background: var(--amber); transition: width .25s; }
+@keyframes sg-breathe { 50% { opacity: .35; } }
+
+/* ---------- stage ---------- */
+/* no native scrolling: each scroll gesture plays one chapter move (see Navigation in main.js) */
+.sg-parallax [data-sg="scroller"] { position: relative; height: 100%; touch-action: auto; }
+.sg-parallax [data-sg="stage"] { position: relative; top: 0; height: 100%; height: 100%; overflow: clip; background: var(--ink); }
+.sg-parallax [data-sg="scene"] { position: absolute; inset: 0; }
+.sg-parallax .world { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; }
+.sg-parallax .set { position: absolute; inset: 0; will-change: opacity, transform; }
+.sg-parallax .layer { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+.sg-parallax .layer.moving { will-change: transform, opacity; }
+.sg-parallax .anim { position: absolute; inset: 0; }
+.sg-parallax .layer img, .sg-parallax .piece img { position: absolute; display: block; }
+.sg-parallax .piece { position: absolute; inset: 0; }
+.sg-parallax .village-lights { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+.sg-parallax .village-lights rect { fill: #ffc477; opacity: .55; animation: sg-window-flicker var(--dur) ease-in-out var(--delay) infinite alternate; }
+.sg-parallax .nyc-lights { position: absolute; display: block; }
+@keyframes sg-window-flicker { from { opacity: .2; } to { opacity: .8; } }
+
+/* idle drift for fog / cloud planes; each layer passes its own amplitude, period and phase */
+.sg-parallax .drift { animation: sg-drift var(--dur, 40s) ease-in-out var(--delay, 0s) infinite alternate; }
+@keyframes sg-drift {
+  from { transform: translate3d(calc(var(--dx, 1%) * -1), calc(var(--dy, 0%) * -1), 0); opacity: var(--o0, 1); }
+  to   { transform: translate3d(var(--dx, 1%), var(--dy, 0%), 0); opacity: 1; }
+}
+
+/* painted fog with hard cut edges: blurred so it reads as vapour, not paper */
+.sg-parallax .soft img { filter: blur(5px); }
+.sg-parallax [data-sg="mist"] { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Scene 3 pieces: summed with plus-lighter so the lit set is pixel-identical to the approved artwork */
+.sg-parallax .additive { isolation: isolate; }
+.sg-parallax .additive > .piece { mix-blend-mode: plus-lighter; }
+
+/* ---------- environment fx ---------- */
+.sg-parallax .fx { position: absolute; pointer-events: none; }
+/* fx overlays: the mask rides on .fx-band and the art inside counter-moves, so only transforms animate */
+.sg-parallax .fx-band { position: absolute; inset: 0; will-change: transform; animation: var(--fx-anim) linear infinite; }
+.sg-parallax .fx-band > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: transform; animation: inherit; animation-name: var(--fx-back); }
+/* waterfall: streaks of light running down a masked copy of the falls */
+.sg-parallax .fx-flow .fx-band {
+  top: -68px; --fx-anim: sg-flow 1.1s; --fx-back: sg-flow-back;
+  mask-image: repeating-linear-gradient(180deg, transparent 0 14px, #000 22px, transparent 34px);
+  -webkit-mask-image: repeating-linear-gradient(180deg, transparent 0 14px, #000 22px, transparent 34px);
+  mask-size: 100% 68px; -webkit-mask-size: 100% 68px;
+}
+.sg-parallax .fx-flow .fx-band > img { top: 68px; height: calc(100% - 68px); filter: brightness(1.7) saturate(.7); }
+.sg-parallax .fx-flow { opacity: .5; }
+.sg-parallax .fx-flow.slow { opacity: .35; }
+.sg-parallax .fx-flow.slow .fx-band { top: -90px; --fx-anim: sg-flow-slow 1.7s; --fx-back: sg-flow-slow-back; mask-size: 100% 90px; -webkit-mask-size: 100% 90px; }
+.sg-parallax .fx-flow.slow .fx-band > img { top: 90px; height: calc(100% - 90px); }
+@keyframes sg-flow { to { transform: translate3d(0, 68px, 0); } }
+@keyframes sg-flow-back { to { transform: translate3d(0, -68px, 0); } }
+@keyframes sg-flow-slow { to { transform: translate3d(0, 90px, 0); } }
+@keyframes sg-flow-slow-back { to { transform: translate3d(0, -90px, 0); } }
+/* lake: slow horizontal glints */
+.sg-parallax .fx-shimmer { opacity: .22; }
+.sg-parallax .fx-shimmer .fx-band {
+  left: -340px; --fx-anim: sg-shimmer 9s; --fx-back: sg-shimmer-back;
+  mask-image: repeating-linear-gradient(100deg, transparent 0 40px, rgba(0,0,0,.9) 60px, transparent 90px, transparent 170px);
+  -webkit-mask-image: repeating-linear-gradient(100deg, transparent 0 40px, rgba(0,0,0,.9) 60px, transparent 90px, transparent 170px);
+  mask-size: 340px 100%; -webkit-mask-size: 340px 100%;
+}
+.sg-parallax .fx-shimmer .fx-band > img { left: 340px; width: calc(100% - 340px); filter: brightness(1.55); }
+@keyframes sg-shimmer { to { transform: translate3d(340px, 0, 0); } }
+@keyframes sg-shimmer-back { to { transform: translate3d(-340px, 0, 0); } }
+.sg-parallax .fx-mist {
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 55%, rgba(235, 240, 250, .55), rgba(220, 228, 240, .18) 45%, transparent 70%);
+  animation: sg-mist 5.5s ease-in-out infinite alternate; filter: blur(2px);
+}
+@keyframes sg-mist { from { transform: scale(.92, .85); opacity: .55; } to { transform: scale(1.08, 1.1); opacity: .9; } }
+.sg-parallax .fx-sunglow {
+  border-radius: 50%; mix-blend-mode: screen;
+  background: radial-gradient(ellipse, rgba(255, 186, 110, .32), rgba(255, 150, 80, .12) 40%, transparent 70%);
+  animation: sg-sunglow 17s ease-in-out infinite alternate;
+}
+@keyframes sg-sunglow { from { opacity: .45; transform: scale(.94); } to { opacity: 1; transform: scale(1.05); } }
+.sg-parallax .fx-cloudshade {
+  inset: -20% -40%; mix-blend-mode: multiply; opacity: .5;
+  background:
+    radial-gradient(ellipse 22% 16% at 20% 40%, rgba(40, 40, 70, .55), transparent 70%),
+    radial-gradient(ellipse 26% 18% at 62% 58%, rgba(40, 40, 70, .45), transparent 70%),
+    radial-gradient(ellipse 18% 14% at 88% 30%, rgba(40, 40, 70, .5), transparent 70%);
+  animation: sg-cloudshade 70s linear infinite alternate;
+}
+@keyframes sg-cloudshade { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+.sg-parallax .fx-lantern {
+  border-radius: 50%; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255, 226, 160, .95) 0%, rgba(255, 170, 80, .45) 28%, transparent 68%);
+  animation: sg-flicker var(--dur, 2.3s) steps(1) var(--delay, 0s) infinite, sg-flicker-soft calc(var(--dur, 2.3s) * 1.7) ease-in-out infinite alternate;
+}
+@keyframes sg-flicker { 0%, 100% { opacity: .9; } 12% { opacity: .62; } 18% { opacity: .95; } 47% { opacity: .78; } 52% { opacity: 1; } 76% { opacity: .7; } 81% { opacity: .92; } }
+@keyframes sg-flicker-soft { from { transform: translate(-50%, -50%) scale(.9); } to { transform: translate(-50%, -50%) scale(1.08); } }
+.sg-parallax .fx-shade { inset: -5%; background: #0b0d1c; }
+
+/* golden résumé light: soft core + slowly turning rays, on the scroll in the artwork */
+.sg-parallax [data-sg="resumeLight"] { position: absolute; left: 50.2%; top: 34%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: screen; opacity: 0; }
+.sg-parallax [data-sg="resumeLight"]::before, .sg-parallax [data-sg="resumeLight"]::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+.sg-parallax [data-sg="resumeLight"]::before { background: radial-gradient(circle, rgba(255, 214, 140, .85) 0%, rgba(240, 160, 60, .35) 22%, transparent 60%); }
+.sg-parallax [data-sg="resumeLight"]::after {
+  background: repeating-conic-gradient(from 0deg, rgba(255, 205, 120, .16) 0deg 4deg, transparent 4deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 68%); mask: radial-gradient(circle, #000 10%, transparent 68%);
+  animation: sg-spin 90s linear infinite;
+}
+@keyframes sg-spin { to { transform: rotate(360deg); } }
+
+/* katana: hilt glint and blade shine */
+.sg-parallax .fx-glint {
+  width: 3.2%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(0); mix-blend-mode: screen;
+  background:
+    radial-gradient(circle, #fff 0 6%, rgba(255, 236, 190, .8) 12%, transparent 40%),
+    linear-gradient(90deg, transparent 0 46%, rgba(255, 245, 220, .9) 49% 51%, transparent 54%),
+    linear-gradient(0deg, transparent 0 46%, rgba(255, 245, 220, .9) 49% 51%, transparent 54%);
+}
+
+.sg-parallax .cloak-gl, .sg-parallax .cloak-fallback { position: absolute; display: block; }
+/* katana draw: the path of the blade tip as a tapering streak of light */
+.sg-parallax .fx-smear { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; mix-blend-mode: screen; }
+.sg-parallax .fx-smear path { fill: none; stroke-linecap: round; }
+.sg-parallax .fx-smear .glow { stroke-width: 46; opacity: .35; filter: blur(6px); }
+.sg-parallax .fx-smear .core { stroke-width: 9; }
+.sg-parallax .fx-smear path.arc-glow { stroke: #ffd9a0; stroke-width: 90; opacity: .3; filter: blur(14px); }
+.sg-parallax .fx-smear path.arc-core { stroke: #fff6e6; stroke-width: 16; opacity: .85; filter: blur(1.5px); }
+
+/* ---------- overlays ---------- */
+.sg-parallax [data-sg="flash"] { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(ellipse at 30% 18%, rgba(255, 225, 240, .6), rgba(140, 40, 80, .2) 45%, transparent 70%); }
+.sg-parallax [data-sg="veil"] { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 55% 55%, #cfc6bd 0%, #6d6a70 60%, #2a2a31 100%); }
+.sg-parallax [data-sg="particles"] { position: absolute; inset: 0; pointer-events: none; }
+.sg-parallax [data-sg="vignette"] { position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(4, 5, 8, .55) 100%),
+    linear-gradient(180deg, rgba(4, 5, 8, .5) 0%, transparent 18%, transparent 76%, rgba(4, 5, 8, .78) 100%); }
+.sg-parallax [data-sg="burst"] { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(ellipse at 62% 45%, rgba(255, 250, 235, .95), rgba(255, 210, 140, .5) 35%, transparent 75%); }
+.sg-parallax [data-sg="cutGlow"] {
+  position: absolute; left: 0; top: 0; width: 300cqmax; height: 2px; pointer-events: none;
+  transform-origin: 0 50%; opacity: 0; mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent, #fff6df 20%, #ffd27a 50%, #fff6df 80%, transparent);
+  box-shadow: 0 0 18px 6px rgba(255, 196, 110, .75), 0 0 60px 24px rgba(255, 150, 60, .35);
+}
+.sg-parallax [data-sg="worldB"] { display: none; }
+
+/* ---------- hero ---------- */
+.sg-parallax [data-sg="hero"] { position: absolute; left: 0; right: 0; top: clamp(28px, 8cqh, 90px); text-align: center; pointer-events: none; padding: 0 16px; }
+.sg-parallax .kicker { font-family: var(--display); font-size: clamp(10px, .95cqw, 12px); letter-spacing: .45em; color: var(--amber); }
+.sg-parallax [data-sg="hero"] h1 {
+  font-family: var(--display); font-weight: 700; font-size: clamp(36px, 6.4cqw, 104px); letter-spacing: .1em; line-height: 1.05; margin-top: 12px;
+  background: linear-gradient(180deg, #fff6e4 30%, #d9b884 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 18px rgba(0, 0, 0, .55));
+}
+.sg-parallax [data-sg="hero"] .sub { font-family: var(--serif); font-style: italic; font-size: clamp(18px, 1.9cqw, 27px); color: var(--ivory-dim); margin-top: 8px; text-shadow: 0 2px 16px rgba(0, 0, 0, .8); }
+.sg-parallax [data-sg="hero"] > * { animation: sg-rise 1.6s cubic-bezier(.2, .7, .2, 1) both; }
+.sg-parallax [data-sg="hero"] .kicker { animation-delay: .5s; } .sg-parallax [data-sg="hero"] h1 { animation-delay: .7s; } .sg-parallax [data-sg="hero"] .sub { animation-delay: 1.1s; }
+.sg-parallax.loading [data-sg="hero"] > * { animation-play-state: paused; }
+@keyframes sg-rise { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
+
+.sg-parallax .cue {
+  position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  font-size: 10.5px; letter-spacing: .38em; color: var(--ivory-dim); text-transform: uppercase; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none;
+  transition: opacity .8s ease;
+}
+.sg-parallax .cue::after { content: ""; width: 1px; height: 38px; background: linear-gradient(var(--amber), transparent); animation: sg-cue 2.2s ease-in-out infinite; }
+@keyframes sg-cue { 0%, 100% { opacity: .2; transform: scaleY(.6); transform-origin: top; } 50% { opacity: 1; transform: scaleY(1); } }
+.sg-parallax [data-sg="idlecue"] { opacity: 0; }
+.sg-parallax [data-sg="idlecue"].show { opacity: .85; }
+
+/* ---------- chapter cards ---------- */
+.sg-parallax .chapter {
+  position: absolute; left: clamp(16px, 5cqw, 84px); bottom: clamp(70px, 13cqh, 150px);
+  width: min(460px, calc(100cqw - 32px)); padding: 24px 26px 26px;
+  background: linear-gradient(135deg, rgba(8, 9, 13, .74), rgba(8, 9, 13, .34));
+  border-left: 1px solid var(--amber-soft);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  pointer-events: none; visibility: hidden; opacity: 0; transform: translateY(26px);
+  transition: opacity .9s ease, transform 1.1s cubic-bezier(.2, .7, .2, 1), visibility 0s linear .9s;
+}
+.sg-parallax .chapter.on { visibility: visible; opacity: 1; transform: none; transition: opacity .9s ease, transform 1.1s cubic-bezier(.2, .7, .2, 1), visibility 0s; }
+.sg-parallax .chapter.gone { transform: translateY(-18px); }
+.sg-parallax .numeral {
+  position: absolute; right: 14px; top: -58px; font-family: var(--display); font-weight: 700; font-size: 84px; line-height: 1;
+  color: transparent; -webkit-text-stroke: 1px rgba(226, 164, 83, .3); pointer-events: none;
+  transform: translateY(14px); opacity: 0; transition: opacity 1.4s ease .3s, transform 1.6s cubic-bezier(.2, .7, .2, 1) .3s;
+}
+.sg-parallax .chapter .kicker { font-size: 11px; letter-spacing: .42em; opacity: 0; transition: opacity .8s ease .15s; }
+.sg-parallax .chapter .title { font-family: var(--display); font-weight: 500; font-size: clamp(24px, 2.5cqw, 37px); letter-spacing: .05em; margin: 8px 0 10px; line-height: 1.1; }
+.sg-parallax .title .word { display: inline-block; white-space: nowrap; }
+.sg-parallax .title .ch { display: inline-block; opacity: 0; transform: translateY(.35em); filter: blur(6px);
+  transition: opacity .7s ease, transform .9s cubic-bezier(.2, .7, .2, 1), filter .7s ease; transition-delay: calc(.2s + var(--i) * 38ms); }
+.sg-parallax .rule { height: 1px; width: 0; background: linear-gradient(90deg, var(--amber), transparent); transition: width 1.2s cubic-bezier(.2, .7, .2, 1) .45s; }
+.sg-parallax .chapter .place { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--amber); margin-top: 10px; }
+.sg-parallax .chapter p { font-size: 15px; line-height: 1.65; color: var(--ivory-dim); margin-top: 10px; }
+.sg-parallax .chapter .place, .sg-parallax .chapter p, .sg-parallax .dossier, .sg-parallax .skills { opacity: 0; transform: translateY(10px); transition: opacity .9s ease .6s, transform 1s cubic-bezier(.2, .7, .2, 1) .6s; }
+.sg-parallax .chapter p { transition-delay: .75s; }
+.sg-parallax .dossier, .sg-parallax .skills { transition-delay: .9s; }
+.sg-parallax .dossier { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--ivory-faint); }
+.sg-parallax .dossier li::before { content: "◆"; color: var(--amber); font-size: 7px; margin-right: 8px; vertical-align: 2px; }
+.sg-parallax .chapter.on .numeral { opacity: 1; transform: none; }
+.sg-parallax .chapter.on .kicker { opacity: 1; }
+.sg-parallax .chapter.on .title .ch { opacity: 1; transform: none; filter: none; }
+.sg-parallax .chapter.on .rule { width: 72%; }
+.sg-parallax .chapter.on .place, .sg-parallax .chapter.on p, .sg-parallax .chapter.on .dossier, .sg-parallax .chapter.on .skills { opacity: 1; transform: none; }
+
+/* Mastery: the five disciplines light up with their icons in the artwork */
+.sg-parallax .skills { list-style: none; counter-reset: s; margin-top: 14px; display: grid; gap: 6px; }
+.sg-parallax .skills li {
+  counter-increment: s; font-family: var(--display); font-size: 13px; letter-spacing: .22em; text-transform: uppercase;
+  color: rgba(243, 234, 216, .26); display: flex; align-items: center; gap: 12px; transition: color .5s ease, text-shadow .5s ease;
+}
+.sg-parallax .skills li::before { content: counter(s, upper-roman); font-size: 10px; width: 22px; color: rgba(226, 164, 83, .35); transition: color .5s; }
+.sg-parallax .skills li::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--amber), transparent); transform: scaleX(0); transform-origin: left; transition: transform .8s cubic-bezier(.2, .7, .2, 1); }
+.sg-parallax .skills li.lit { color: var(--ivory); text-shadow: 0 0 14px rgba(255, 190, 110, .45); }
+.sg-parallax .skills li.lit::before { color: var(--amber); }
+.sg-parallax .skills li.lit::after { transform: scaleX(.6); }
+
+.sg-parallax .chapter-final { background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* ---------- finale (under the scene; revealed by the slash) ---------- */
+.sg-parallax [data-sg="finale"] {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 16px;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(120, 30, 30, .35), transparent 60%),
+    radial-gradient(ellipse at 50% 60%, rgba(226, 164, 83, .14), transparent 50%),
+    var(--ink);
+}
+.sg-parallax .finale-inner > * { opacity: 0; transform: translateY(16px); transition: opacity 1s ease, transform 1.2s cubic-bezier(.2, .7, .2, 1); }
+.sg-parallax [data-sg="finale"].live .finale-inner > * { opacity: 1; transform: none; }
+.sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(2) { transition-delay: .15s; }
+.sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(3) { transition-delay: .35s; }
+.sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(4) { transition-delay: .55s; }
+.sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(5), .sg-parallax [data-sg="finale"].live .finale-inner > :nth-child(6) { transition-delay: .8s; }
+.sg-parallax [data-sg="finale"] h2 { font-family: var(--display); font-weight: 700; font-size: clamp(36px, 6cqw, 92px); letter-spacing: .08em; line-height: 1.05; margin-top: 12px; text-shadow: 0 0 40px rgba(226, 164, 83, .25); }
+.sg-parallax [data-sg="finale"] .tag { font-family: var(--serif); font-style: italic; font-size: clamp(18px, 2cqw, 26px); color: var(--ivory-dim); margin-top: 8px; }
+.sg-parallax [data-sg="enter"] {
+  margin-top: 34px; display: inline-block; cursor: pointer; font-family: var(--display); font-size: 14px; letter-spacing: .3em; color: var(--ivory);
+  background: transparent; border: 1px solid var(--amber); padding: 15px 32px; position: relative; overflow: hidden;
+  transition: background .3s, box-shadow .3s;
+}
+.sg-parallax [data-sg="enter"]::before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 220, 160, .25) 50%, transparent 70%); transform: translateX(-100%); animation: sg-sheen 3.5s ease-in-out infinite 1s; }
+@keyframes sg-sheen { 40%, 100% { transform: translateX(100%); } }
+.sg-parallax [data-sg="enter"]:hover, .sg-parallax [data-sg="enter"]:focus-visible { background: rgba(226, 164, 83, .14); box-shadow: 0 0 26px rgba(226, 164, 83, .4); outline: none; }
+.sg-parallax [data-sg="replay"] { display: block; margin: 18px auto 0; background: none; border: 0; color: var(--ivory-faint); font-size: 12px; letter-spacing: .18em; cursor: pointer; }
+.sg-parallax [data-sg="replay"]:hover, .sg-parallax [data-sg="replay"]:focus-visible { color: var(--ivory); outline: none; }
+.sg-parallax [data-sg="finale"] small { display: block; margin-top: 18px; font-size: 10.5px; letter-spacing: .2em; color: rgba(243, 234, 216, .35); }
+
+/* ---------- progress ---------- */
+.sg-parallax [data-sg="progress"] { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: rgba(243, 234, 216, .06); transition: opacity .6s; }
+.sg-parallax [data-sg="progress"] i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, rgba(226, 164, 83, .4), var(--amber)); box-shadow: 0 0 10px rgba(226, 164, 83, .6); }
+
+.sg-parallax [data-sg="rail"] { position: absolute; right: clamp(14px, 2.5cqw, 36px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 18px; transition: opacity .6s; }
+.sg-parallax [data-sg="rail"]::before { content: ""; position: absolute; right: 4px; top: 6px; bottom: 6px; width: 1px; background: var(--line); }
+.sg-parallax [data-sg="rail"] button {
+  all: unset; cursor: pointer; position: relative; display: flex; align-items: center; gap: 12px; justify-content: flex-end;
+  font-family: var(--display); font-size: 11px; letter-spacing: .25em; text-transform: uppercase;
+}
+.sg-parallax [data-sg="rail"] button span { color: var(--ivory-dim); opacity: 0; transform: translateX(6px); transition: opacity .35s, transform .35s, color .35s; text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
+.sg-parallax [data-sg="rail"] button::after { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ivory-dim); background: var(--ink); transition: all .4s; }
+.sg-parallax [data-sg="rail"] button:hover span, .sg-parallax [data-sg="rail"] button:focus-visible span { opacity: 1; transform: none; }
+.sg-parallax [data-sg="rail"] button.on span { opacity: 1; transform: none; color: var(--amber); }
+.sg-parallax [data-sg="rail"] button.done::after { border-color: var(--amber); }
+.sg-parallax [data-sg="rail"] button.on::after { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 12px var(--amber); transform: scale(1.15); }
+.sg-parallax [data-sg="rail"] button:focus-visible::after { outline: 2px solid var(--amber); outline-offset: 3px; }
+.sg-parallax [data-sg="rail"]:hover button span { opacity: 1; transform: none; }
+
+/* story scrollbar: the page has no native scrolling, so this mirrors (and scrubs) the story position */
+.sg-parallax [data-sg="scrollbar"] { position: absolute; top: 0; right: 0; bottom: 0; width: 16px; cursor: pointer; touch-action: none; transition: opacity .6s; }
+.sg-parallax [data-sg="scrollbar"]::before { content: ""; position: absolute; top: 10px; bottom: 10px; right: 5px; width: 3px; border-radius: 3px; background: rgba(243, 234, 216, .08); }
+.sg-parallax [data-sg="scrollbar"] i {
+  position: absolute; top: 10px; right: 4px; width: 5px; height: clamp(44px, 9cqh, 96px); border-radius: 5px; will-change: transform;
+  background: linear-gradient(180deg, var(--amber-hot), var(--amber) 55%, #a86e2f);
+  box-shadow: 0 0 10px rgba(226, 164, 83, .5); opacity: .7; transition: opacity .25s, width .2s, right .2s, box-shadow .25s;
+}
+.sg-parallax [data-sg="scrollbar"]:hover i, .sg-parallax [data-sg="scrollbar"].drag i { opacity: 1; width: 7px; right: 3px; box-shadow: 0 0 14px rgba(255, 200, 116, .75); }
+
+.sg-parallax [data-sg="debug"] { position: absolute; left: 16px; top: 16px; font: 11px/1.4 ui-monospace, monospace; color: var(--ivory-dim); background: rgba(0, 0, 0, .55); padding: 6px 8px; display: none; z-index: 5; }
+
+@container (max-width: 700px) {
+  .sg-parallax .chapter { bottom: calc(68px + env(safe-area-inset-bottom)); padding: 18px 20px 20px; }
+  .sg-parallax .chapter p { font-size: 14px; }
+  .sg-parallax .numeral { font-size: 60px; top: -44px; }
+  .sg-parallax [data-sg="rail"] { top: calc(14px + env(safe-area-inset-top)); right: auto; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 14px; }
+  .sg-parallax [data-sg="rail"]::before { right: 6px; left: 6px; top: 50%; bottom: auto; width: auto; height: 1px; }
+  .sg-parallax [data-sg="rail"] button span { display: none; }
+  .sg-parallax .skills { grid-template-columns: 1fr 1fr; }
+}
+@container (max-height: 560px) and (aspect-ratio > 1) {
+  .sg-parallax .chapter { bottom: 20px; padding: 14px 18px; width: min(380px, 50cqw); }
+  .sg-parallax .chapter p, .sg-parallax .dossier { display: none; }
+}
+
+.sg-parallax { position: relative; isolation: isolate; line-height: normal; font-weight: 400; font-size: 16px; container-type: size; width: 100%; height: 100svh; min-height: 320px; outline-offset: -4px; }
+.sg-parallax.sg-paused *, .sg-parallax.sg-paused *::before, .sg-parallax.sg-paused *::after { animation-play-state: paused !important; }
+.sg-parallax.sg-reduced *, .sg-parallax.sg-reduced *::before, .sg-parallax.sg-reduced *::after { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; }
+.sg-parallax.sg-deterministic *, .sg-parallax.sg-deterministic *::before, .sg-parallax.sg-deterministic *::after { animation-delay: -16s !important; transition: none !important; }
+.sg-parallax .sg-skip { position: absolute; top: 20px; left: 20px; z-index: 60; padding: 10px 14px; border: 1px solid var(--amber); color: var(--ivory); background: var(--ink); cursor: pointer; }
+.sg-parallax [data-sg=rail] button::before { content: ""; position: absolute; inset: -7px; }
+.sg-parallax [data-sg=debug] { pointer-events: none; }
+@container (max-width: 700px) {
+  .sg-parallax .sg-skip { top: 56px; left: 12px; font-size: 12px; padding: 8px 10px; }
+  .sg-parallax [data-sg=debug] { top: 102px; font-size: 9px; max-width: calc(100% - 32px); }
+}

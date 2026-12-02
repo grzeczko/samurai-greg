@@ -38,10 +38,10 @@ function ShareButton({ href, label, icon: Icon, monogram, onClick, external = tr
         rel={external ? 'noreferrer' : undefined}
         aria-label={label}
         title={label}
-        className={classes}
+        className={monogram === 'LinkedIn' ? classes + ' min-w-16' : classes}
         onClick={onClick}
       >
-        {Icon ? <Icon size={17} aria-hidden="true" className="transition duration-200 group-hover:scale-[1.06]" /> : <span className="text-[0.72rem] font-black uppercase tracking-[0.16em] transition duration-200 group-hover:scale-[1.06]">{monogram}</span>}
+        {Icon ? <Icon size={17} aria-hidden="true" className="transition duration-200 group-hover:scale-[1.06]" /> : <span className="text-[0.72rem] font-black tracking-tight transition duration-200 group-hover:scale-[1.06]">{monogram}</span>}
       </a>
     );
   }
@@ -54,7 +54,7 @@ function ShareButton({ href, label, icon: Icon, monogram, onClick, external = tr
       className={classes}
       onClick={onClick}
     >
-      {Icon ? <Icon size={17} aria-hidden="true" className="transition duration-200 group-hover:scale-[1.06]" /> : <span className="text-[0.72rem] font-black uppercase tracking-[0.16em] transition duration-200 group-hover:scale-[1.06]">{monogram}</span>}
+      {Icon ? <Icon size={17} aria-hidden="true" className="transition duration-200 group-hover:scale-[1.06]" /> : <span className="text-[0.72rem] font-black tracking-tight transition duration-200 group-hover:scale-[1.06]">{monogram}</span>}
     </button>
   );
 }
@@ -64,7 +64,7 @@ export default function ShareQuestBar({ onActionHover, onActionPress }) {
 
   const pageUrl = typeof window !== 'undefined' ? window.location.href : 'https://samuraigreg.com';
   const shareActions = [
-    { key: 'linkedin', label: 'Share on LinkedIn', monogram: 'in' },
+    { key: 'linkedin', label: 'Share on LinkedIn', monogram: 'LinkedIn' },
     { key: 'x', label: 'Share on X', monogram: 'X' },
     { key: 'facebook', label: 'Share on Facebook', monogram: 'f' },
     { key: 'reddit', label: 'Share on Reddit', monogram: 'r' },
