@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createParallaxEngine } from './engine/engine.js';
 import { createBackgroundAudio } from './audio/controller.js';
+import { DRAW_SWORD_SAMPLE } from './audio/config.js';
 import AudioSign from './audio/AudioSign.jsx';
 import './fonts.css';
 import './parallax.css';
@@ -20,6 +21,9 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
         reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom,
         ...Object.fromEntries(['onProgress', 'onComplete', 'onEnterGame', 'onExit', 'onAssetError', 'onRendererError'].map(name => [name, (...args) => callbacks.current[name]?.(...args)])),
         onStageActive: soundtrack.setActive,
+        drawSwordDuration: DRAW_SWORD_SAMPLE.end - DRAW_SWORD_SAMPLE.start,
+        onDrawSwordStart: soundtrack.startDrawSword,
+        onDrawSwordEnd: soundtrack.stopDrawSword,
         onKatanaStrike: () => soundtrack.playEffect('swordSlash'),
         onResumeReveal: () => soundtrack.playEffect('resumeReveal'),
         onReady() {

@@ -16,14 +16,42 @@ export function createCinematicEffects() {
     } catch { /* The visual sequence can continue if Web Audio is unavailable. */ }
   }
 
-  function stop(cue) {
-    const voice = cue.voice;
-    if (!voice) return;
+  function disposeVoice(voice) {
     voice.source.onended = null;
-    voice.source.stop();
     voice.source.disconnect();
     voice.gain.disconnect();
+  }
+
+  function stop(cue, fade = false) {
+    const voice = cue.voice;
+    if (!voice) return;
     cue.voice = null;
+    if (fade && context.state === 'running') {
+      const now = context.currentTime;
+      const end = Math.min(voice.end, now + 0.015);
+      if (end > now) {
+        const gain = voice.gain.gain;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(voice.levelAt(now), now);
+        gain.linearRampToValueAtTime(0, end);
+        voice.source.stop(end);
+        cue.fading = voice;
+        voice.source.onended = () => {
+          if (cue.fading === voice) cue.fading = null;
+          disposeVoice(voice);
+        };
+        return;
+      }
+    }
+    voice.source.stop();
+    disposeVoice(voice);
+  }
+
+  function stopFading(cue) {
+    if (!cue.fading) return;
+    cue.fading.source.stop();
+    disposeVoice(cue.fading);
+    cue.fading = null;
   }
 
   async function load(cue) {
@@ -49,27 +77,55 @@ export function createCinematicEffects() {
       unlock();
       if (context) eligible.forEach(cue => void load(cue));
     },
-    play(name) {
+    play(name, { offset = 0, duration, tailFade = 0, onEnd } = {}) {
       const cue = cues[name];
-      // Playback is tied to the frame that displays the cue.
-      if (!cue.buffer || context.state !== 'running') return;
+      if (!cue.buffer || context.state !== 'running') return false;
+      stopFading(cue);
       stop(cue);
+      const start = context.currentTime;
+      const length = Math.min(duration ?? cue.buffer.duration, cue.buffer.duration - offset);
+      if (length <= 0) return false;
+      const end = start + length;
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = cue.buffer;
       gain.gain.value = cue.gain;
+      if (tailFade) {
+        gain.gain.setValueAtTime(cue.gain, end - tailFade);
+        gain.gain.linearRampToValueAtTime(0, end);
+      }
       source.connect(gain);
       gain.connect(context.destination);
-      cue.voice = { source, gain };
-      source.onended = () => {
-        source.disconnect();
-        gain.disconnect();
-        cue.voice = null;
+      const voice = {
+        source, gain, end,
+        levelAt: time => tailFade ? cue.gain * Math.min(1, (end - time) / tailFade) : cue.gain,
       };
-      source.start();
+      cue.voice = voice;
+      source.onended = () => {
+        disposeVoice(voice);
+        if (cue.voice !== voice) return;
+        cue.voice = null;
+        onEnd?.();
+      };
+      try {
+        source.start(start, offset, length);
+        return true;
+      } catch {
+        cue.voice = null;
+        disposeVoice(voice);
+        return false;
+      }
+    },
+    stop(name, graceful = true) {
+      const cue = cues[name];
+      stop(cue, graceful);
+      if (!graceful) stopFading(cue);
     },
     suspend() {
-      Object.values(cues).forEach(stop);
+      for (const cue of Object.values(cues)) {
+        stop(cue);
+        stopFading(cue);
+      }
       if (context && context.state !== 'closed') void context.suspend().catch(() => {});
     },
     destroy() {
@@ -77,6 +133,7 @@ export function createCinematicEffects() {
       for (const cue of Object.values(cues)) {
         cue.request?.abort();
         stop(cue);
+        stopFading(cue);
         cue.buffer = null;
       }
       if (context && context.state !== 'closed') void context.close().catch(() => {});

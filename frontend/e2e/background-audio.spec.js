@@ -68,7 +68,9 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
 
   // Story rail owns [2.93, 4.08) for Darkness Falls. Exercise both exact
   // threshold crossings and a rapid return while the previous mix is active.
+  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.volume).toBe(.3);
   await seek(page, 2.92, 2);
+  await expect.poll(async () => (await track(page, 'bamboo-wind'))?.volume).toBe(.3);
   expect(Boolean(audible(await track(page, 'dark-mystery')))).toBe(false);
   await seek(page, 2.94, 3);
   await expect.poll(async () => {
@@ -80,13 +82,13 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
   await seek(page, 4.09, 4);
   await expect.poll(async () => {
     const dark = await track(page, 'dark-mystery');
-    const bamboo = await track(page, 'bamboo-wind');
-    return Boolean(audible(dark) && audible(bamboo));
+    const samurai = await track(page, 'code-of-the-samurai');
+    return Boolean(audible(dark) && audible(samurai));
   }, { timeout: 15000 }).toBe(true);
   await seek(page, 5.75, 5);
-  await expect.poll(async () => (await track(page, 'bamboo-wind'))?.volume).toBe(.3);
+  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.volume).toBe(.3);
   await seek(page, 4.07, 3);
-  await expect.poll(async () => (await track(page, 'bamboo-wind'))?.paused, { timeout: 10000 }).toBe(true);
+  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.paused, { timeout: 10000 }).toBe(true);
   expect(await track(page, 'dark-mystery')).toMatchObject({ paused: false, volume: .3, loop: true });
   await seek(page, 2.92, 2);
   await expect.poll(async () => (await track(page, 'dark-mystery'))?.paused, { timeout: 10000 }).toBe(true);
@@ -226,11 +228,11 @@ test('mobile volume fallback switches native sources with one media element', as
   await seek(page, 3.72, 3);
   await expect.poll(async () => Boolean(audible(await track(page, 'dark-mystery')))).toBe(true);
   await seek(page, 4.6, 4);
-  await expect.poll(async () => Boolean(audible(await track(page, 'bamboo-wind')))).toBe(true);
+  await expect.poll(async () => Boolean(audible(await track(page, 'code-of-the-samurai')))).toBe(true);
   expect(await mediaState(page)).toHaveLength(1);
   await toggleAudio(page, isMobile);
   await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'false');
-  expect(await track(page, 'bamboo-wind')).toMatchObject({ paused: true, muted: true });
+  expect(await track(page, 'code-of-the-samurai')).toMatchObject({ paused: true, muted: true });
 });
 
 test('the katana sound plays on the forward strike and stays silent while muted or rewinding', async ({ page, isMobile }) => {
@@ -277,7 +279,7 @@ test('the katana sound plays on the forward strike and stays silent while muted 
   expect(cues[0].sequence).toBeLessThan(.53);
   expect(cues[0].duration).toBeCloseTo(1.584, 2);
   expect(fetches).toHaveLength(1);
-  expect(await track(page, 'bamboo-wind')).toMatchObject({ paused: false });
+  expect(await track(page, 'code-of-the-samurai')).toMatchObject({ paused: false });
 
   await rewind();
   expect(await starts()).toHaveLength(1);
@@ -340,4 +342,110 @@ test('the choir plays when the Golden Résumé lights up and rearms after leavin
   await seek(page, 5.72, 5);
   expect(await reveals()).toHaveLength(2);
   expect(fetches).toHaveLength(1);
+});
+
+test('the draw ends at the final tip pass, ducks the music, and stops on interruption', async ({ page, isMobile }, testInfo) => {
+  test.setTimeout(75000);
+  await instrument(page);
+  await page.addInitScript(() => {
+    window.__drawCues = [];
+    window.__drawsReady = false;
+    const decode = AudioContext.prototype.decodeAudioData;
+    AudioContext.prototype.decodeAudioData = async function (...args) {
+      const buffer = await decode.apply(this, args);
+      if (Math.abs(buffer.duration - 2.116) < .02) window.__drawsReady = true;
+      return buffer;
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+      if (Math.abs(this.buffer.duration - 2.116) < .02) {
+        const engine = window.__testIntro;
+        const cue = { offset, duration, start: engine.getState().sequence, passes: [], minVolume: 1 };
+        window.__drawCues.push(cue);
+        const stop = this.stop.bind(this);
+        this.stop = at => {
+          cue.stopAt = at ?? this.context.currentTime;
+          return stop(at);
+        };
+        const audio = window.__soundtrackMedia.find(media => media.src.includes('code-of-the-samurai'));
+        const blade = document.querySelector('[data-sg=world] .fx-glint:nth-child(2)');
+        const observer = new MutationObserver(() => {
+          const { running, sequence } = engine.getState();
+          cue.minVolume = Math.min(cue.minVolume, audio.volume);
+          cue.passes.push({ sequence, left: parseFloat(blade.style.left) });
+          if (!running || sequence >= .4) {
+            cue.tip = sequence >= .4 ? blade.style.left : null;
+            const audioEnd = Math.min(cue.stopAt ?? Infinity, when + duration);
+            cue.audioEnd = audioEnd;
+            cue.errorMs = (audioEnd - this.context.currentTime) * 1000;
+            observer.disconnect();
+          }
+        });
+        observer.observe(blade, { attributes: true, attributeFilter: ['style'] });
+        this.addEventListener('ended', () => {
+          cue.end = engine.getState().sequence;
+          if (!engine.getState().running || cue.end < .12) observer.disconnect();
+        }, { once: true });
+      } else if (Math.abs(this.buffer.duration - 1.584) < .02 && window.__drawCues.length) {
+        window.__drawCues.at(-1).slashAt = when;
+      }
+      return start.call(this, when, offset, duration);
+    };
+  });
+  const cues = () => page.evaluate(() => window.__drawCues);
+  await open(page);
+  await seek(page, 5.75, 5);
+  await toggleAudio(page, isMobile);
+  await page.waitForFunction(() => window.__drawsReady);
+  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.volume).toBeCloseTo(.3, 2);
+  await seek(page, 6.4, 6);
+  await expect.poll(async () => parseFloat((await cues())[0]?.tip)).toBeCloseTo(54.296875, 3);
+  const [first] = await cues();
+  await testInfo.attach('draw timing', { body: JSON.stringify(first), contentType: 'application/json' });
+  expect(first.start).toBeGreaterThan(.14);
+  expect(first.start).toBeLessThan(.18);
+  expect(first.offset + first.duration).toBeCloseTo(.92, 4);
+  expect(Math.abs(first.errorMs)).toBeLessThanOrEqual(50);
+  expect(first.minVolume).toBeCloseTo(.195, 2);
+  expect(first.passes.some(({ sequence, left }) => sequence > .32 && sequence < .35 && left < 39)).toBe(true);
+  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.volume).toBeCloseTo(.3, 2);
+  await expect.poll(async () => (await cues())[0].slashAt).toBeGreaterThan(first.audioEnd);
+
+  await seek(page, 5.75, 5);
+  await page.waitForFunction(() => window.__testIntro.getState().sequence === 0);
+  // Reverse the story in the same browser callback that observes the replayed cue.
+  await page.evaluate(() => {
+    const reverse = () => {
+      if (window.__drawCues.length === 2) window.__testIntro.setProgress(5.75);
+      else requestAnimationFrame(reverse);
+    };
+    window.__testIntro.setProgress(6.4);
+    requestAnimationFrame(reverse);
+  });
+  await expect.poll(async () => (await cues())[1]?.end).toBeLessThan(.30);
+  await page.waitForFunction(() => window.__testIntro.getState().sequence === 0);
+  expect(await cues()).toHaveLength(2);
+  await page.evaluate(() => {
+    const engine = window.__testIntro;
+    const pause = () => {
+      if (window.__drawCues.length === 3) engine.pause();
+      else requestAnimationFrame(pause);
+    };
+    engine.setProgress(6.4);
+    requestAnimationFrame(pause);
+  });
+  await page.waitForFunction(() => !window.__testIntro.getState().running && window.__drawCues[2]?.stopAt !== undefined);
+  await page.evaluate(() => window.__testIntro.resume());
+  await page.waitForFunction(() => window.__testIntro.getState().sequence >= .5);
+  expect(await cues()).toHaveLength(3);
+  await seek(page, 5.75, 5);
+  await page.waitForFunction(() => window.__testIntro.getState().sequence === 0);
+
+  await toggleAudio(page, isMobile);
+  await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await seek(page, 6.4, 6);
+  await page.waitForFunction(() => window.__testIntro.getState().sequence >= .5);
+  await toggleAudio(page, isMobile);
+  await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(await cues()).toHaveLength(3);
 });

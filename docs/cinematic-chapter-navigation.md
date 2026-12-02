@@ -28,7 +28,7 @@ Wheel capture applies to the visible stage and groups events by the gap between 
 
 The swipe handler leaves horizontal gestures, screen-edge gestures, pinch zoom and overflowing captions with the browser. Overflowing captions can take focus and use the vertical scroll keys within the caption. The persistent controls keep focus during chapter changes and announce the active title. Compact layouts reserve space for the navigation and safe-area insets. Phones already use a static portfolio when reduced motion is requested. When the cinematic remains mounted, reduced motion moves directly to a stop and uses the existing reduced-motion finale.
 
-The same rendered chapter signal drives the existing audio controller. Bamboo Wind plays in the opening and Chapters I–III and V–VII. Chapter IV crossfades to Dark Mystery, with a 2.5-second return to Bamboo Wind from either direction where media volume is writable. Browser-managed volume retains the existing single-player source-switch fallback. The saved audio preference and the sword and résumé sound effects use the existing controllers.
+The same rendered chapter signal drives the audio controller and preserves the saved audio preference and the cinematic sound effects. The current playback mapping and volume fallback are in the [extended soundtrack report](extended-cinematic-soundtrack.md).
 
 ## Configuration
 
