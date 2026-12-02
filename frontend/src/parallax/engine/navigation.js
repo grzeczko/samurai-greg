@@ -212,14 +212,15 @@ export function createNavigation(root, config) {
   listen(root, 'touchcancel', () => { touch = null; }, { passive: true });
 
   listen(globalThis.document ?? root, 'keydown', event => {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || interactive(event.target)) return;
+    const region = scrollRegion(event.target);
+    const inReader = region?.closest('[data-sg=story-dialog]');
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || (interactive(event.target) && !inReader)) return;
     if (event.target !== globalThis.document?.body && event.target !== globalThis.document?.documentElement && !root.contains(event.target)) return;
-    if (event.key === 'Escape' && root.contains(event.target) && config.isActive()) {
+    if (event.key === 'Escape' && !inReader && root.contains(event.target) && config.isActive()) {
       n.release();
       config.onEscape();
       return;
     }
-    const region = scrollRegion(event.target);
     if (overflows(region)) {
       // Keep focus and vertical scroll keys inside the caption, including in WebKit.
       const page = region.clientHeight * .9;
@@ -233,6 +234,7 @@ export function createNavigation(root, config) {
       }
       return;
     }
+    if (inReader) return;
     const direction = ['ArrowDown', 'ArrowRight', 'PageDown'].includes(event.key) ? 1
       : ['ArrowUp', 'ArrowLeft', 'PageUp'].includes(event.key) ? -1
       : event.key === ' ' ? (event.shiftKey ? -1 : 1) : 0;

@@ -186,7 +186,7 @@
 /* ---------- chapter controls ---------- */
 .sg-parallax {
   --chapter-dock-bottom: max(12px, env(safe-area-inset-bottom));
-  --chapter-card-bottom: max(76px, calc(var(--chapter-dock-bottom) + 58px), 13cqh);
+  --chapter-card-bottom: max(70px, calc(var(--chapter-dock-bottom) + 54px), 9cqh);
 }
 .sg-parallax [data-sg="chapter-nav"] {
   position: absolute; z-index: 3; left: 50%; bottom: var(--chapter-dock-bottom); transform: translateX(-50%);
@@ -221,33 +221,39 @@
 
 /* ---------- chapter cards ---------- */
 .sg-parallax .chapter {
-  --panel-padding: clamp(14px, 2cqw, 26px);
-  --panel-room: calc(100cqh - var(--chapter-card-bottom) - 64px);
+  --panel-padding: var(--chapter-padding);
   position: absolute;
-  left: max(env(safe-area-inset-left), clamp(16px, 5cqw, 84px));
-  bottom: var(--chapter-card-bottom);
-  width: min(500px, 55cqw);
-  max-height: var(--panel-room);
+  inset-inline-start: max(16px, env(safe-area-inset-left), var(--chapter-inset));
+  bottom: calc(var(--chapter-card-bottom) + var(--panel-lift, var(--chapter-lift)));
+  width: min(var(--chapter-width), 48cqw);
+  max-height: min(var(--chapter-height), calc(100cqh - var(--chapter-card-bottom) - var(--chapter-lift) - 48px));
   display: flex;
   flex-direction: column;
   overflow: clip;
-  background: linear-gradient(145deg, #0c1018f5, #10151ee6);
-  border: 1px solid #d4ae723b;
-  border-top-color: #d4ae7299;
+  background: linear-gradient(145deg, rgb(9 12 19 / var(--chapter-opacity)), rgb(14 18 27 / var(--chapter-opacity)));
+  border: 1px solid #d4ae724a;
+  border-top-color: #d4ae7280;
   border-radius: 4px;
-  box-shadow: 0 12px 32px #04050950;
   pointer-events: none;
   visibility: hidden;
   opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(6px);
   transition: opacity 200ms ease, transform 200ms ease, visibility 0s 200ms;
 }
 .sg-parallax .chapter.on {
   visibility: visible; pointer-events: auto; opacity: 1; transform: none;
   transition: opacity 260ms ease, transform 260ms ease, visibility 0s;
 }
-.sg-parallax .chapter.gone { transform: translateY(-8px); }
-.sg-parallax .chapter[data-chapter="IV"] { background: linear-gradient(145deg, #130e18f5, #160d15e8); }
+.sg-parallax .chapter.story-open { opacity: 0; transition: none; }
+.sg-parallax .chapter[data-chapter="IV"] {
+  background: linear-gradient(145deg, rgb(16 10 20 / var(--chapter-opacity)), rgb(22 13 21 / var(--chapter-opacity)));
+}
+.sg-parallax .chapter .chapter-full { display: none; }
+@container (min-width: 950px) and (min-height: 900px) {
+  .sg-parallax .chapter-inline .chapter-full { display: revert; }
+  .sg-parallax .chapter-inline :is(.dossier, .skills) { display: flex; }
+  .sg-parallax .chapter-inline .chapter-actions { display: none; }
+}
 
 .sg-parallax [data-sg-overflow] {
   min-height: 0;
@@ -255,62 +261,79 @@
   overflow: hidden;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: #b99a6a #171820;
+  scrollbar-color: #947e61 transparent;
   overscroll-behavior-y: contain;
   color-scheme: dark;
 }
-.sg-parallax .chapter.reading [data-sg-overflow] { overflow-y: auto; }
+.sg-parallax .chapter [data-sg-overflow] { padding-block-end: 8px; }
+.sg-parallax [data-sg-overflow].scrollable { overflow-y: auto; }
 .sg-parallax [data-sg-overflow]::-webkit-scrollbar { width: 7px; }
-.sg-parallax [data-sg-overflow]::-webkit-scrollbar-track { background: #171820; }
-.sg-parallax [data-sg-overflow]::-webkit-scrollbar-thumb { background: #b99a6a; border-radius: 5px; }
+.sg-parallax [data-sg-overflow]::-webkit-scrollbar-track { background: transparent; }
+.sg-parallax [data-sg-overflow]::-webkit-scrollbar-thumb { background: #947e61; border-radius: 5px; }
 .sg-parallax [data-sg-overflow]:focus-visible { outline: 2px solid var(--amber-hot); outline-offset: -3px; }
 
-.sg-parallax .chapter .kicker {
-  font: 650 10px/1.4 var(--sans); letter-spacing: .23em; text-transform: uppercase; color: #dbb77f;
+.sg-parallax .chapter-heading .kicker {
+  font: 650 10px/1.4 var(--sans); letter-spacing: .19em; text-transform: uppercase; color: #dbb77f;
 }
-.sg-parallax .chapter .title {
-  font: 600 clamp(28px, 3.1cqw, 38px)/1.12 var(--display);
-  letter-spacing: .015em; margin: 5px 0; overflow-wrap: anywhere;
+.sg-parallax .chapter-heading .title {
+  font: 600 clamp(24px, 2.2cqw, 32px)/1.1 var(--display);
+  letter-spacing: .01em; margin: 3px 0; text-wrap: balance; overflow-wrap: anywhere;
 }
-.sg-parallax .chapter .place { font: 600 13px/1.4 var(--sans); letter-spacing: .04em; color: #dcb780; }
+.sg-parallax .chapter-heading .place { font: 600 12px/1.4 var(--sans); letter-spacing: .03em; color: #dcb780; }
 .sg-parallax .chapter-quote {
-  border-block-start: 1px solid #d4ae724a;
-  padding-top: 12px; margin-top: 12px;
-  font: italic 600 clamp(18px, 2cqw, 21px)/1.3 var(--serif);
+  border-block-start: 1px solid #d4ae7240;
+  padding-top: 7px; margin-top: 8px;
+  font: italic 600 clamp(17px, 1.55cqw, 20px)/1.25 var(--serif);
   color: #eedbc0;
 }
-.sg-parallax .chapter-story { font: 400 clamp(16px, 1.28cqw, 17px)/1.55 var(--sans); color: #efe7d9; }
-.sg-parallax .chapter-story p { margin-top: 10px; }
+.sg-parallax .chapter-story { font: 400 clamp(15px, 1.2cqw, 16px)/1.5 var(--sans); color: #efe7d9; }
+.sg-parallax .chapter-story p { margin-top: 7px; }
 .sg-parallax .chapter-story .chapter-motto { font-weight: 600; color: #e4c58f; }
-.sg-parallax .chapter.on .chapter-heading { animation: sg-chapter-reveal 200ms ease 35ms both; }
-.sg-parallax .chapter.on .chapter-quote { animation: sg-chapter-reveal 220ms ease 85ms both; }
-.sg-parallax .chapter.on .chapter-story p { animation: sg-chapter-reveal 220ms ease calc(135ms + var(--paragraph, 4) * 30ms) both; }
-.sg-parallax .chapter.on .dossier, .sg-parallax .chapter.on .skills { animation: sg-chapter-reveal 220ms ease 270ms both; }
-@keyframes sg-chapter-reveal { from { opacity: 0; } }
 .sg-parallax .dossier {
   list-style: none; display: flex; flex-wrap: wrap; gap: 6px 12px;
-  margin-top: 14px; padding-top: 11px; border-top: 1px solid #d4ae7240;
+  margin-top: 12px; padding-top: 9px; border-top: 1px solid #d4ae7240;
   font: 600 11px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #ddcdb3;
 }
 .sg-parallax .dossier li + li::before { content: "·"; color: #dcb780; margin-right: 12px; }
-.sg-parallax [data-sg="draw-sword"] {
-  align-self: flex-start; flex: none;
-  min-height: 44px; margin: 0 var(--panel-padding) 8px; padding: 0 12px;
+
+.sg-parallax .chapter-actions, .sg-parallax .story-reader-actions {
+  display: flex; flex: none; gap: 8px; padding-inline: var(--panel-padding);
+}
+.sg-parallax .chapter-actions { padding-block-end: 8px; }
+.sg-parallax .chapter-actions button, .sg-parallax .story-reader-actions button {
+  min-height: 44px; padding: 0 9px;
   border: 1px solid #d4ae7280; background: #16141a; color: #f4d198; cursor: pointer;
+  font: 650 12px/1.25 var(--sans);
 }
 .sg-parallax [data-sg="draw-sword"]:disabled { cursor: default; opacity: .65; }
-
-/* Mastery: the five disciplines light up with their icons in the artwork */
-.sg-parallax .skills { list-style: none; counter-reset: s; margin-top: 14px; display: grid; gap: 6px; }
-.sg-parallax .skills li {
-  counter-increment: s; font-family: var(--display); font-size: 13px; letter-spacing: .22em; text-transform: uppercase;
-  color: rgba(243, 234, 216, .26); display: flex; align-items: center; gap: 12px; transition: color .5s ease, text-shadow .5s ease;
+.sg-parallax :is(.chapter-actions, .story-reader-actions) button:focus-visible {
+  outline: 2px solid var(--amber-hot); outline-offset: 2px;
 }
-.sg-parallax .skills li::before { content: counter(s, upper-roman); font-size: 10px; width: 22px; color: rgba(226, 164, 83, .35); transition: color .5s; }
-.sg-parallax .skills li::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--amber), transparent); transform: scaleX(0); transform-origin: left; transition: transform .8s cubic-bezier(.2, .7, .2, 1); }
-.sg-parallax .skills li.lit { color: var(--ivory); text-shadow: 0 0 14px rgba(255, 190, 110, .45); }
-.sg-parallax .skills li.lit::before { color: var(--amber); }
-.sg-parallax .skills li.lit::after { transform: scaleX(.6); }
+
+/* The full reader reuses the chapter's text and scrollport. */
+.sg-parallax .story-dialog {
+  --panel-padding: clamp(16px, 4vw, 30px);
+  margin: auto; inset: 0;
+  width: min(640px, calc(100% - max(32px, env(safe-area-inset-left) + env(safe-area-inset-right) + 24px)));
+  max-height: min(760px, calc(100dvh - max(32px, env(safe-area-inset-top) + env(safe-area-inset-bottom) + 24px)));
+  border: 1px solid #b99a6a;
+  border-radius: 4px; overflow: clip;
+  background: #10141d; color: var(--ivory);
+}
+.sg-parallax .story-dialog[open] { display: flex; flex-direction: column; }
+.sg-parallax .story-dialog::backdrop { background: #040509bb; }
+html:has(.sg-parallax .story-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+.sg-parallax .story-reader-actions {
+  justify-content: flex-end; padding-block: 6px; border-bottom: 1px solid #d4ae7240;
+}
+
+.sg-parallax .skills { list-style: none; counter-reset: s; margin-top: 12px; display: grid; gap: 5px; }
+.sg-parallax .skills li {
+  counter-increment: s; font-family: var(--display); font-size: 13px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ivory-dim); display: flex; align-items: center; gap: 10px;
+}
+.sg-parallax .skills li::before { content: counter(s, upper-roman); font-size: 10px; width: 20px; color: var(--amber); }
+.sg-parallax .skills li.lit { color: var(--ivory); }
 
 /* ---------- finale (under the scene; revealed by the slash) ---------- */
 .sg-parallax [data-sg="finale"] {
@@ -382,32 +405,54 @@
 
 .sg-parallax [data-sg="debug"] { position: absolute; left: 16px; top: 16px; font: 11px/1.4 ui-monospace, monospace; color: var(--ivory-dim); background: rgba(0, 0, 0, .55); padding: 6px 8px; display: none; z-index: 5; }
 
-@container (max-width: 700px) {
+@container (max-width: 600px) {
   .sg-parallax .chapter {
-    --panel-room: min(44cqh, calc(100cqh - var(--chapter-card-bottom) - 50px));
-    width: min(460px, calc(100cqw - max(32px, env(safe-area-inset-left) + env(safe-area-inset-right) + 24px)));
+    --panel-padding: 12px;
+    width: min(var(--chapter-width), calc(100cqw - max(28px, env(safe-area-inset-left) + env(safe-area-inset-right) + 20px)));
+    max-height: min(36cqh, calc(100cqh - var(--chapter-card-bottom) - 90px));
+    inset-inline-start: 0;
+    inset-inline-end: 0;
+    margin-inline: auto;
+    bottom: var(--chapter-card-bottom);
   }
-  .sg-parallax .chapter .title { font-size: clamp(24px, 5cqw, 30px); }
-  .sg-parallax .chapter-story { font-size: 15px; }
+  .sg-parallax .chapter[data-portrait-align="start"] {
+    inset-inline-start: max(14px, env(safe-area-inset-left));
+    margin-inline-start: 0;
+  }
+  .sg-parallax .chapter .chapter-story { display: none; }
+}
+@container (max-height: 740px) and (min-width: 601px) {
+  .sg-parallax .chapter .chapter-story { display: none; }
+}
+@container (max-width: 700px) {
   .sg-parallax [data-sg="rail"] { top: calc(14px + env(safe-area-inset-top)); right: auto; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 0; }
   .sg-parallax [data-sg="rail"]::before { right: 6px; left: 6px; top: 50%; bottom: auto; width: auto; height: 1px; }
   .sg-parallax [data-sg="rail"] button span { display: none; }
   .sg-parallax [data-sg="rail"] button { justify-content: center; }
-  .sg-parallax .skills { grid-template-columns: 1fr 1fr; }
 }
-/* Leave the animated icon row clear of the Mastery panel on landscape stages. */
-@container (min-width: 701px) and (aspect-ratio > 1) {
-  .sg-parallax .chapter[data-chapter="III"] {
-    --panel-room: calc(100cqh - var(--chapter-card-bottom) - clamp(88px, 22cqh, 240px));
+@container (max-height: 560px) and (orientation: landscape) {
+  .sg-parallax .chapter {
+    --panel-padding: 12px;
+    width: min(var(--chapter-width), 45cqw);
+    max-height: min(max(var(--chapter-height), 200px), calc(100cqh - var(--chapter-card-bottom) - var(--chapter-lift) - 48px));
   }
-}
-@container (max-height: 560px) and (aspect-ratio > 1) {
-  .sg-parallax .chapter { --panel-padding: 12px; --panel-room: calc(100cqh - var(--chapter-card-bottom) - 50px); width: min(420px, 55cqw); }
   .sg-parallax [data-sg="rail"] button { min-height: 32px; }
   .sg-parallax [data-sg="finale"] { padding-block: 38px 62px; }
   .sg-parallax .finale-actions, .sg-parallax [data-sg="replay"] { margin-top: 6px; }
 }
-
+@container (max-height: 350px) and (orientation: landscape) {
+  .sg-parallax .chapter {
+    --panel-padding: 9px;
+    --panel-lift: 0px;
+    max-height: min(49cqh, calc(100cqh - var(--chapter-card-bottom) - 45px));
+  }
+  .sg-parallax .chapter [data-sg-overflow] { padding-block-end: 6px; }
+  .sg-parallax .chapter .chapter-heading .title { font-size: clamp(20px, 3cqw, 24px); }
+  .sg-parallax .chapter :is(.chapter-quote, .chapter-story) { display: none; }
+}
+@container (max-height: 240px) and (orientation: landscape) {
+  .sg-parallax .chapter .place { display: none; }
+}
 .sg-parallax { position: relative; isolation: isolate; line-height: normal; font-weight: 400; font-size: 16px; container-type: size; width: 100%; height: 100svh; min-height: 320px; outline-offset: -4px; }
 .sg-parallax.sg-paused *, .sg-parallax.sg-paused *::before, .sg-parallax.sg-paused *::after { animation-play-state: paused !important; }
 .sg-parallax.sg-reduced *, .sg-parallax.sg-reduced *::before, .sg-parallax.sg-reduced *::after { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; }

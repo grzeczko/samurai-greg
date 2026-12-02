@@ -2,8 +2,11 @@ import { CHAPTERS } from '../../data/cinematicStory.js';
 
 const list = items => items.map(item => `<li>${item}</li>`).join('');
 
-function chapterPanel({ numeral, title, place, quote, paragraphs, themes, skills, motto, closing }) {
-  return `<section class="chapter" data-chapter="${numeral}" aria-hidden="true" inert>
+function chapterPanel({ numeral, title, place, quote, paragraphs, themes, skills, motto, closing, layout }) {
+  const { width, height, inset, lift, padding, opacity, inline, portraitAlign = 'center' } = layout;
+  return `<section class="chapter${inline ? ' chapter-inline' : ''}" data-chapter="${numeral}" aria-hidden="true" inert
+    data-portrait-align="${portraitAlign}"
+    style="--chapter-width: ${width}px; --chapter-height: ${height}cqh; --chapter-inset: ${inset}cqw; --chapter-lift: ${lift}cqh; --chapter-padding: ${padding}px; --chapter-opacity: ${opacity}">
     <div data-sg-overflow role="region" aria-label="${title}">
       <header class="chapter-heading">
         <div class="kicker">Chapter ${numeral}</div>
@@ -12,14 +15,17 @@ function chapterPanel({ numeral, title, place, quote, paragraphs, themes, skills
       </header>
       <blockquote class="chapter-quote">“${quote}”</blockquote>
       <div class="chapter-story">
-        ${paragraphs.map((paragraph, i) => `<p style="--paragraph: ${i}">${paragraph}</p>`).join('')}
-        ${motto ? `<p class="chapter-motto">${motto}</p>` : ''}
-        ${closing ? `<p class="chapter-motto">${closing}</p>` : ''}
+        ${paragraphs.map((paragraph, i) => `<p${i ? ' class="chapter-full"' : ''}>${paragraph}</p>`).join('')}
+        ${motto ? `<p class="chapter-motto chapter-full">${motto}</p>` : ''}
+        ${closing ? `<p class="chapter-motto chapter-full">${closing}</p>` : ''}
       </div>
-      ${skills ? `<ol class="skills" aria-label="Engineering disciplines">${list(skills)}</ol>` : ''}
-      <ul class="dossier" aria-label="Themes">${list(themes)}</ul>
+      ${skills ? `<ol class="skills chapter-full" aria-label="Engineering disciplines">${list(skills)}</ol>` : ''}
+      <ul class="dossier chapter-full" aria-label="Themes">${list(themes)}</ul>
     </div>
-    ${closing ? '<button data-sg="draw-sword" type="button" disabled>Draw your sword</button>' : ''}
+    <div class="chapter-actions">
+      <button data-sg="read-story" type="button" aria-haspopup="dialog">Read full chapter</button>
+      ${closing ? '<button data-sg="draw-sword" type="button" disabled>Draw your sword</button>' : ''}
+    </div>
   </section>`;
 }
 
@@ -30,6 +36,9 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
     <div class="bar"><i data-sg="loadbar"></i></div>
   </div>
 </div>
+<dialog class="story-dialog" data-sg="story-dialog">
+  <div class="story-reader-actions"><button data-sg="close-story" type="button" autofocus>Close chapter</button></div>
+</dialog>
 
 <div data-sg="scroller">
   <div data-sg="stage">

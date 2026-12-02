@@ -48,7 +48,7 @@ The browser does not label wheel events by physical device. Line and page units 
 
 ## Rendering and memory
 
-Desktop keeps its existing startup asset gate and subsequent lazy streaming. The artwork renderer retains its WebGL and DOM fallback paths and the single animation loop. Balanced mobile still decodes at most three images at a time, retains the visible scene while its successor prepares, drops obsolete image source references and restores them when returning. The existing layer exclusions remain in place, including the heavy Chapter IV storm and demon layers on phones. A long jump asks the existing mobile loader for assets used by the destination at its resting frame.
+Desktop keeps its existing startup asset gate and subsequent lazy streaming. The artwork renderer retains its WebGL and DOM fallback paths and the single animation loop. Balanced mobile still decodes at most three images at a time, retains the visible scene while its successor prepares, drops obsolete image source references and restores them when returning. The Balanced renderer uses the smaller Chapter IV demon WebP with its lightweight storm treatment. See the [settled chapter layout review](scene-aware-chapters.md). A long jump asks the existing mobile loader for assets used by the destination at its resting frame.
 
 ## Files changed
 
