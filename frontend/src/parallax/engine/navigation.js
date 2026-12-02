@@ -1,11 +1,26 @@
-export const STOPS = [0, .55, 1.45, 2.75, 3.72, 4.6, 5.75, 6.4];
-const LEG_MS = [2400, 2800, 3400, 3200, 3400, 3200, 2600];
+export const STOPS = [0, .55, 1.45, 2.81, 3.72, 4.6, 5.75, 6.4];
+export const NAVIGATION = Object.freeze({
+  transitionMs: 1400,
+  reducedMotionMs: 0,
+  wheelQuietMs: 180,
+  momentumSuppressionMs: 400,
+  mouseWheelThreshold: 48,
+  trackpadThreshold: 72,
+  swipeThreshold: 48,
+  swipeIntent: 8,
+  browserEdge: 24,
+});
+
+const lastStop = STOPS.length - 1;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const nearestStop = v => STOPS.reduce((n, x, i) => Math.abs(x - v) < Math.abs(STOPS[n] - v) ? i : n, 0);
-export const mapProgress = t => clamp(Number.isFinite(t) ? t : 0, 0, 6.4);
-const interactive = target => !!target.closest?.('a, button, input, textarea, select, [contenteditable], [data-game-controls]');
+export const mapProgress = t => clamp(Number.isFinite(t) ? t : 0, 0, STOPS[lastStop]);
+const interactive = target => !!target.closest?.(
+  'a, button, input, textarea, select, summary, [contenteditable], [role=button], [role=slider], [role=menu], [data-game-controls], dialog, [role=dialog]'
+);
+const scrollRegion = target => target.closest?.('[data-sg-overflow]');
+const overflows = region => region && region.scrollHeight > region.clientHeight + 1;
 
-// Released gestures stay native; capture is evaluated anew for every direction change.
 export function captureDecision({ active, progress, complete, delta, excluded = false, zoom = false }) {
   if (!active || excluded || zoom || !delta) return 'released';
   if ((progress <= .001 && delta < 0) || (complete && delta > 0)) return 'released';
@@ -20,117 +35,211 @@ export function captureGeometry(box, containerHeight, viewportHeight, inset = 0)
 
 export function createNavigation(root, config) {
   const cleanup = [];
-  let destroyed = false, touch = null, pausedAt = null;
-  const listen = (type, fn, options) => { root.addEventListener(type, fn, options); cleanup.push(() => root.removeEventListener(type, fn, options)); };
-  const viewport = config.mobileStage ? window.visualViewport : null;
-  const stageZoomed = () => (viewport?.scale ?? 1) > 1.01;
-  if (viewport) {
-    const updateZoom = () => root.toggleAttribute('data-mobile-zoomed', stageZoomed());
-    updateZoom();
-    viewport.addEventListener('resize', updateZoom);
-    cleanup.push(() => viewport.removeEventListener('resize', updateZoom));
-  }
+  const viewport = globalThis.window?.visualViewport;
+  const zoomed = () => (viewport?.scale ?? 1) > 1.01;
+  let destroyed = false, touch = null, pausedAt = null, wheel = null, acceptedWheelAt = -Infinity;
+  const listen = (element, type, fn, options) => {
+    element.addEventListener(type, fn, options);
+    cleanup.push(() => element.removeEventListener(type, fn, options));
+  };
   const n = {
-    STOPS, nearestStop, target: 0, current: 0, lastScrollAt: 0, stop: 0, play: null,
-    wheelDirection: 0, captureState: 'released',
+    current: 0, target: 0, stop: 0, chapter: 0, play: null, captureState: 'released',
+    get targetChapter() { return Math.max(0, n.stop - 1); },
+    get transitioning() { return n.play !== null; },
+    get chapterProgress() {
+      const chapter = config.chapters[n.chapter];
+      return clamp((n.current - chapter.a) / (chapter.b - chapter.a));
+    },
     setActive(active) {
       if (!active && pausedAt === null) pausedAt = performance.now();
       else if (active && pausedAt !== null) {
-        if (n.play) n.play.start += performance.now() - Math.max(pausedAt, n.play.start);
+        if (n.play) {
+          n.play.start += performance.now() - Math.max(pausedAt, n.play.start);
+          if (n.play.blockedAt !== null) n.play.blockedAt += performance.now() - Math.max(pausedAt, n.play.blockedAt);
+        }
         pausedAt = null;
       }
     },
-    release() { n.captureState = 'released'; touch = null; },
-    setProgress(t) { n.play = null; n.target = n.current = mapProgress(t); n.stop = nearestStop(n.target); },
-    goTo(i) {
-      if (destroyed) return;
-      i = clamp(Math.round(i), 0, STOPS.length - 1);
-      const from = n.current, to = STOPS[i];
-      const dur = config.reducedMotion() ? 0 : Math.abs(i - n.stop) === 1 && !n.play ? LEG_MS[Math.min(i, n.stop)] : clamp(1200 + Math.abs(to - from) * 700, 1800, 4500);
-      n.play = { from, to, start: performance.now(), dur }; n.stop = i; n.lastScrollAt = performance.now();
+    release() { n.captureState = 'released'; touch = null; wheel = null; },
+    setProgress(t) {
+      n.release();
+      acceptedWheelAt = -Infinity;
+      n.play = null;
+      n.current = n.target = mapProgress(t);
+      n.stop = nearestStop(n.target);
     },
-    update(dtMs, time) {
-      if (n.play) {
-        const p = n.play.dur ? clamp((time - n.play.start) / n.play.dur) : 1;
-        n.target = n.current = n.play.from + (n.play.to - n.play.from) * (.5 - .5 * Math.cos(Math.PI * p));
-        if (p >= 1) n.play = null;
+    goTo(stop) {
+      if (destroyed || !Number.isFinite(stop)) return false;
+      stop = clamp(Math.round(stop), 0, lastStop);
+      const to = STOPS[stop];
+      if (n.target === to) return false;
+      // A retarget starts at the last rendered position. Distant destinations
+      // cut to their scene so skipped chapters never activate or request art.
+      const visibleStop = n.current < config.chapters[0].a ? 0 : n.chapter + 1;
+      const cut = Math.abs(stop - visibleStop) > 1;
+      n.play = { from: n.current, cut, start: performance.now(), blockedAt: null };
+      n.target = to;
+      n.stop = stop;
+      return true;
+    },
+    next() { return n.goTo(n.stop + 1); },
+    previous() { return n.goTo(n.stop - 1); },
+    beginning() { return n.goTo(0); },
+    final() { return n.goTo(lastStop); },
+    update(time, prepare) {
+      const play = n.play;
+      const duration = config.reducedMotion() ? NAVIGATION.reducedMotionMs : NAVIGATION.transitionMs;
+      const p = !play || play.cut || !duration ? 1 : clamp(((play.blockedAt ?? time) - play.start) / duration);
+      const t = p === 1 ? n.target : play.from + (n.target - play.from) * (.5 - .5 * Math.cos(Math.PI * p));
+      if (!prepare(t)) {
+        // Hold the last frame and retry the same timeline position when ready.
+        if (play && play.blockedAt === null) play.blockedAt = time;
+        return false;
       }
-      if (config.reducedMotion()) n.current = n.target;
-      else n.current += clamp((n.target - n.current) * (1 - Math.exp(-dtMs / 230)), -1.35 * dtMs / 1000, 1.35 * dtMs / 1000);
-      if (Math.abs(n.current - n.target) < .0005) n.current = n.target;
+      n.current = t;
+      n.chapter = 0;
+      for (const [i, chapter] of config.chapters.entries()) {
+        if (t >= chapter.a - .12) n.chapter = i;
+        else break;
+      }
+      if (p === 1) n.play = null;
+      else if (play.blockedAt !== null) {
+        play.start += time - play.blockedAt;
+        play.blockedAt = null;
+      }
+      return true;
     },
-    destroy() { if (destroyed) return; destroyed = true; n.release(); cleanup.splice(0).forEach(fn => fn()); },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      n.release();
+      n.play = null;
+      cleanup.splice(0).forEach(fn => fn());
+    },
   };
-  function capture(event, delta) {
-    n.captureState = captureDecision({ active: !destroyed && config.isActive(), progress: n.current, complete: config.isComplete(), delta, excluded: interactive(event.target), zoom: event.ctrlKey || event.metaKey });
+
+  function step(direction) {
+    if (n.transitioning) return;
+    if (direction > 0) n.next();
+    else n.previous();
+  }
+
+  function captures(delta, excluded = false) {
+    n.captureState = captureDecision({
+      active: !destroyed && config.isActive(), progress: n.current,
+      complete: config.isComplete() && !n.transitioning && n.stop === lastStop,
+      delta, excluded, zoom: zoomed(),
+    });
     return n.captureState === 'captured';
   }
-  function step(dir) {
-    if (n.play) return;
-    let i = dir > 0 ? 0 : STOPS.length - 1;
-    while (i >= 0 && i < STOPS.length && (dir > 0 ? STOPS[i] <= n.target + .0005 : STOPS[i] >= n.target - .0005)) i += dir;
-    if (i >= 0 && i < STOPS.length) n.goTo(i);
-  }
-  function alignForCapture() {
-    const box = root.getBoundingClientRect();
+
+  function stageGeometry() {
     const inset = parseFloat(getComputedStyle(root).scrollMarginTop) || 0;
-    const geometry = captureGeometry(box, root.clientHeight, window.innerHeight, inset);
-    if (!geometry.visible) { n.release(); return false; }
+    return captureGeometry(root.getBoundingClientRect(), root.clientHeight, window.innerHeight, inset);
+  }
+
+  function alignForCapture() {
+    const geometry = stageGeometry();
+    if (!geometry.visible) return false;
     if (!geometry.aligned) root.scrollIntoView({ block: 'start', behavior: 'instant' });
     return true;
   }
-  listen('wheel', e => {
-    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? root.clientHeight : 1);
-    // Once the cinematic owns the intended gesture, align its container. Native
-    // momentum can otherwise overshoot the exact top pixel and bypass capture.
-    if (!capture(e, delta) || !alignForCapture()) return;
-    e.preventDefault();
+
+  listen(root, 'wheel', event => {
+    if (event.ctrlKey || event.metaKey || zoomed() || interactive(event.target) || !config.isActive()) return;
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? root.clientHeight : 1);
     const direction = Math.sign(delta);
-    if (n.play || n.wheelDirection && direction !== n.wheelDirection) n.target = n.current;
-    n.play = null; n.target = mapProgress(n.target + delta / 600); n.stop = nearestStop(n.target);
-    n.wheelDirection = direction; n.lastScrollAt = performance.now();
+    const scroll = scrollRegion(event.target);
+    const canScroll = overflows(scroll) && (direction < 0 ? scroll.scrollTop > 1 : scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1);
+    const now = performance.now();
+    if (!wheel || now - wheel.last > NAVIGATION.wheelQuietMs) {
+      wheel = { last: now, direction, delta: 0, consumed: false, native: false };
+      wheel.native = !captures(delta, canScroll) || !alignForCapture();
+    }
+    wheel.last = now;
+    if (wheel.native || canScroll || !event.cancelable) return;
+    event.preventDefault();
+    if (wheel.consumed) return;
+    if (n.transitioning || now - acceptedWheelAt < NAVIGATION.momentumSuppressionMs) {
+      wheel.consumed = true;
+      return;
+    }
+    if (wheel.direction !== direction) {
+      wheel.direction = direction;
+      wheel.delta = 0;
+    }
+    wheel.delta += Math.abs(delta);
+    const mouseLike = event.deltaMode !== 0 || Math.abs(delta) >= 100;
+    if (wheel.delta < (mouseLike ? NAVIGATION.mouseWheelThreshold : NAVIGATION.trackpadThreshold)) return;
+    wheel.consumed = true;
+    acceptedWheelAt = now;
+    step(direction);
   }, { passive: false });
-  // Native touch panning stays enabled. Only interior vertical swipes are consumed;
-  // at a boundary the browser owns the gesture from touchstart through touchend.
-  listen('touchstart', e => {
-    if (e.touches.length !== 1 || stageZoomed() || interactive(e.target) || e.target.closest?.('[data-sg=scrollbar]')) { touch = null; return; }
-    touch = { y: e.touches[0].clientY, x: e.touches[0].clientX, captured: false };
+
+  listen(root, 'touchstart', event => {
+    touch = null;
+    if (event.touches.length !== 1 || zoomed() || interactive(event.target) ||
+        event.target.closest?.('[data-sg=scrollbar]') || overflows(scrollRegion(event.target))) return;
+    const { clientX: x, clientY: y } = event.touches[0];
+    if (x < NAVIGATION.browserEdge || x > window.innerWidth - NAVIGATION.browserEdge) return;
+    touch = { x, y, intent: null };
   }, { passive: true });
-  listen('touchmove', e => {
-    if (!touch || e.touches.length !== 1 || stageZoomed()) { touch = null; return; }
-    const dy = touch.y - e.touches[0].clientY;
-    if (Math.abs(dy) <= Math.abs(touch.x - e.touches[0].clientX)) return;
-    if (config.mobileStage) {
-      if (!config.isActive()) return;
-      if (e.cancelable) e.preventDefault();
-      touch.captured = true;
-      n.captureState = 'captured';
-      return;
+  listen(root, 'touchmove', event => {
+    if (!touch || event.touches.length !== 1 || zoomed()) { touch = null; return; }
+    const dy = touch.y - event.touches[0].clientY;
+    const dx = touch.x - event.touches[0].clientX;
+    if (!touch.intent && Math.max(Math.abs(dy), Math.abs(dx)) >= NAVIGATION.swipeIntent) {
+      touch.intent = Math.abs(dy) > Math.abs(dx) * 1.25 && captures(dy) && stageGeometry().visible ? 'story' : 'native';
     }
-    if (capture(e, dy) && alignForCapture()) { if (e.cancelable) e.preventDefault(); touch.captured = true; }
+    if (touch.intent === 'story') {
+      if (event.cancelable) event.preventDefault();
+      else touch = null;
+    }
   }, { passive: false });
-  listen('touchend', e => {
-    if (!touch) return;
-    const dy = touch.y - e.changedTouches[0].clientY;
-    if (!config.mobileStage) {
-      if (touch.captured && Math.abs(dy) > 40) step(Math.sign(dy));
-      touch = null;
+  listen(root, 'touchend', event => {
+    const swipe = touch;
+    touch = null;
+    if (swipe?.intent !== 'story' || zoomed() || !config.isActive()) return;
+    const dy = swipe.y - event.changedTouches[0].clientY;
+    const dx = swipe.x - event.changedTouches[0].clientX;
+    if (Math.abs(dy) >= NAVIGATION.swipeThreshold && Math.abs(dy) > Math.abs(dx) * 1.25 && alignForCapture()) step(Math.sign(dy));
+  }, { passive: true });
+  listen(root, 'touchcancel', () => { touch = null; }, { passive: true });
+
+  listen(globalThis.document ?? root, 'keydown', event => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || interactive(event.target)) return;
+    if (event.target !== globalThis.document?.body && event.target !== globalThis.document?.documentElement && !root.contains(event.target)) return;
+    if (event.key === 'Escape' && root.contains(event.target) && config.isActive()) {
+      n.release();
+      config.onEscape();
       return;
     }
-    const dx = touch.x - e.changedTouches[0].clientX;
-    const captured = touch.captured;
-    n.release();
-    if (!captured || stageZoomed() || !config.isActive() || Math.abs(dy) <= Math.max(40, Math.abs(dx))) return;
-    if (dy > 0 && config.isComplete()) { config.onExit?.(); return; }
-    step(Math.sign(dy));
+    const region = scrollRegion(event.target);
+    if (overflows(region)) {
+      // Keep focus and vertical scroll keys inside the caption, including in WebKit.
+      const page = region.clientHeight * .9;
+      const distances = { ArrowDown: 40, ArrowUp: -40, PageDown: page, PageUp: -page, ' ': event.shiftKey ? -page : page };
+      if (Object.hasOwn(distances, event.key)) {
+        event.preventDefault();
+        region.scrollBy(0, distances[event.key]);
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        region.scrollTop = event.key === 'Home' ? 0 : region.scrollHeight;
+      }
+      return;
+    }
+    const direction = ['ArrowDown', 'ArrowRight', 'PageDown'].includes(event.key) ? 1
+      : ['ArrowUp', 'ArrowLeft', 'PageUp'].includes(event.key) ? -1
+      : event.key === ' ' ? (event.shiftKey ? -1 : 1) : 0;
+    if (direction && captures(direction) && alignForCapture()) {
+      event.preventDefault();
+      if (!event.repeat) step(direction);
+    } else if (['Home', 'End'].includes(event.key) && config.isActive() && !zoomed() && alignForCapture()) {
+      event.preventDefault();
+      if (event.key === 'Home') n.beginning(); else n.final();
+    }
   });
-  listen('touchcancel', () => n.release());
-  listen('keydown', e => {
-    if (e.key === 'Escape' && config.isActive()) { n.release(); config.onEscape(); return; }
-    if (interactive(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
-    const dir = ['ArrowDown', 'PageDown', ' '].includes(e.key) ? (e.shiftKey ? -1 : 1) : ['ArrowUp', 'PageUp'].includes(e.key) ? -1 : 0;
-    if (dir && capture(e, dir) && alignForCapture()) { e.preventDefault(); step(dir); }
-    else if (config.isActive() && ['Home', 'End'].includes(e.key)) { e.preventDefault(); n.goTo(e.key === 'Home' ? 0 : 7); }
-  });
+
   return n;
 }

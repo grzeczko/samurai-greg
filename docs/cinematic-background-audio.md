@@ -10,14 +10,14 @@ The controller uses the chapter index already emitted by the parallax engine and
 | --- | --- |
 | Chapters I–III | Bamboo Wind |
 | Chapter IV track | Dark Mystery |
-| Chapters V–VII | Code of the Samurai |
+| Chapters V–VII | Bamboo Wind |
 | Playback volume | 30% where media volume is writable |
 | Chapter crossfade | 2,500 ms |
 | Toggle fade | 500 ms |
 | Media start timeout | 15 seconds |
 | Sign motion | 1.8-second damped swing. First cue after about 5 seconds, then randomized 20–35 second intervals while off |
 
-All three tracks loop. The controller waits for incoming playback before beginning a crossfade and reverses from the current levels when the chapter changes mid-fade. If a rapid jump calls for a third track while both players are audible, the controller fades the quieter player out over 160 ms and reuses it. Disabling audio fades the active mix and pauses the players. Tab backgrounding, cinematic handoff, and leaving the stage stop playback immediately. The current chapter is selected again when the cinematic resumes.
+Both tracks loop. The controller waits for incoming playback before beginning a crossfade and reverses from the current levels when the chapter changes mid-fade. Disabling audio fades the active mix and pauses the players. Tab backgrounding, cinematic handoff, and leaving the stage stop playback immediately. The current chapter is selected again when the cinematic resumes.
 
 The preference is stored under `samurai-greg-background-audio`. Returning visitors who saved On get a playback attempt after the scene and current chapter are ready. If the browser blocks playback, the sign shows Off until playback succeeds from an eligible gesture. Storage failure leaves the toggle usable for the current session. If an incoming track fails, the audible outgoing track can continue while the controller waits for a retry.
 
@@ -27,9 +27,8 @@ The preference is stored under `samurai-greg-background-audio`. Returning visito
 | --- | --- | ---: |
 | [Bamboo Wind](../sounds/djovan-bamboo-wind-serenity-497194.mp3) | MP3, 256 kb/s, 48 kHz stereo | 8,574,720 bytes |
 | [Dark Mystery](../sounds/alexgrohl-dark-mystery-trailer-taking-our-time-131566.mp3) | MP3, 256 kb/s, 44.1 kHz stereo | 1,537,253 bytes |
-| [Code of the Samurai](../sounds/tokyorifft-code-of-the-samurai-432532.mp3) | MP3, 256 kb/s, 48 kHz stereo | 13,926,144 bytes |
 
-Vite emits hashed URLs for the original files. The first visit creates zero media elements and sends zero soundtrack requests while audio is Off. Playback uses native streaming with `preload="none"` and at most two elements. In Chapter III, desktop may request Dark Mystery metadata when audio is already playing and the browser reports a 4G connection with data saving disabled. Balanced mode omits this metadata preload. Code of the Samurai loads on demand beginning with Chapter V. A local Vite request returned HTTP 206 for a Bamboo Wind byte range.
+Vite emits hashed URLs for the original files. The first visit creates zero media elements and sends zero soundtrack requests while audio is Off. Playback uses native streaming with `preload="none"` and at most two elements. In Chapter III, desktop may request Dark Mystery metadata when audio is already playing and the browser reports a 4G connection with data saving disabled. Balanced mode omits this metadata preload. A local Vite request returned HTTP 206 for a Bamboo Wind byte range.
 
 The controller allocates no full-track PCM buffers and uses one short-lived animation-frame chain only during volume ramps. The sign uses a CSS transform and a scheduled timer, both suspended when hidden. The sign retains a stable accessible name and exposes its pressed state. The browser owns native media buffering. Unmounting pauses the players, clears their sources, and removes timers and listeners.
 

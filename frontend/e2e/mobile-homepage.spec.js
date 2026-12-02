@@ -98,11 +98,11 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   const opening = await page.evaluate(() => ({
     stageTop: document.querySelector('.mobile-cinematic').getBoundingClientRect().top,
     headerBottom: document.querySelector('.portfolio-nav').getBoundingClientRect().bottom,
-    cueBottom: document.querySelector('[data-sg=scrollcue]').getBoundingClientRect().bottom,
+    cueBottom: document.querySelector('[data-sg=chapter-guide]').getBoundingClientRect().bottom,
   }));
   expect(Math.abs(opening.stageTop - opening.headerBottom)).toBeLessThan(2);
   expect(opening.cueBottom).toBeLessThan(await page.evaluate(() => innerHeight));
-  await expect(story.getByText('Swipe up to explore', { exact: true })).toBeVisible();
+  await expect(story.getByText('Scroll or swipe, use the arrows, or select a chapter.', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Portfolio', exact: true })).toBeInViewport();
   const rail = story.locator('[data-sg=rail] button');
   await expect(story.locator('.cloak-fallback')).toBeVisible();

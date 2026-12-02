@@ -22,18 +22,20 @@ test('seven chapters, finale, replay, and assets', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('wheel smoothing, trackpad momentum, reversal, and native boundaries', async ({ page, isMobile }) => {
+test('mouse-wheel reversal and native boundaries', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop wheel semantics'); await open(page);
   await page.mouse.move(800, 400);
-  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 30);
-  await expect.poll(async () => (await state(page)).progress).toBeGreaterThan(.1);
-  const before = (await state(page)).progress; await page.mouse.wheel(0, -120);
-  await expect.poll(async () => (await state(page)).target).toBeLessThan(before);
-  await render(page, 0); await page.evaluate(() => window.__intro.resume());
-  const y = await page.evaluate(() => scrollY); await page.mouse.wheel(0, -350);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(async () => (await state(page)).target).toBe(.55);
+  await expect.poll(async () => (await state(page)).progress).toBe(.55);
+  await page.mouse.wheel(0, -120);
+  await expect.poll(async () => (await state(page)).progress).toBe(0);
+  const y = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, -350);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(y);
   await page.locator('.sg-parallax').evaluate(el => window.scrollTo(0, el.offsetTop));
-  await render(page, 6.4, 1); await page.mouse.wheel(0, 400);
+  await render(page, 6.4, 1);
+  await page.mouse.wheel(0, 400);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
 });
 
@@ -44,7 +46,7 @@ test('chapter rail, keyboard, scrollbar, escape, and skip', async ({ page, isMob
   await expect.poll(async () => (await state(page)).progress).toBe(3.72);
   if (!isMobile) {
     await page.locator('.sg-parallax').focus(); await page.keyboard.press('ArrowUp');
-    await expect.poll(async () => (await state(page)).progress).toBe(2.75);
+    await expect.poll(async () => (await state(page)).progress).toBe(2.81);
     const bar = await page.locator('[data-sg=scrollbar]').boundingBox();
     await page.mouse.move(bar.x + 8, bar.y + 200); await page.mouse.down(); await page.mouse.move(bar.x + 8, bar.y + 500, { steps: 8 });
     await page.mouse.up();

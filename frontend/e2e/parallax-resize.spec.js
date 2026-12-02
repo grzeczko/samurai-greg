@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { observeExperiences, mockGameApi } from './helpers/experience.js';
 
-async function open(page) {
+async function open(page, { progressive = false } = {}) {
   await observeExperiences(page);
   await mockGameApi(page);
   await page.goto('/');
   await page.waitForFunction(() => window.__testIntro?.getState().ready);
-  await page.waitForFunction(() => [...document.querySelectorAll('.sg-parallax img')].every(img => img.complete && img.naturalWidth));
+  if (!progressive) await page.waitForFunction(() => [...document.querySelectorAll('.sg-parallax img')].every(img => img.complete && img.naturalWidth));
 }
 
 async function watchCanvas(page) {
@@ -50,14 +50,25 @@ test('resize defers canvas allocation until rendering and ignores duplicate view
 });
 
 test('resizing during forward and reverse transitions preserves environments and finale', async ({ page, isMobile }) => {
-  await open(page);
+  test.setTimeout(90000);
+  await open(page, { progressive: isMobile });
+  const sizes = isMobile ? [{ width: 390, height: 844 }, { width: 844, height: 390 }]
+    : [{ width: 1024, height: 768 }, { width: 1440, height: 900 }];
   for (const [index, t] of [0.55, 1.15, 2.75, 1.15, 0.55, 3.72, 4.15, 4.6, 5.15, 5.75, 5.15, 4.15, 6.15].entries()) {
-    if (!isMobile) await page.setViewportSize(index % 2 ? { width: 1440, height: 900 } : { width: 1024, height: 768 });
-    await page.evaluate(async t => {
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      window.__testIntro.render(t);
-    }, t);
-    const scene = await page.evaluate(() => {
+    await page.setViewportSize(sizes[index % 2]);
+    if (isMobile) {
+      // A Balanced scene prepares only the current artwork. Let its existing
+      // animation loop draw the requested position before asserting the frame.
+      await page.evaluate(t => window.__testIntro.setProgress(t), t);
+      await page.waitForFunction(t => document.querySelector('[data-sg=progress] i').style.transform
+        === `scaleX(${(t / 6.3).toFixed(4)})`, t);
+    } else {
+      await page.evaluate(async t => {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        window.__testIntro.render(t);
+      }, t);
+    }
+    const scene = await page.evaluate(isMobile => {
       const root = document.querySelector('.sg-parallax');
       return {
         weight: ['w1', 'w5', 'w6'].reduce((total, set) => {
@@ -67,14 +78,17 @@ test('resizing during forward and reverse transitions preserves environments and
           return total + opacity;
         }, 0),
         canvas: root.querySelector('[data-sg=particles]').width,
-        expected: Math.round(root.clientWidth * Math.min(devicePixelRatio, 2)),
+        expected: Math.round(root.clientWidth * (isMobile ? 1 : Math.min(devicePixelRatio, 2))),
       };
-    });
+    }, isMobile);
     expect(scene.weight).toBeGreaterThanOrEqual(.999);
     expect(scene.canvas).toBe(scene.expected);
   }
-  await page.evaluate(() => window.__testIntro.render(6.4, 1));
-  await expect(page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true })).toBeVisible();
+  await page.evaluate(isMobile => {
+    if (isMobile) window.__testIntro.setProgress(6.4);
+    else window.__testIntro.render(6.4, 1);
+  }, isMobile);
+  await expect(page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true })).toBeVisible({ timeout: 20000 });
 });
 
 test('Fullscreen API entry and exit keep the cinematic renderer active', async ({ page, isMobile }) => {

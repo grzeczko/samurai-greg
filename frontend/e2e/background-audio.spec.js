@@ -61,6 +61,11 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
   expect(await track(page, 'bamboo-wind')).toMatchObject({ paused: false, loop: true });
   expect(mediaRequests.some(url => /dark-mystery|code-of-the-samurai/.test(url))).toBe(false);
 
+  const rail = page.getByRole('navigation', { name: 'Story chapters' });
+  await rail.getByRole('button', { name: 'The Final Quest' }).click();
+  await expect(rail.getByRole('button', { name: 'The Final Quest' })).toHaveAttribute('aria-current', 'step');
+  expect(await track(page, 'dark-mystery')).toBeUndefined();
+
   // Story rail owns [2.93, 4.08) for Darkness Falls. Exercise both exact
   // threshold crossings and a rapid return while the previous mix is active.
   await seek(page, 2.92, 2);
@@ -75,14 +80,13 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
   await seek(page, 4.09, 4);
   await expect.poll(async () => {
     const dark = await track(page, 'dark-mystery');
-    const samurai = await track(page, 'code-of-the-samurai');
-    return Boolean(audible(dark) && audible(samurai));
+    const bamboo = await track(page, 'bamboo-wind');
+    return Boolean(audible(dark) && audible(bamboo));
   }, { timeout: 15000 }).toBe(true);
-  expect(await track(page, 'code-of-the-samurai')).toMatchObject({ loop: true });
   await seek(page, 5.75, 5);
-  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.volume).toBe(.3);
+  await expect.poll(async () => (await track(page, 'bamboo-wind'))?.volume).toBe(.3);
   await seek(page, 4.07, 3);
-  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.paused, { timeout: 10000 }).toBe(true);
+  await expect.poll(async () => (await track(page, 'bamboo-wind'))?.paused, { timeout: 10000 }).toBe(true);
   expect(await track(page, 'dark-mystery')).toMatchObject({ paused: false, volume: .3, loop: true });
   await seek(page, 2.92, 2);
   await expect.poll(async () => (await track(page, 'dark-mystery'))?.paused, { timeout: 10000 }).toBe(true);
@@ -222,11 +226,11 @@ test('mobile volume fallback switches native sources with one media element', as
   await seek(page, 3.72, 3);
   await expect.poll(async () => Boolean(audible(await track(page, 'dark-mystery')))).toBe(true);
   await seek(page, 4.6, 4);
-  await expect.poll(async () => Boolean(audible(await track(page, 'code-of-the-samurai')))).toBe(true);
+  await expect.poll(async () => Boolean(audible(await track(page, 'bamboo-wind')))).toBe(true);
   expect(await mediaState(page)).toHaveLength(1);
   await toggleAudio(page, isMobile);
   await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'false');
-  expect(await track(page, 'code-of-the-samurai')).toMatchObject({ paused: true, muted: true });
+  expect(await track(page, 'bamboo-wind')).toMatchObject({ paused: true, muted: true });
 });
 
 test('the katana sound plays on the forward strike and stays silent while muted or rewinding', async ({ page, isMobile }) => {
@@ -273,7 +277,7 @@ test('the katana sound plays on the forward strike and stays silent while muted 
   expect(cues[0].sequence).toBeLessThan(.53);
   expect(cues[0].duration).toBeCloseTo(1.584, 2);
   expect(fetches).toHaveLength(1);
-  expect(await track(page, 'code-of-the-samurai')).toMatchObject({ paused: false });
+  expect(await track(page, 'bamboo-wind')).toMatchObject({ paused: false });
 
   await rewind();
   expect(await starts()).toHaveLength(1);

@@ -1,0 +1,167 @@
+import { expect, test } from '@playwright/test';
+import { observeExperiences } from './helpers/experience.js';
+
+const story = page => page.locator('.sg-parallax');
+const rail = page => page.getByRole('navigation', { name: 'Story chapters' });
+const previous = page => page.getByRole('button', { name: 'Previous chapter' });
+const next = page => page.getByRole('button', { name: 'Next chapter' });
+const state = page => page.evaluate(() => (window.__testIntro ?? window.__intro).getState());
+
+async function open(page, url = '/') {
+  if (url === '/') await observeExperiences(page);
+  await page.goto(url);
+  await expect(story(page).locator('[data-sg=loader]')).toHaveClass('done');
+  await story(page).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+}
+
+async function settled(page, chapter) {
+  await expect.poll(async () => {
+    const { chapter, targetChapter, transitioning } = await state(page);
+    return { chapter, targetChapter, transitioning };
+  }, { timeout: 12000 }).toEqual({ chapter, targetChapter: chapter, transitioning: false });
+}
+
+test('Previous, Next, and rail stay synchronized through all chapters and the finale', async ({ page, isMobile }) => {
+  test.setTimeout(90000);
+  await open(page);
+  const controls = rail(page).getByRole('button');
+  const press = button => isMobile ? button.tap() : button.click();
+  await expect(previous(page)).toBeDisabled();
+  for (let index = 0; index < 7; index++) {
+    await press(next(page));
+    await settled(page, index);
+    await expect(controls.nth(index)).toHaveAttribute('aria-current', 'step');
+    const chapter = story(page).locator('.chapter').nth(index);
+    if (index < 6) {
+      await expect(chapter).toHaveClass(/\bon\b/);
+      await expect(chapter.locator('p')).toHaveCSS('opacity', '1');
+    }
+    if (index === 2) {
+      await expect(story(page).locator('.skills li.lit')).toHaveCount(5);
+      await expect(story(page).locator('.piece:has(img[src*="s3_label_5"])')).toHaveCSS('opacity', '1');
+    }
+  }
+  await expect(next(page)).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'BEGIN THE QUEST' })).toBeVisible({ timeout: 20000 });
+  await press(previous(page));
+  await settled(page, 5);
+  await expect(controls.nth(5)).toHaveAttribute('aria-current', 'step');
+  await expect(story(page).locator('[data-sg=world] .layer:has(img[src*="s6_08_golden_resume"])')).toHaveCSS('visibility', 'visible');
+  await press(controls.nth(0));
+  await settled(page, 0);
+  await expect(previous(page)).toBeDisabled();
+  await expect(controls.nth(0)).toHaveAttribute('aria-current', 'step');
+});
+
+test('wheel detents and a long trackpad momentum tail each resolve to one chapter', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop wheel input');
+  await open(page);
+  const box = await story(page).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 120);
+  await settled(page, 0);
+  await expect.poll(async () => (await state(page)).progress).toBe(.55);
+  // Trackpad-like pixel deltas decay but arrive after the movement has settled.
+  // Each event is dispatched within the same burst, including the small tail.
+  await story(page).evaluate(async el => {
+    const emit = deltaY => el.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+    for (const delta of [8, 14, 20, 26, 32]) emit(delta);
+    await new Promise(resolve => {
+      let frames = 0;
+      const id = setInterval(() => {
+        emit(Math.max(1, 28 - frames * 2));
+        if (++frames === 26) { clearInterval(id); resolve(); }
+      }, 65);
+    });
+  });
+  await settled(page, 1);
+  expect((await state(page)).progress).toBe(1.45);
+  await page.waitForTimeout(200);
+  // Line-mode input models discrete Firefox wheel detents.
+  await story(page).evaluate(el => el.dispatchEvent(new WheelEvent('wheel', {
+    deltaY: -3, deltaMode: 1, bubbles: true, cancelable: true,
+  })));
+  await settled(page, 0);
+  expect((await state(page)).progress).toBe(.55);
+});
+
+test('keyboard shortcuts, reduced motion, and native nested scrolling', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop keyboard and wheel input');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, '/intro-preview');
+  await story(page).focus();
+  for (const [key, index] of [['ArrowRight', 0], ['PageDown', 1], ['ArrowDown', 2], ['Space', 3], ['ArrowLeft', 2], ['Shift+Space', 1], ['PageUp', 0], ['ArrowUp', 0], ['End', 6], ['Home', 0]]) {
+    await page.keyboard.press(key);
+    const position = key === 'Home' || key === 'ArrowUp' ? 0 : [.55, 1.45, 2.81, 3.72, 4.6, 5.75, 6.4][index];
+    await expect.poll(async () => (await state(page)).progress).toBe(position);
+    expect((await state(page)).transitioning).toBe(false);
+  }
+  await expect(story(page)).toBeFocused();
+  await rail(page).getByRole('button', { name: 'Mastery' }).click();
+  await settled(page, 2);
+  await page.addStyleTag({ content: '.sg-parallax [data-sg-overflow] { max-height: 96px; }' });
+  await page.setViewportSize({ width: 800, height: 340 });
+  await story(page).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const content = story(page).getByRole('region', { name: 'Mastery' });
+  await expect(content).toHaveAttribute('tabindex', '0');
+  await content.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => content.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await content.evaluate(el => { el.scrollTop = 0; });
+  await content.hover();
+  await page.mouse.wheel(0, 80);
+  await expect.poll(() => content.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect((await state(page)).chapter).toBe(2);
+  await expect(content).toBeFocused();
+});
+
+test('Balanced mode jumps to the destination without requesting skipped chapter artwork', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Balanced mobile renderer');
+  const requests = [];
+  page.on('request', request => requests.push(request.url()));
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    let active = 0;
+    window.__peakArtworkDecodes = 0;
+    HTMLImageElement.prototype.decode = async function (...args) {
+      if (this.dataset.sgOwned !== 'true') return decode.apply(this, args);
+      window.__peakArtworkDecodes = Math.max(window.__peakArtworkDecodes, ++active);
+      try { return await decode.apply(this, args); }
+      finally { active--; }
+    };
+  });
+  await open(page);
+  await rail(page).getByRole('button', { name: 'The Final Quest' }).tap();
+  await settled(page, 5);
+  expect(requests.some(url => /\/s[234]_/.test(url))).toBe(false);
+  await expect(story(page).locator('[data-sg=world] img[src*="s6_08_golden_resume"]')).toBeVisible();
+  await expect(story(page).locator('img[src*="s1_08_far_mountains"]')).toHaveCount(0);
+  await rail(page).getByRole('button', { name: 'The Beginning' }).tap();
+  await settled(page, 0);
+  await expect(story(page).locator('img[src*="s1_08_far_mountains"]')).toBeVisible();
+  await expect(story(page).locator('img[src*="s6_08_golden_resume"]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__peakArtworkDecodes)).toBe(3);
+});
+
+test('Android profile captures real browser touch input and releases the page after the finale', async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile || browserName !== 'chromium', 'Chromium touch input via CDP');
+  await open(page);
+  const cdp = await page.context().newCDPSession(page);
+  async function swipe(x, y, dx, dy) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const fraction of [.1, .25, .5, .75, 1]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * fraction, y: y + dy * fraction }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await swipe(200, 480, 160, -15);
+  expect((await state(page)).target).toBe(0);
+  await swipe(200, 480, 0, -210);
+  await expect.poll(async () => (await state(page)).progress).toBe(.55);
+  await swipe(200, 220, 0, 210);
+  await expect.poll(async () => (await state(page)).progress).toBe(0);
+  await rail(page).getByRole('button', { name: 'Enter the Game' }).tap();
+  await expect.poll(async () => (await state(page)).completed, { timeout: 12000 }).toBe(true);
+  await swipe(140, 640, 0, -350);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+});

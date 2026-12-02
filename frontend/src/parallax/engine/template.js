@@ -40,8 +40,6 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
       <h1>SAMURAI GREG</h1>
       <div class="sub">Every legend begins with a single step.</div>
     </header>
-    <div data-sg="scrollcue" class="cue" aria-hidden="true"><span>Scroll to begin</span></div>
-    <div data-sg="idlecue" class="cue" aria-hidden="true"><span>Keep scrolling</span></div>
 
 
     <section class="chapter" data-in="0.28" data-out="0.98">
@@ -105,14 +103,16 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
       <div class="place">Draw your sword</div>
     </section>
 
-    <nav data-sg="rail" aria-label="Story chapters">
-      <button type="button" data-go="0"><span>The Beginning</span></button>
-      <button type="button" data-go="1"><span>The Journey</span></button>
-      <button type="button" data-go="2"><span>Mastery</span></button>
-      <button type="button" data-go="3"><span>Darkness Falls</span></button>
-      <button type="button" data-go="4"><span>The Crossroads</span></button>
-      <button type="button" data-go="5"><span>The Final Quest</span></button>
-      <button type="button" data-go="6"><span>Enter the Game</span></button>
+    <nav data-sg="rail" aria-label="Story chapters"></nav>
+    <nav data-sg="chapter-nav" aria-label="Chapter navigation">
+      <button data-sg="previous" type="button" aria-label="Previous chapter" aria-disabled="true">
+        <span aria-hidden="true">‹</span><span class="chapter-nav-label" aria-hidden="true">Previous</span>
+      </button>
+      <p data-sg="chapter-label" aria-live="polite" aria-atomic="true"></p>
+      <button data-sg="next" type="button" aria-label="Next chapter">
+        <span class="chapter-nav-label" aria-hidden="true">Next</span><span aria-hidden="true">›</span>
+      </button>
+      <p data-sg="chapter-guide">Scroll or swipe, use the arrows, or select a chapter.</p>
     </nav>
     <div data-sg="scrollbar" aria-hidden="true"><i></i></div>
     ${import.meta.env.DEV ? '<div data-sg="debug"></div>' : ''}
