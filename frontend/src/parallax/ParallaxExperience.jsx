@@ -6,7 +6,7 @@ import AudioSign from './audio/AudioSign.jsx';
 import './fonts.css';
 import './parallax.css';
 
-export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onExit, onAssetError, onRendererError, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
+export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onExit, onAssetError, onRendererError, progressRef, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
   const root = useRef(null);
   const callbacks = useRef({});
   const instance = useRef(null);
@@ -18,7 +18,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
     let engine;
     try {
       engine = createParallaxEngine(root.current, {
-        reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom,
+        reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom, progressBar: progressRef?.current,
         ...Object.fromEntries(['onProgress', 'onComplete', 'onEnterGame', 'onViewResume', 'onExit', 'onAssetError', 'onRendererError'].map(name => [name, (...args) => callbacks.current[name]?.(...args)])),
         onStageActive: soundtrack.setActive,
         drawSwordDuration: DRAW_SWORD_SAMPLE.end - DRAW_SWORD_SAMPLE.start,
@@ -47,7 +47,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
       audio.current = null;
       instance.current = null;
     };
-  }, [debug, integrated, mobileDom]);
+  }, [debug, integrated, mobileDom, progressRef]);
   useEffect(() => {
     onEngine?.(instance.current);
     return () => onEngine?.(null);
@@ -55,7 +55,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
   useEffect(() => { instance.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);
   return <>
     <section ref={root} className="sg-parallax" tabIndex={0} aria-label="Samurai Greg cinematic introduction" />
-    {audioState.visible && <AudioSign enabled={audioState.enabled} integrated={integrated} mobileDom={mobileDom}
+    {audioState.visible && <AudioSign enabled={audioState.enabled} integrated={integrated}
       reducedMotion={reducedMotion} onToggle={() => audio.current?.toggle()} />}
   </>;
 }

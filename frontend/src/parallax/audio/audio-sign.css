@@ -83,10 +83,6 @@
   .sg-audio-sign[data-integrated="true"] { top: calc(var(--portfolio-header) + 48px); }
 }
 
-@media (min-width: 701px) {
-  .sg-audio-sign[data-mobile="true"] { top: calc(var(--portfolio-header) + 48px); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sg-audio-sign__suspension[data-swinging="true"] { animation: none; }
   .sg-audio-sign__plate { transition: none; }

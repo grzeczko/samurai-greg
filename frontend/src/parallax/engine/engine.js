@@ -794,7 +794,9 @@ export function createParallaxEngine(root, options = {}) {
   });
 
   const hero = $("hero"), debug = $("debug");
-  const progressBar = root.querySelector('[data-sg=progress] i'), progress = $("progress");
+  const progress = $("progress");
+  const progressBar = options.progressBar ?? progress.firstElementChild;
+  if (options.progressBar) progress.remove();
   const flash = $("flash"), veil = $("veil"), burst = $("burst"), cutGlow = $("cutGlow"), scene = $("scene"), finale = $("finale");
   const enterBtn = $("enter"), replayBtn = $("replay"), drawSword = $("draw-sword");
   listen(drawSword, "click", () => {
@@ -804,9 +806,12 @@ export function createParallaxEngine(root, options = {}) {
     root.focus({ preventScroll: true });
   });
   listen($("resume"), "click", event => options.onViewResume?.(event));
-  const skip = document.createElement("button");
-  skip.className = "sg-skip"; skip.type = "button"; skip.textContent = "Skip Intro / Play Game";
-  listen(skip, "click", () => options.onEnterGame?.()); if (!options.integrated) root.appendChild(skip);
+  if (!options.integrated) {
+    const play = document.createElement("button");
+    play.className = "sg-skip"; play.type = "button"; play.textContent = "Play Game";
+    listen(play, "click", () => options.onEnterGame?.());
+    root.appendChild(play);
+  }
   listen(enterBtn, "click", () => options.onEnterGame?.());
   listen(replayBtn, "click", () => {
     replayStory();
@@ -1167,7 +1172,7 @@ export function createParallaxEngine(root, options = {}) {
     }
     guide.toggleAttribute("hidden", t >= chapters[0].a);
     const uiOut = 1 - clamp(splitP * 3);
-    S(progress, "opacity", uiOut.toFixed(3));
+    if (!options.progressBar) S(progress, "opacity", uiOut.toFixed(3));
     S(progressBar, "transform", `scaleX(${clamp(t / SEQ_AT).toFixed(4)})`);
     S(scrollbar, "opacity", uiOut.toFixed(3));
     S(scrollbar, "pointerEvents", uiOut < 0.05 ? "none" : "");

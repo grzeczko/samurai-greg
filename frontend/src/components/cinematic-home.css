@@ -7,17 +7,145 @@
 
 html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
 
-.cinematic-home { --portfolio-header: calc(64px + env(safe-area-inset-top, 0px)); background: #07080c; color: #f3ead8; }
-.portfolio-nav { position: sticky; top: 0; z-index: 100; min-height: var(--portfolio-header); padding: env(safe-area-inset-top, 0px) 28px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; background: #090c10f5; border-bottom: 1px solid #e2a45330; }
-.portfolio-nav nav { display: flex; align-items: center; gap: 16px; }
-.portfolio-nav a, .portfolio-nav button { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; }
-.portfolio-mark { color: #e2a453; gap: 12px; letter-spacing: .12em; }
-.portfolio-nav button, .quest-entry button { border: 1px solid #e2a45370; padding: 10px 16px; color: #f3ead8; background: #e2a4530d; cursor: pointer; }
+.cinematic-home, .portfolio-pages {
+  --portfolio-header-base: 64px;
+  --portfolio-header: calc(var(--portfolio-header-base) + env(safe-area-inset-top, 0px));
+  background: #07080c;
+  color: #f3ead8;
+}
+.portfolio-nav {
+  --nav-gold: #d8b480;
+  --nav-border: #c49a6152;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  min-height: var(--portfolio-header);
+  padding: env(safe-area-inset-top, 0px) max(28px, env(safe-area-inset-right)) 0 max(28px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: linear-gradient(112deg, #1b181a, #111217 40%, #0d0e13 78%, #191619);
+  box-shadow: inset 0 -1px var(--nav-border);
+}
+.portfolio-nav nav, .portfolio-nav-links { display: flex; align-items: center; gap: 24px; }
+.portfolio-nav a, .portfolio-nav button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.portfolio-mark {
+  gap: 10px;
+  color: #f3e5ce;
+  font: 700 1rem/1 "SG Cinzel", Georgia, serif;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.portfolio-crest { width: 36px; height: 36px; flex: none; color: var(--nav-gold); }
+.portfolio-nav .portfolio-nav-links a {
+  position: relative;
+  color: #e8dac6;
+  font: 550 .875rem/1.25 system-ui, sans-serif;
+  transition: color 140ms ease;
+}
+.portfolio-nav .portfolio-nav-links a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 5px;
+  height: 1px;
+  background: var(--nav-gold);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 140ms ease;
+}
+.portfolio-nav .portfolio-nav-links a:is(:focus-visible, [aria-current="page"]) { color: #f6d298; }
+.portfolio-nav .portfolio-nav-links a:is(:focus-visible, [aria-current="page"])::after { transform: scaleX(1); }
+.portfolio-nav .portfolio-play {
+  justify-content: center;
+  padding-inline: 16px;
+  border: 1px solid #edcca0;
+  border-radius: 3px;
+  background: var(--nav-gold);
+  color: #181318;
+  font: 700 .875rem/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+@media (hover: hover) {
+  .portfolio-nav .portfolio-nav-links a:hover { color: #f6d298; }
+  .portfolio-nav .portfolio-nav-links a:hover::after { transform: scaleX(1); }
+  .portfolio-mark:hover { color: #f6d298; }
+  .portfolio-nav .portfolio-play:hover { background: #eac99b; }
+}
+.portfolio-nav .portfolio-play:active { background: #c4a06e; }
+.portfolio-nav .portfolio-menu-toggle { display: none; }
+.portfolio-progress {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 2px;
+  background: #0b0c10a6;
+  pointer-events: none;
+}
+.portfolio-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #9d764b, var(--nav-gold));
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.cinematic-home:not([data-experience^="cinematic"]) .portfolio-progress { visibility: hidden; }
+@media (width <= 700px) {
+  .cinematic-home, .portfolio-pages { --portfolio-header-base: 60px; }
+  .portfolio-nav {
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+  .portfolio-mark { gap: 7px; font-size: clamp(.75rem, 3.5vw, 1rem); letter-spacing: .025em; }
+  .portfolio-crest { width: 30px; height: 30px; }
+  .portfolio-nav nav { gap: 6px; }
+  .portfolio-nav .portfolio-play { padding-inline: 10px; font-size: .8125rem; }
+  .portfolio-nav .portfolio-menu-toggle {
+    display: inline-flex;
+    justify-content: center;
+    color: #ecd3ab;
+    border: 1px solid var(--nav-border);
+    border-radius: 3px;
+    background: #d8b4800a;
+    cursor: pointer;
+  }
+  .portfolio-nav .portfolio-menu-toggle:is([aria-expanded="true"], :active) { background: #d8b48024; }
+  .portfolio-nav .portfolio-nav-links {
+    display: none;
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: max(12px, env(safe-area-inset-left));
+    /* Reserve room for the hanging audio sign at the side of the menu. */
+    inset-inline-end: max(148px, calc(env(safe-area-inset-right) + 142px));
+    max-width: 18rem;
+    margin-inline-start: auto;
+    max-height: calc(100dvh - var(--portfolio-header) - max(8px, env(safe-area-inset-bottom)));
+    overflow: auto;
+    padding: 6px;
+    border: 1px solid var(--nav-border);
+    border-radius: 0 0 4px 4px;
+    background: linear-gradient(145deg, #201b1b, #101116);
+    box-shadow: 0 10px 24px #0006;
+  }
+  .portfolio-nav .portfolio-nav-links[data-expanded="true"] { display: grid; gap: 0; }
+  .portfolio-nav .portfolio-nav-links a { padding-inline: 10px; white-space: normal; }
+  .portfolio-nav .portfolio-nav-links a + a { border-top: 1px solid #c49a6133; }
+  .portfolio-nav .portfolio-nav-links a::after { inset-inline: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-nav-links a, .portfolio-nav-links a::after, .portfolio-nav .portfolio-play { transition: none; }
+}
+.quest-entry button { border: 1px solid #e2a45370; padding: 10px 16px; color: #f3ead8; background: #e2a4530d; cursor: pointer; }
 .cinematic-home a:focus-visible, .cinematic-home button:focus-visible { outline: 2px solid #e2a453; outline-offset: 3px; }
 .portfolio-intro { position: relative; scroll-margin-top: var(--portfolio-header); height: calc(100svh - var(--portfolio-header)); min-height: 620px; }
 .portfolio-stage { height: 100%; }
 .portfolio-intro .sg-parallax { height: 100%; scroll-margin-top: var(--portfolio-header); }
-.portfolio-intro .sg-skip { display: none; }
 .intro-loading { height: 100%; background: #090c10; padding: 2rem; }
 .portfolio-opening {
   --opening-safe-edge: 34%;
@@ -92,20 +220,12 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
 .cinematic-home .game-shell--integrated .game-stage-shell { width: 100%; height: auto; }
 .cinematic-home .game-shell--integrated .game-stage-shell__frame { width: 100%; height: auto; aspect-ratio: 1024 / 600; }
 .cinematic-home .game-shell--integrated > footer { display: block; }
-@media (max-width: 600px) {
-  .portfolio-nav { padding-left: 12px; padding-right: 12px; gap: 6px; }
-  .portfolio-mark span { display: none; }
-  .portfolio-nav nav { gap: 10px; }
-  .portfolio-nav a, .portfolio-nav button { font-size: 11px; }
-  .portfolio-nav button { max-width: 112px; padding: 4px 8px; }
-}
 @media (max-height: 560px) and (orientation: landscape) {
   .portfolio-intro { min-height: 0; --portfolio-stage-min: 320px; }
 }
 @media (orientation: landscape) and (max-height: 600px) {
   .cinematic-home .game-shell--integrated .game-stage-shell__frame { height: calc(100svh - var(--portfolio-header) - 24px); aspect-ratio: auto; }
 }
-.portfolio-mark { min-width: 44px; }
 @media (max-width: 700px) {
   .portfolio-intro .sg-parallax [data-sg="rail"] { top: 2px; gap: 0; }
   .portfolio-intro .sg-parallax [data-sg="rail"] button { width: 44px; height: 44px; justify-content: center; }
@@ -126,9 +246,7 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
 .quest-leave button { margin: 20px 12px 0 0; }
 .game-shell--integrated[data-game-active="false"] *, .game-shell--integrated[data-game-active="false"] *::before, .game-shell--integrated[data-game-active="false"] *::after { animation-play-state: paused !important; }
 @media (orientation: landscape) and (max-height: 600px) {
-  .cinematic-home[data-experience="game-active"], .cinematic-home[data-experience="game-paused"] { --portfolio-header: calc(44px + env(safe-area-inset-top, 0px)); }
-  .cinematic-home[data-experience="game-active"] .portfolio-nav, .cinematic-home[data-experience="game-paused"] .portfolio-nav { min-height: var(--portfolio-header); }
-  .cinematic-home[data-experience="game-active"] .portfolio-mark span, .cinematic-home[data-experience="game-paused"] .portfolio-mark span { display: none; }
+  .cinematic-home[data-experience="game-active"], .cinematic-home[data-experience="game-paused"] { --portfolio-header-base: 44px; }
   .cinematic-home[data-experience="game-active"] .quest-entry h2, .cinematic-home[data-experience="game-paused"] .quest-entry h2 { font-size: 18px; }
 }
 .cinematic-home .game-shell--integrated .game-stage-shell__frame { max-height: calc(100svh - var(--portfolio-header) - 190px); }
@@ -144,25 +262,11 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
 .portfolio-sharing .game-header__share-shell { margin: 0 auto; }
 .portfolio-attribution { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; color: #d1c4b1; font-size: .875rem; }
 .portfolio-attribution a { display: inline-flex; align-items: center; min-height: 44px; color: #ffc479; text-decoration: underline; text-underline-offset: .25em; }
-.portfolio-nav { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
-.portfolio-nav a, .portfolio-nav button { white-space: nowrap; }
-.portfolio-nav a:focus-visible, .portfolio-nav button:focus-visible { outline-offset: -3px; }
 .cinematic-home .sg-parallax:focus-visible { outline: 2px solid #ffc479; }
 dialog.quest-leave { margin: auto; max-width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; color: inherit; overflow: auto; }
 dialog.quest-leave::backdrop { background: #030508db; }
 @media (min-width: 701px) {
-  .portfolio-nav { padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(28px, env(safe-area-inset-right)); }
   .cinematic-home .sg-parallax [data-sg="rail"] { gap: 0; right: max(14px, env(safe-area-inset-right)); }
-}
-@media (max-width: 600px) {
-  .portfolio-nav nav { gap: clamp(4px, 1.7vw, 10px); }
-  .portfolio-nav button { max-width: none; }
-}
-@media (max-width: 350px) {
-  .portfolio-nav { padding-inline: 6px; gap: 0; }
-  .portfolio-nav nav { gap: 5px; }
-  .portfolio-nav a, .portfolio-nav button { font-size: 10px; }
-  .portfolio-nav button { padding-inline: 4px; }
 }
 /* Allow extra room for the wide opening camera crop. */
 @media (min-width: 950px) and (min-aspect-ratio: 3/2),
@@ -215,7 +319,6 @@ dialog.quest-leave::backdrop { background: #030508db; }
 .mobile-cinematic-stage { position: relative; height: max(220px, 100dvh - var(--portfolio-header)); }
 .mobile-cinematic .portfolio-opening[inert] { visibility: hidden; }
 .mobile-cinematic .sg-parallax { height: 100%; min-height: 0; scroll-margin-top: var(--portfolio-header); }
-.mobile-cinematic .sg-skip { display: none; }
 .mobile-cinematic .sg-parallax [data-sg="rail"] button { min-width: 44px; min-height: 44px; justify-content: center; }
 .mobile-cinematic .sg-parallax [data-sg="rail"] {
   top: 0; left: 50%; right: auto; bottom: auto; transform: translateX(-50%); flex-direction: row; gap: 0;
@@ -309,12 +412,8 @@ dialog.quest-leave::backdrop { background: #030508db; }
 .portfolio-recognition p { color: #d1c4b1; font-size: .875rem; line-height: 1.6; }
 
 .portfolio-pages {
-  --portfolio-header: calc(64px + env(safe-area-inset-top, 0px));
   min-height: 100svh;
-  background: #07080c;
-  color: #f3ead8;
 }
-.portfolio-nav [aria-current="page"],
 .legacy-primary [aria-current="page"] {
   color: #ffc479;
   text-decoration: underline;
@@ -325,6 +424,7 @@ dialog.quest-leave::backdrop { background: #030508db; }
   outline: 2px solid #e2a453;
   outline-offset: 3px;
 }
+.legacy-primary .portfolio-nav-links { display: contents; }
 .legacy-primary a {
   display: inline-flex;
   align-items: center;
@@ -392,21 +492,4 @@ dialog.quest-leave::backdrop { background: #030508db; }
 @media (max-width: 650px) {
   .press-entry { flex-direction: column; align-items: stretch; }
   .press-entry img { width: 100%; }
-}
-@media (max-width: 480px) {
-  .portfolio-nav { gap: 4px; }
-  .portfolio-nav .portfolio-mark { min-width: 25px; }
-  .portfolio-nav nav {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, auto));
-    gap: 4px;
-    min-width: 0;
-  }
-  .portfolio-nav nav a, .portfolio-nav nav button {
-    white-space: normal;
-    line-height: 1.2;
-    text-align: center;
-    justify-content: center;
-    padding-inline: 4px;
-  }
 }

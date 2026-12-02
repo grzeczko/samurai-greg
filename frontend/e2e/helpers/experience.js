@@ -1,6 +1,12 @@
 import { expect } from '@playwright/test';
 
 export const portfolioHero = page => page.locator('.portfolio-opening, .mobile-opening:has(.portfolio-title)');
+export async function primaryDestination(page, name) {
+  const nav = page.getByRole('navigation', { name: 'Primary', exact: true });
+  const menu = nav.getByRole('button', { name: 'Menu', exact: true });
+  if (await menu.isVisible() && await menu.getAttribute('aria-expanded') === 'false') await menu.click();
+  return nav.getByRole('link', { name, exact: true });
+}
 export async function observeExperiences(page) {
   // Test-only interception: application builds expose no diagnostic globals.
   for (const [module, marker, replacement] of [
@@ -22,7 +28,7 @@ export async function mockGameApi(page, requests = []) {
   });
 }
 export async function enterQuest(page) {
-  await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: /Play Game|Return to Game/ }).click();
+  await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true }).click();
   await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
 }
 export async function beginQuest(page) {

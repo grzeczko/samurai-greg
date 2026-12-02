@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from '../src/components/gameHeaderCopy.js';
 import { resumeLinks } from '../src/data/resumeData.js';
-import { observeExperiences, portfolioHero } from './helpers/experience.js';
+import { mockGameApi, observeExperiences, portfolioHero, primaryDestination } from './helpers/experience.js';
 
 async function open(page) {
   await observeExperiences(page);
@@ -29,21 +29,20 @@ test('integrated professional content, links, downloads, sharing and route histo
   for (const [name, target] of [['Share on LinkedIn', 'linkedin.com/sharing/share-offsite/'], ['Share on X', 'twitter.com/intent/tweet'], ['Share on Facebook', 'facebook.com/sharer/sharer.php'], ['Share on Reddit', 'reddit.com/submit'], ['Share by email', 'mailto:']]) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', new RegExp(target));
   }
-  const nav = page.getByRole('navigation', { name: 'Primary', exact: true });
-  await nav.getByRole('link', { name: 'View Resume' }).click();
+  await (await primaryDestination(page, 'Résumé')).click();
   await expect(page).toHaveURL(/\/resume$/);
   await page.goBack(); await expect(portfolioHero(page)).toBeVisible();
   await page.goForward(); await expect(page).toHaveURL(/\/resume$/);
-  await page.goto('/'); await nav.getByRole('link', { name: 'Contact Me' }).click();
+  await page.goto('/'); await (await primaryDestination(page, 'Contact')).click();
   await expect(page).toHaveURL(/\/contact$/);
   await page.goto('/home'); await expect(page.getByRole('heading', { name: 'Gregory Rzeczko' })).toBeVisible();
 });
 
-test('first-paint skip works with delayed assets and does not start the game', async ({ page, isMobile }) => {
+test('first-paint Play Game works with delayed assets and does not start the game', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop cinematic asset delay');
   await page.route('**/parallax/assets/**', async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue().catch(() => {}); });
   await open(page);
-  await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+  await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game' }).click();
   await expect.poll(() => page.evaluate(() => document.activeElement.id)).toMatch(/quest-(section|game)/);
   await expect(page.locator('#quest-section')).toBeInViewport();
   await expect(page.locator('.game-phase-playing')).toHaveCount(0);
@@ -99,8 +98,9 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
     await page.setViewportSize(viewport);
     await expect(portfolioHero(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const link of await page.locator('.portfolio-nav a, .portfolio-nav button').all()) {
+    for (const link of await page.locator('.portfolio-nav').locator('a:visible, button:visible').all()) {
       const box = await link.boundingBox();
+      expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
@@ -108,8 +108,30 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
   }
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.locator('.portfolio-mark').focus();
-  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'View Resume', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.locator('.portfolio-nav').getByRole('button', { name: 'Skip Intro / Play Game', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Résumé', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Press & Recognition', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Contact Me', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Contact', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(page.locator('.portfolio-nav').getByRole('button', { name: 'Play Game', exact: true })).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  await page.locator('.portfolio-mark').focus();
+  await page.keyboard.press(tab);
+  await expect(menu).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press(tab);
+  await expect(page.getByRole('link', { name: 'Résumé', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(menu).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(page.locator('.portfolio-nav').getByRole('button', { name: 'Play Game', exact: true })).toBeFocused();
+});
+
+test('Play Game opens the quest from the professional pages', async ({ page }) => {
+  await mockGameApi(page);
+  await page.goto('/resume');
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Play Game' }).click();
+  await expect(page).toHaveURL(url => url.pathname === '/');
+  await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
 });

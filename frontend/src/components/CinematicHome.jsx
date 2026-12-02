@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useRef, useReducer, useEffect, useState } from 'react';
-import { Link, useBlocker, useBeforeUnload, useNavigate } from 'react-router-dom';
+import { Link, useBlocker, useBeforeUnload, useLocation, useNavigate } from 'react-router-dom';
 import GameSlot from './GameSlot.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
 import PortfolioRecognition from './PortfolioRecognition.jsx';
@@ -96,7 +96,9 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const opening = useRef(null);
   const stage = useRef(null);
   const transcript = useRef(null);
+  const chapterProgress = useRef(null);
   const pendingJourney = useRef(false);
+  const { state: routeState } = useLocation();
   const navigate = useNavigate();
   const [staticIntro, setStaticIntro] = useState(() => {
     if (!lightweight) return false;
@@ -168,15 +170,19 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
       });
     });
   }, []);
+  useEffect(() => {
+    if (routeState?.enterQuest) enterGame();
+  }, [routeState, enterGame]);
+  const openingId = mobileAnimated ? 'mobile-cinematic' : 'cinematic-intro';
   const replay = useCallback(() => {
     // Keep the existing Phaser session mounted while returning to the opening.
+    pendingJourney.current = false;
     dispatch({ type: 'REPLAY' });
     engine.current?.replay();
-    const openingId = mobileAnimated ? 'mobile-cinematic' : 'cinematic-intro';
     document.getElementById(openingId)?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax');
+    const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax') ?? stage.current;
     target?.focus({ preventScroll: true });
-  }, [lightweight, mobileAnimated]);
+  }, [lightweight, openingId]);
   const showPortfolio = useCallback(() => {
     const profile = document.getElementById('cinematic-intro');
     profile?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -217,8 +223,8 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const retry = useCallback(() => dispatch({ type: 'RETRY' }), []);
   const finale = useCallback(() => dispatch({ type: 'FINALE' }), []);
   return <div className={lightweight ? 'cinematic-home mobile-portfolio' : 'cinematic-home'} data-experience={experienceState(state)}>
-    <SiteHeader onReplay={lightweight ? undefined : replay}
-      playAction={<button onClick={enterGame}>{state.ready ? 'Return to Game' : lightweight && !mobileAnimated ? 'Play Game' : 'Skip Intro / Play Game'}</button>} />
+    <SiteHeader onReplay={replay} replayHref={`#${openingId}`} onPlay={enterGame}
+      progressRef={!lightweight || mobileAnimated ? chapterProgress : undefined} />
     <main>
       {lightweight ? (
         <>
@@ -228,7 +234,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
               {state.owner === 'cinematic' && <>
                 <MobileIntroBoundary onFailure={mobileIntroFailure}>
                   <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-                    <ParallaxExperience integrated mobileDom onEngine={attach} onProgress={progress} onComplete={finale}
+                    <ParallaxExperience integrated mobileDom progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale}
                       onEnterGame={enterGame} onViewResume={viewResume} onExit={showPortfolio}
                       onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
                   </Suspense>
@@ -258,9 +264,9 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
       ) : (
         <section id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
           <div ref={opening} className="portfolio-opening"><OpeningCopy onBegin={beginJourney} /></div>
-          <div ref={stage} className="portfolio-stage">
+          <div ref={stage} className="portfolio-stage" tabIndex={-1}>
             <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-              <ParallaxExperience integrated onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} onViewResume={viewResume} />
+              <ParallaxExperience integrated progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} onViewResume={viewResume} />
             </Suspense>
           </div>
         </section>

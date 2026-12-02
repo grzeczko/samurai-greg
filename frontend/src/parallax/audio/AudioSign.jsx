@@ -3,7 +3,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { AUDIO_TIMING } from './config.js';
 import './audio-sign.css';
 
-export default function AudioSign({ enabled, integrated, mobileDom, onToggle, reducedMotion }) {
+export default function AudioSign({ enabled, integrated, onToggle, reducedMotion }) {
   const [swinging, setSwinging] = useState(false);
   const firstSwing = useRef(true);
 
@@ -38,7 +38,7 @@ export default function AudioSign({ enabled, integrated, mobileDom, onToggle, re
 
   const Icon = enabled ? Volume2 : VolumeX;
   return (
-    <button type="button" className="sg-audio-sign" data-integrated={integrated} data-mobile={mobileDom}
+    <button type="button" className="sg-audio-sign" data-integrated={integrated}
       aria-label="Background audio" aria-pressed={enabled} onClick={onToggle}>
       <span className="sg-audio-sign__suspension" data-swinging={swinging && !enabled && !reducedMotion}
         onAnimationEnd={() => setSwinging(false)} aria-hidden="true">

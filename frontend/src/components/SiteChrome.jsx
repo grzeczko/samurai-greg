@@ -1,28 +1,110 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Menu, X } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import './cinematic-home.css';
 
-export function PrimaryNavigation({ playAction, className, onActionHover, onActionPress }) {
-  const linkEvents = { onPointerEnter: onActionHover, onFocus: onActionHover, onClick: onActionPress };
+export function PrimaryNavigation({ playAction, onPlay, className, onActionHover, onActionPress, collapsible = false }) {
+  const [expanded, setExpanded] = useState(false);
+  const nav = useRef(null);
+  const toggle = useRef(null);
+  const linksId = useId();
+
+  useEffect(() => {
+    if (!expanded) return;
+    const desktop = matchMedia('(width > 700px)');
+    const dismiss = event => {
+      if (!nav.current?.contains(event.target)) setExpanded(false);
+    };
+    const closeOnDesktop = event => { if (event.matches) setExpanded(false); };
+    document.addEventListener('pointerdown', dismiss);
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      desktop.removeEventListener('change', closeOnDesktop);
+    };
+  }, [expanded]);
+
+  const closeMenu = () => {
+    toggle.current?.focus({ preventScroll: true });
+    setExpanded(false);
+  };
+  const linkEvents = {
+    onPointerEnter: onActionHover,
+    onFocus: onActionHover,
+    onClick: event => {
+      if (expanded) closeMenu();
+      onActionPress?.(event);
+    },
+  };
+
   return (
-    <nav aria-label="Primary" className={className}>
-      <NavLink to="/resume" {...linkEvents}>View Resume</NavLink>
-      {playAction ?? <NavLink to="/" end {...linkEvents}>Play Game</NavLink>}
-      <NavLink to="/press" {...linkEvents}>Press &amp; Recognition</NavLink>
-      <NavLink to="/contact" {...linkEvents}>Contact Me</NavLink>
+    <nav aria-label="Primary" className={className} ref={nav}
+      onBlur={event => {
+        if (expanded && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+      }}
+      onKeyDown={event => {
+        if (expanded && event.key === 'Escape') {
+          event.preventDefault();
+          closeMenu();
+        }
+      }}>
+      {collapsible && <button ref={toggle} className="portfolio-menu-toggle" type="button"
+        aria-label="Menu" aria-expanded={expanded} aria-controls={linksId}
+        onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setExpanded(open => !open);
+        }}>
+        {expanded ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+      </button>}
+      <div id={linksId} className="portfolio-nav-links" data-expanded={expanded}>
+        <NavLink to="/resume" {...linkEvents}>Résumé</NavLink>
+        <NavLink to="/press" {...linkEvents}>Press &amp; Recognition</NavLink>
+        <NavLink to="/contact" {...linkEvents}>Contact</NavLink>
+      </div>
+      {onPlay ? <button type="button" className="portfolio-play" onClick={() => {
+        setExpanded(false);
+        onPlay();
+      }}>Play Game</button> : playAction ?? (
+        <Link to="/" state={{ enterQuest: true }} className="portfolio-play" {...linkEvents}>Play Game</Link>
+      )}
     </nav>
   );
 }
 
-export function SiteHeader({ onReplay, playAction }) {
+function BrandMark() {
+  const petalId = useId();
+  return <>
+    <svg className="portfolio-crest" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <circle cx="20" cy="20" r="18.5" stroke="currentColor" />
+      <circle cx="20" cy="20" r="15.5" stroke="currentColor" strokeOpacity=".4" />
+      <g fill="currentColor">
+        <path id={petalId} d="M20 16.8c-1.9-1.2-4.3-4.1-3.6-6.6.5-1.7 2.3-2 3.6-.4 1.3-1.6 3.1-1.3 3.6.4.7 2.5-1.7 5.4-3.6 6.6Z" />
+        <use href={`#${petalId}`} transform="rotate(72 20 20)" />
+        <use href={`#${petalId}`} transform="rotate(144 20 20)" />
+        <use href={`#${petalId}`} transform="rotate(216 20 20)" />
+        <use href={`#${petalId}`} transform="rotate(288 20 20)" />
+        <circle cx="20" cy="20" r="1.45" />
+      </g>
+    </svg>
+    <span>Samurai Greg</span>
+  </>;
+}
+
+export function SiteHeader({ onReplay, replayHref, onPlay, progressRef }) {
   return (
     <header className="portfolio-nav resume-no-print">
       {onReplay ? (
-        <a href="#cinematic-intro" aria-label="SG Samurai Greg, replay the story" className="portfolio-mark"
-          onClick={event => { event.preventDefault(); onReplay(); }}>SG <span>Samurai Greg</span></a>
+        <a href={replayHref} aria-label="Samurai Greg, return to the beginning" className="portfolio-mark"
+          onClick={event => {
+            if (event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            onReplay();
+          }}><BrandMark /></a>
       ) : (
-        <Link to="/" aria-label="SG Samurai Greg" className="portfolio-mark">SG <span>Samurai Greg</span></Link>
+        <Link to="/" className="portfolio-mark"><BrandMark /></Link>
       )}
-      <PrimaryNavigation playAction={playAction} />
+      <PrimaryNavigation onPlay={onPlay} collapsible />
+      {progressRef && <div className="portfolio-progress" data-sg="progress" aria-hidden="true"><i ref={progressRef} /></div>}
     </header>
   );
 }
