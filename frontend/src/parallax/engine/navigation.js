@@ -129,7 +129,7 @@ export function createNavigation(root, config) {
   function captures(delta, excluded = false) {
     n.captureState = captureDecision({
       active: !destroyed && config.isActive(), progress: n.current,
-      complete: config.isComplete() && !n.transitioning && n.stop === lastStop,
+      complete: config.canReleaseForward() && !n.transitioning && n.stop === lastStop,
       delta, excluded, zoom: zoomed(),
     });
     return n.captureState === 'captured';

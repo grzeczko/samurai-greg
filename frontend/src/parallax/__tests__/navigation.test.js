@@ -25,7 +25,7 @@ describe('navigation lifecycle', () => {
   ].map(([a, b]) => ({ a, b }));
   function setup(reduced = false) {
     const root = new EventTarget();
-    const nav = createNavigation(root, { chapters, isActive: () => true, isComplete: () => false, reducedMotion: () => reduced, onEscape: vi.fn() });
+    const nav = createNavigation(root, { chapters, isActive: () => true, canReleaseForward: () => false, reducedMotion: () => reduced, onEscape: vi.fn() });
     return { nav, root };
   }
   it('interpolates adjacent stops and reports a separate visible chapter and destination', () => {

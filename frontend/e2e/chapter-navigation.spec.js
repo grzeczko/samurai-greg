@@ -167,6 +167,12 @@ test('Android profile captures real browser touch input and releases the page af
   await swipe(200, 220, 0, 210);
   await expect.poll(async () => (await state(page)).progress).toBe(0);
   await rail(page).getByRole('button', { name: 'Enter the Game' }).tap();
+  await settled(page, 6);
+  // Outside the reader, scrolling forward can leave the stage before drawing.
+  await swipe(300, 365, 0, -200);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  expect((await state(page)).sequence).toBe(0);
+  await story(page).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await story(page).getByRole('button', { name: 'Draw your sword', exact: true }).tap();
   await expect.poll(async () => (await state(page)).completed, { timeout: 12000 }).toBe(true);
   await swipe(140, 640, 0, -350);

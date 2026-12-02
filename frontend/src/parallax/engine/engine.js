@@ -718,7 +718,7 @@ export function createParallaxEngine(root, options = {}) {
     chapters,
     isActive: () => !destroyed && active && visible && intersecting,
     reducedMotion: () => reduceMotion,
-    isComplete: () => completed,
+    canReleaseForward: () => completed || !swordRequested,
     onEscape: () => mobileArtwork ? options.onExit?.() : options.onEnterGame?.(),
   });
   cleanup.push(nav.destroy);
