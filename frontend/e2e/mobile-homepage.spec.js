@@ -163,8 +163,11 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   expect(requests.some(url => url.endsWith('/s2_nyc_windows.webp'))).toBe(true);
   expect(requests.some(url => gameRequest.test(url))).toBe(false);
 
+  const quest = page.locator('#quest-section');
+  const questOffset = await quest.evaluate(element => element.offsetTop);
   await enter.click();
   await expect(page.locator('#phaser-container canvas')).toBeAttached();
+  expect(await quest.evaluate(element => element.offsetTop)).toBe(questOffset);
   await expect(story).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Game options' }).getByRole('button', { name: 'Replay Intro', exact: true }).click();
   await expect(story.locator('[data-sg=loader]')).toHaveClass('done');

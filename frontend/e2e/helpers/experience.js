@@ -1,4 +1,6 @@
 import { expect } from '@playwright/test';
+
+export const portfolioHero = page => page.locator('.portfolio-opening, .mobile-opening:has(.portfolio-title)');
 export async function observeExperiences(page) {
   // Test-only interception: application builds expose no diagnostic globals.
   for (const [module, marker, replacement] of [

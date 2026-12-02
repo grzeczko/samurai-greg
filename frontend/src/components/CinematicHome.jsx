@@ -209,6 +209,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
       opening.current.classList.toggle('portfolio-opening--past', pastOpening);
     }
   }, []);
+  const ProfileHeading = state.owner === 'cinematic' ? 'h2' : 'h1';
   const ready = useCallback(() => dispatch({ type: 'GAME_READY' }), []);
   const phase = useCallback((phase, paused) => dispatch({ type: 'GAME_PHASE', phase, paused }), []);
   const visible = useCallback(visible => dispatch({ type: 'GAME_VISIBILITY', visible }), []);
@@ -238,8 +239,8 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
             className={mobileAnimated ? 'mobile-opening mobile-opening--animated' : 'mobile-opening'} aria-label="Samurai Greg portfolio">
             {!mobileAnimated && <img src="/mobile-samurai-opening.webp" width="960" height="600" alt="" fetchPriority="high" />}
             <div className="mobile-opening-copy">
-              {mobileAnimated && state.owner === 'cinematic' ? <>
-                <h2 className="portfolio-role">{copy.identity} · {PROFESSIONAL_TITLE}</h2>
+              {mobileAnimated ? <>
+                <ProfileHeading className="portfolio-role">{copy.identity} · {PROFESSIONAL_TITLE}</ProfileHeading>
                 <ProfessionalLinks />
               </> : <OpeningCopy onBegin={beginJourney} />}
               {ParallaxExperience && !reducedMotion && <div className="mobile-intro-controls">
