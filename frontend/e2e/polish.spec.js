@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { beginQuest, mockGameApi, observeExperiences } from './helpers/experience.js';
+import { beginQuest, mockGameApi, observeExperiences, primaryDestination } from './helpers/experience.js';
 
 test('portfolio and chapter content fit compact and zoomed viewports', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop cinematic captions');
@@ -8,7 +8,7 @@ test('portfolio and chapter content fit compact and zoomed viewports', async ({ 
   await page.goto('/');
   await page.waitForFunction(() => window.__testIntro?.getState().ready);
   await expect(page.getByRole('main')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'SG Samurai Greg, replay the story' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Samurai Greg, return to the beginning' })).toBeVisible();
   await expect(page.locator('.portfolio-opening .portfolio-experience')).toContainText('Gregory Rzeczko');
   for (const [width, height] of [[320, 720], [360, 800], [768, 1024], [667, 375]]) {
     await page.setViewportSize({ width, height });
@@ -34,7 +34,7 @@ test('finale keeps chapter shortcuts, focus, and replay available', async ({ pag
   await expect(shortcut).toHaveAttribute('aria-current', 'step');
   await expect(shortcut).toBeFocused();
   await expect(page.getByRole('button', { name: 'Next chapter' })).toBeDisabled();
-  await page.getByRole('link', { name: 'SG Samurai Greg, replay the story' }).click();
+  await page.getByRole('link', { name: 'Samurai Greg, return to the beginning' }).click();
   await page.evaluate(() => window.__testIntro.resume());
   await expect(page.getByRole('navigation', { name: 'Story chapters' })).toBeVisible();
 });
@@ -45,7 +45,7 @@ test('quest departure dialog isolates keyboard focus and Escape keeps the quest'
   await mockGameApi(page);
   await page.goto('/');
   await beginQuest(page);
-  await page.getByRole('link', { name: 'View Resume' }).click();
+  await (await primaryDestination(page, 'Résumé')).click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('button', { name: 'Keep playing' })).toBeFocused();
   await page.locator('.portfolio-mark').evaluate(link => link.focus());
@@ -78,13 +78,14 @@ test('press is reachable from primary routes and has accessible, responsive arti
   for (const [route, width, height] of [['/', 320, 720], ['/home', 768, 1024], ['/resume', 1440, 900], ['/contact', 390, 844]]) {
     await page.setViewportSize({ width, height });
     await page.goto(route);
-    const press = page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name: 'Press & Recognition' });
+    const press = await primaryDestination(page, 'Press & Recognition');
     await expect(press).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await press.click();
     const heading = page.getByRole('heading', { name: 'Press & Recognition', level: 1 });
     await expect(heading).toBeFocused();
-    await expect(press).toHaveAttribute('aria-current', 'page');
+    await expect(await primaryDestination(page, 'Press & Recognition')).toHaveAttribute('aria-current', 'page');
+    if (width <= 700) await page.keyboard.press('Escape');
     const article = page.getByRole('article');
     await expect(article.getByRole('link', { name: 'Read Full Article on Phaser News' })).toHaveAttribute('href', 'https://phaser.io/news/2026/07/samurai-greg-phaser-resume-game');
     await expect(article.getByRole('img')).toBeVisible();
@@ -103,14 +104,14 @@ test('press navigation cleans up active and paused experiences after departure c
   await mockGameApi(page);
   await page.goto('/');
   if (!isMobile) await page.waitForFunction(() => window.__testIntro?.getState().ready);
-  const press = page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name: 'Press & Recognition' });
+  const press = await primaryDestination(page, 'Press & Recognition');
   await press.click();
   await expect(page).toHaveURL(/\/press$/);
   if (!isMobile) await expect.poll(() => page.evaluate(() => window.__testIntro.getState().destroyed)).toBe(true);
   await page.goBack();
   await beginQuest(page);
   await page.evaluate(() => { window.__pressTestAudio = window.__testGame.sound.context; });
-  await press.click();
+  await (await primaryDestination(page, 'Press & Recognition')).click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);

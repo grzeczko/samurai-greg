@@ -39,7 +39,7 @@ test('mouse-wheel reversal and native boundaries', async ({ page, isMobile }) =>
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y);
 });
 
-test('chapter rail, keyboard, scrollbar, escape, and skip', async ({ page, isMobile }) => {
+test('chapter rail, keyboard, scrollbar, escape, and Play Game', async ({ page, isMobile }) => {
   await open(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator('[data-sg=rail] button').nth(3).click();
@@ -55,7 +55,7 @@ test('chapter rail, keyboard, scrollbar, escape, and skip', async ({ page, isMob
     await expect(page.getByRole('heading', { name: 'After the cinematic' })).toBeInViewport();
   }
   await page.locator('.sg-parallax').scrollIntoViewIfNeeded();
-  await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+  await page.getByRole('button', { name: 'Play Game' }).click();
   await expect(page.getByRole('heading', { name: 'After the cinematic' })).toBeInViewport();
 });
 
@@ -102,10 +102,10 @@ test('StrictMode, pause, offscreen suspension, live reduced motion and repeated 
   await page.getByRole('link', { name: 'Home', exact: true }).click(); await expect(page.locator('.sg-parallax')).toHaveCount(0);
 });
 
-test('asset failure leaves skip available and loader completes', async ({ page }) => {
+test('asset failure leaves Play Game available and loader completes', async ({ page }) => {
   await page.route('**/parallax/assets/char_27_cloak_frame_02.webp', route => route.abort());
   await open(page); await expect(page.getByLabel('Asset errors')).not.toHaveText('Asset errors: 0');
-  await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+  await page.getByRole('button', { name: 'Play Game' }).click();
   await expect(page.getByRole('heading', { name: 'After the cinematic' })).toBeInViewport();
 });
 
@@ -118,7 +118,7 @@ test('existing home, resume, contact, and gameplay routes', async ({ page, isMob
     if (route === '/contact') { await expect(page.locator('form')).toBeVisible(); }
     if (route === '/') {
       await expect(page.locator('#phaser-container canvas')).toHaveCount(0);
-      await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+      await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true }).click();
       await expect(page.locator('#phaser-container canvas')).toBeVisible();
     }
   }
@@ -234,6 +234,6 @@ test('lazy asset failure reports the missing image and keeps hand-off available'
   await page.route('**/parallax/assets/s6_06_temple_gate_stairs.webp', route => route.abort());
   await open(page); await render(page, 5.75);
   await expect(page.getByLabel('Asset errors')).not.toHaveText('Asset errors: 0');
-  await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+  await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'After the cinematic' })).toBeInViewport();
 });

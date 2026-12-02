@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockGameApi } from './helpers/experience.js';
+import { mockGameApi, primaryDestination } from './helpers/experience.js';
 
 const cinematicRequest = /\/parallax\/(?:assets|mobile)\/|\/src\/parallax\/(?:ParallaxExperience|engine\/)|ParallaxExperience-/;
 const gameRequest = /GameContainer[.-]|\/src\/game\/|\/assets\/(?:characters|sounds)\//;
@@ -8,6 +8,44 @@ const play = page => page.getByRole('navigation', { name: 'Primary', exact: true
 
 test.beforeEach(({ isMobile }) => {
   test.skip(!isMobile, 'Requires phone touch and screen emulation');
+});
+
+test('one tap opens the mobile menu without changing audio or chapter progress', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+  const header = page.locator('.portfolio-nav');
+  const menu = header.getByRole('button', { name: 'Menu', exact: true });
+  const audio = page.getByRole('button', { name: 'Background audio' });
+  const progress = header.locator('[data-sg=progress] i');
+  const openingProgress = await progress.evaluate(line => line.style.transform);
+  const chapter = page.getByRole('button', { name: 'Darkness Falls', exact: true });
+  await chapter.tap();
+  await expect(chapter).toHaveAttribute('aria-current', 'step');
+  const chapterProgress = await progress.evaluate(line => line.style.transform);
+  expect(chapterProgress).not.toBe(openingProgress);
+  await menu.tap();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(audio).toHaveAttribute('aria-pressed', 'false');
+  await expect(chapter).toHaveAttribute('aria-current', 'step');
+  const panel = header.locator('.portfolio-nav-links');
+  const [panelBox, audioBox] = await Promise.all([panel.boundingBox(), audio.boundingBox()]);
+  expect(panelBox.x + panelBox.width).toBeLessThan(audioBox.x);
+  for (const link of await panel.getByRole('link').all()) {
+    const box = await link.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+
+  await header.getByRole('link', { name: /Samurai Greg, return/ }).tap();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#mobile-cinematic')).toBeFocused();
+  await expect.poll(() => progress.evaluate(line => line.style.transform)).toBe(openingProgress);
+  await expect(audio).toHaveAttribute('aria-pressed', 'false');
+  await menu.tap();
+  await panel.getByRole('link', { name: 'Press & Recognition' }).tap();
+  await expect(page).toHaveURL(/\/press$/);
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('heading', { name: 'Press & Recognition', level: 1 })).toBeFocused();
 });
 
 test('mobile portfolio stays static through rotation and loads Phaser only on request', async ({ page }) => {
@@ -66,8 +104,8 @@ test('mobile portfolio links remain usable when the game module fails', async ({
     expect(response.ok()).toBe(true);
     expect((await response.body()).length).toBeGreaterThan(1000);
   }
-  for (const [name, path] of [['View Resume', '/resume'], ['Press & Recognition', '/press'], ['Contact Me', '/contact']]) {
-    await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name, exact: true }).click();
+  for (const [name, path] of [['Résumé', '/resume'], ['Press & Recognition', '/press'], ['Contact', '/contact']]) {
+    await (await primaryDestination(page, name)).click();
     await expect(page).toHaveURL(url => url.pathname === path);
     await page.goBack();
     await expect(opening).toBeVisible();

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { hidden, mockGameApi, observeExperiences } from './helpers/experience.js';
+import { hidden, mockGameApi, observeExperiences, primaryDestination } from './helpers/experience.js';
 
 const preference = 'samurai-greg-background-audio';
 const audioButton = page => page.getByRole('button', { name: 'Background audio' });
@@ -99,7 +99,7 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
   await primary.getByRole('button', { name: /Play Game/ }).click();
   await expect(control).toHaveCount(0);
   await expect.poll(async () => (await mediaState(page)).every(audio => audio.paused)).toBe(true);
-  await page.getByRole('link', { name: 'View Resume', exact: true }).click();
+  await (await primaryDestination(page, 'Résumé')).click();
   await expect.poll(async () => (await mediaState(page)).every(audio => audio.src === '')).toBe(true);
 });
 
