@@ -93,9 +93,17 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   await mockGameApi(page);
   await page.goto('/');
   const align = () => page.locator('.mobile-cinematic').evaluate(element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
-  await align();
   await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
   const story = page.locator('.sg-parallax');
+  const opening = await page.evaluate(() => ({
+    stageTop: document.querySelector('.mobile-cinematic').getBoundingClientRect().top,
+    headerBottom: document.querySelector('.portfolio-nav').getBoundingClientRect().bottom,
+    cueBottom: document.querySelector('[data-sg=scrollcue]').getBoundingClientRect().bottom,
+  }));
+  expect(Math.abs(opening.stageTop - opening.headerBottom)).toBeLessThan(2);
+  expect(opening.cueBottom).toBeLessThan(await page.evaluate(() => innerHeight));
+  await expect(story.getByText('Swipe up to explore', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Portfolio', exact: true })).toBeInViewport();
   const rail = story.locator('[data-sg=rail] button');
   await expect(story.locator('.cloak-fallback')).toBeVisible();
   const cloakDraws = await page.evaluate(() => window.__cloakDraws);
@@ -119,9 +127,9 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
     dispatch('touchend', [], [touch(b)]);
     return consumed;
   }, [start, end]);
-  expect(await swipe(200, 390)).toBe(false);
   expect(await swipe(390, 190)).toBe(true);
   await expect(story.locator('.chapter').nth(0)).toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   await page.setViewportSize({ width: 844, height: 390 });
   await align();
   for (const index of [1, 2, 3, 4, 5]) {

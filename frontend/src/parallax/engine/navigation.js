@@ -22,6 +22,14 @@ export function createNavigation(root, config) {
   const cleanup = [];
   let destroyed = false, touch = null, pausedAt = null;
   const listen = (type, fn, options) => { root.addEventListener(type, fn, options); cleanup.push(() => root.removeEventListener(type, fn, options)); };
+  const viewport = config.mobileStage ? window.visualViewport : null;
+  const stageZoomed = () => (viewport?.scale ?? 1) > 1.01;
+  if (viewport) {
+    const updateZoom = () => root.toggleAttribute('data-mobile-zoomed', stageZoomed());
+    updateZoom();
+    viewport.addEventListener('resize', updateZoom);
+    cleanup.push(() => viewport.removeEventListener('resize', updateZoom));
+  }
   const n = {
     STOPS, nearestStop, target: 0, current: 0, lastScrollAt: 0, stop: 0, play: null,
     wheelDirection: 0, captureState: 'released',
@@ -85,20 +93,36 @@ export function createNavigation(root, config) {
   // Native touch panning stays enabled. Only interior vertical swipes are consumed;
   // at a boundary the browser owns the gesture from touchstart through touchend.
   listen('touchstart', e => {
-    if (e.touches.length !== 1 || interactive(e.target) || e.target.closest?.('[data-sg=scrollbar]')) { touch = null; return; }
+    if (e.touches.length !== 1 || stageZoomed() || interactive(e.target) || e.target.closest?.('[data-sg=scrollbar]')) { touch = null; return; }
     touch = { y: e.touches[0].clientY, x: e.touches[0].clientX, captured: false };
   }, { passive: true });
   listen('touchmove', e => {
-    if (!touch || e.touches.length !== 1) { touch = null; return; }
+    if (!touch || e.touches.length !== 1 || stageZoomed()) { touch = null; return; }
     const dy = touch.y - e.touches[0].clientY;
     if (Math.abs(dy) <= Math.abs(touch.x - e.touches[0].clientX)) return;
+    if (config.mobileStage) {
+      if (!config.isActive()) return;
+      if (e.cancelable) e.preventDefault();
+      touch.captured = true;
+      n.captureState = 'captured';
+      return;
+    }
     if (capture(e, dy) && alignForCapture()) { if (e.cancelable) e.preventDefault(); touch.captured = true; }
   }, { passive: false });
   listen('touchend', e => {
     if (!touch) return;
     const dy = touch.y - e.changedTouches[0].clientY;
-    if (touch.captured && Math.abs(dy) > 40) step(Math.sign(dy));
-    touch = null;
+    if (!config.mobileStage) {
+      if (touch.captured && Math.abs(dy) > 40) step(Math.sign(dy));
+      touch = null;
+      return;
+    }
+    const dx = touch.x - e.changedTouches[0].clientX;
+    const captured = touch.captured;
+    n.release();
+    if (!captured || stageZoomed() || !config.isActive() || Math.abs(dy) <= Math.max(40, Math.abs(dx))) return;
+    if (dy > 0 && config.isComplete()) { config.onExit?.(); return; }
+    step(Math.sign(dy));
   });
   listen('touchcancel', () => n.release());
   listen('keydown', e => {
