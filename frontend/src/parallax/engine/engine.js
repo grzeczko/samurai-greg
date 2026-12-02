@@ -3,7 +3,10 @@ import { ASSET_CANVAS, ASSETS as SOURCE_ASSETS, NYC_LIGHTS as SOURCE_LIGHTS } fr
 import { template } from "./template.js";
 import { createNavigation } from "./navigation.js";
 import { createLoop } from "./lifecycle.js";
+import { createMobileArtwork } from "./mobileArtwork.js";
+let nextGradientId = 0;
 export function createParallaxEngine(root, options = {}) {
+  const mobileArtwork = options.mobileDom ? createMobileArtwork() : null;
   root.innerHTML = template;
   if (options.integrated) {
     root.querySelector('[data-sg="hero"]').replaceChildren();
@@ -20,7 +23,7 @@ export function createParallaxEngine(root, options = {}) {
   const image = () => { const img = new Image(); images.add(img); img.dataset.sgOwned = "true"; return img; };
   let seed = options.seed ?? 12345;
   const random = import.meta.env.DEV && options.debug ? () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; } : Math.random;
-  const gradientId = `sg-smear-${crypto.randomUUID()}`;
+  const gradientId = `sg-smear-${crypto.randomUUID?.() ?? ++nextGradientId}`;
   function resource(gl, type, ...args) {
     const object = gl[`create${type}`](...args);
     if (object) contexts.get(gl).push([type, object]);
@@ -192,15 +195,16 @@ export function createParallaxEngine(root, options = {}) {
     const img = image();
     img.alt = ""; img.decoding = "async"; img.draggable = false;
     boxStyle(img, a.box);
-    img.onerror = () => { if (!destroyed) options.onAssetError?.(img.src); };
-    if (first) {
+    img.onerror = () => { if (!destroyed && img.hasAttribute("src")) options.onAssetError?.(img.src); };
+    if (mobileArtwork) mobileArtwork.add(img, a.src, a.box);
+    else if (first) {
       pending.first++;
       img.onload = img.onerror = event => {
         if (destroyed) return;
         if (event.type === "error") options.onAssetError?.(img.src);
         pending.firstDone++;
         bar.style.width = (pending.firstDone / pending.first * 100) + "%";
-        if (pending.firstDone === pending.first) ready();
+        if (pending.firstDone === pending.first) finishLoading();
       };
       img.src = a.src;
     } else pending.lazy.push([img, a.src]);
@@ -297,7 +301,7 @@ export function createParallaxEngine(root, options = {}) {
       if (!first) return;
       pending.firstDone++;
       bar.style.width = (pending.firstDone / pending.first * 100) + "%";
-      if (pending.firstDone === pending.first) ready();
+      if (pending.firstDone === pending.first) finishLoading();
     };
     const fail = (message, error) => {
       if (failed) return;
@@ -510,7 +514,7 @@ export function createParallaxEngine(root, options = {}) {
       const fallback = piece(inner, CLOAK_KEY, first);
       const cloakImg = fallback.firstElementChild;
       const cloth = CloakFallback(fallback, cloakImg);
-      const gl = Cloak(inner, CLOAK_KEY, first, fallback);
+      const gl = mobileArtwork ? null : Cloak(inner, CLOAK_KEY, first, fallback);
       return { body, gl, fallback, cloth };
     },
     smear(inner) {
@@ -608,14 +612,15 @@ export function createParallaxEngine(root, options = {}) {
       order.push(id);
     }
   }
-  const drawArtwork = createArtworkRenderer(L, SETS, ASSETS, CW, CH, cleanup, S);
-  const mist = Mist($("mist"));
+  const drawArtwork = mobileArtwork ? null : createArtworkRenderer(L, SETS, ASSETS, CW, CH, cleanup, S);
+  const mist = mobileArtwork ? null : Mist($("mist"));
+  if (mobileArtwork) $("mist").remove();
   // golden résumé light sits inside the temple set so it inherits that set's camera
   const resumeLight = document.createElement("div");
   resumeLight.dataset.sg = "resumeLight";
   setEls.w6.appendChild(resumeLight);
 
-  function ready() {
+  function finishLoading() {
     if (destroyed || readyDone) return; readyDone = true;
     later(() => {
       $("loader").classList.add("done");
@@ -685,7 +690,7 @@ export function createParallaxEngine(root, options = {}) {
     isActive: () => !destroyed && active && visible && intersecting,
     reducedMotion: () => reduceMotion,
     isComplete: () => completed,
-    onEscape: () => options.onEnterGame?.(),
+    onEscape: () => { if (!mobileArtwork) options.onEnterGame?.(); },
   });
   cleanup.push(nav.destroy);
   const { STOPS, nearestStop } = nav;
@@ -800,7 +805,12 @@ export function createParallaxEngine(root, options = {}) {
     const dtMs = Math.min(100, time - lastFrame || 16); lastFrame = time;
     const dt = dtMs / 1000;
     nav.update(dtMs, time);
-    const t = nav.current;
+    const t = mobileArtwork && !readyDone ? 0 : nav.current;
+    if (mobileArtwork) {
+      // Keep the last fully drawn scene in place while its successor downloads.
+      if (!mobileArtwork.prepare(t, lastT)) return;
+      if (!readyDone) finishLoading();
+    }
 
     // ---- scroll-driven wind: clouds and fog travel with the story; scrolling faster blows harder ----
     const vel = dt > 0 ? (t - prevT) / dt : 0;  prevT = t;          // story units / s
@@ -832,7 +842,7 @@ export function createParallaxEngine(root, options = {}) {
     // narrow screens can't show the whole canvas: follow Greg, swing left to the Scene 3 icons, then the résumé
     const toIcons = er(t, 1.75, 2.1) * (1 - er(t, 2.85, 3.15));
     let focus = lerp(FOCUS_X, FOCUS_X_QUEST, er(t, 4.95, 5.6));
-    if (options.integrated && vw / vh < 1) {
+    if (options.integrated && !mobileArtwork && vw / vh < 1) {
       // Reframe the phone crop between focal subjects without changing the desktop camera.
       const opening = 1 - er(t, 0.08, 0.58);
       const waterfall = er(t, 0.14, 0.55) * (1 - er(t, 0.58, 1.32));
@@ -961,12 +971,12 @@ export function createParallaxEngine(root, options = {}) {
     }
 
     character(t, camI, time, storm, ready, { glintP, drawP, smearP, bladeP, shineP, windP, strikeP, slashP, seq, dt });
-    if (setVisible.w6 && seq > 0 && !worldB) {
+    if (!mobileArtwork && setVisible.w6 && seq > 0 && !worldB) {
       buildWorldB();
       S(worldB, "display", "none");
     }
     split(splitP, finP, time, dt);
-    drawArtwork(vw, vh, artW, artH, baseX, baseY, pixelRatio, reduceMotion, splitP,
+    drawArtwork?.(vw, vh, artW, artH, baseX, baseY, pixelRatio, reduceMotion, splitP,
       setVisible, setScales, cutPose, splitLookup);
 
     // ---- hero, captions, progress ----
@@ -1022,7 +1032,12 @@ export function createParallaxEngine(root, options = {}) {
       const base = `translate(-50%, -50%) translate(${baseX.toFixed(1)}px, ${baseY.toFixed(1)}px)`;
       if (p <= 0) {
         S(world, "transform", base); S(world, "clipPath", "none"); S(world, "opacity", "1");
-        if (worldB) S(worldB, "display", "none");
+        if (worldB && mobileArtwork) {
+          worldB.remove();
+          worldB = splitLookup = null;
+          syncPairs = [];
+          imgPairs = [];
+        } else if (worldB) S(worldB, "display", "none");
         S(cutGlow, "opacity", "0");
       } else {
         if (!worldB) buildWorldB();
@@ -1248,7 +1263,7 @@ export function createParallaxEngine(root, options = {}) {
     }
   })();
   function sizeParticles() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = mobileArtwork ? 1 : Math.min(devicePixelRatio || 1, 2);
     const width = Math.round(vw * dpr), height = Math.round(vh * dpr);
     if (cv.width !== width) cv.width = width;
     if (cv.height !== height) cv.height = height;
@@ -1313,7 +1328,14 @@ export function createParallaxEngine(root, options = {}) {
     ctx.globalAlpha = 1;
   }
 
-  const loop = createLoop(frame);
+  const loop = createLoop(mobileArtwork ? time => {
+    try { frame(time); }
+    catch (error) {
+      active = false;
+      sync();
+      options.onRendererError?.(error);
+    }
+  } : frame);
   function sync() {
     const running = !destroyed && active && visible && intersecting;
     root.classList.toggle("sg-paused", !running);

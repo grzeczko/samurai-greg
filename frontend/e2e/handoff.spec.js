@@ -197,7 +197,7 @@ test('keyboard and mobile controls retain ownership, rotation and manual pause',
   await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
   await page.getByRole('button', { name: /Return to the story|Back to portfolio/ }).click();
-  await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeInViewport();
+  await expect(page.locator(isMobile ? '.mobile-cinematic' : '.portfolio-opening')).toBeInViewport();
   await page.getByRole('button', { name: 'Return to Game', exact: true }).click();
   await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
