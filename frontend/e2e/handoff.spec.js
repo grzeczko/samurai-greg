@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { observeExperiences, mockGameApi, beginQuest, enterQuest, hidden } from './helpers/experience.js';
+import { observeExperiences, mockGameApi, beginQuest, enterQuest, hidden, portfolioHero } from './helpers/experience.js';
 
 async function open(page) {
   await observeExperiences(page); await mockGameApi(page); await page.goto('/');
@@ -121,7 +121,7 @@ test('title, Hall of Fame, gesture audio preferences and route-abandon confirmat
   await expect(page).toHaveURL(/\/contact$/);
   expect(await page.evaluate(() => window.__testGame.loop.running)).toBe(false);
   await expect(page.locator('.sg-parallax, #phaser-container canvas')).toHaveCount(0);
-  await page.goBack(); await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
+  await page.goBack(); await expect(portfolioHero(page)).toBeVisible();
   await expect(page.locator('#phaser-container canvas')).toHaveCount(0);
 });
 
@@ -238,7 +238,7 @@ test('route cycles dispose game loops, canvases, audio and bridge listeners', as
     expect(await page.evaluate(() => window.__testGame.loop.running)).toBe(false);
     await expect.poll(() => page.evaluate(() => !window.__lastContext || window.__lastContext.state === 'closed')).toBe(true);
     expect(await page.evaluate(async () => (await import('/src/game/events.js')).eventBridge.listenerCount('ui:press-start'))).toBe(0);
-    await page.goBack(); await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
+    await page.goBack(); await expect(portfolioHero(page)).toBeVisible();
     await expect(page.locator('#phaser-container canvas')).toHaveCount(0);
   }
   expect(errors).toEqual([]);

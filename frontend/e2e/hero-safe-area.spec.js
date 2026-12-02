@@ -26,14 +26,14 @@ test('desktop opening copy stays clear of the Samurai at effective desktop sizes
         await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
         await page.evaluate(() => document.fonts.ready);
         const opening = page.locator('.portfolio-opening');
-        await expect(opening.getByRole('link')).toHaveCount(5);
+        await expect(opening.getByRole('link')).toHaveCount(6);
         const geometry = await opening.evaluate(element => {
           // The DOM image can be hidden after WebGL takeover. Its manifest
           // percentages still describe the painting inside the transformed piece.
           const art = document.querySelector('img[src*="char_26_samurai_body"]');
           const piece = art.parentElement.getBoundingClientRect();
           const characterLeft = piece.left + piece.width * parseFloat(art.style.left) / 100;
-          const lines = [...element.querySelectorAll('p, h1, a')].flatMap(node => {
+          const lines = [...element.querySelectorAll('p, h1, a, button')].flatMap(node => {
             const range = document.createRange();
             range.selectNodeContents(node);
             return [...range.getClientRects()];

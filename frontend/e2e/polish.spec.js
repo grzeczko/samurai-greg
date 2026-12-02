@@ -9,7 +9,7 @@ test('portfolio and chapter content fit compact and zoomed viewports', async ({ 
   await page.waitForFunction(() => window.__testIntro?.getState().ready);
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'SG Samurai Greg, replay the story' })).toBeVisible();
-  await expect(page.locator('.portfolio-name')).toHaveText('Gregory Rzeczko');
+  await expect(page.locator('.portfolio-opening .portfolio-experience')).toContainText('Gregory Rzeczko');
   for (const [width, height] of [[320, 720], [360, 800], [768, 1024], [667, 375]]) {
     await page.setViewportSize({ width, height });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -17,7 +17,7 @@ test('portfolio and chapter content fit compact and zoomed viewports', async ({ 
     await page.evaluate(() => window.__testIntro.render(3.72, 0, 3000));
     await expect(page.getByRole('button', { name: 'Darkness Falls' })).toHaveAttribute('aria-current', 'step');
     await expect(page.getByRole('heading', { name: 'Darkness Falls' })).toBeVisible();
-    await expect(page.locator('.chapter.on p')).toBeInViewport();
+    await expect(page.locator('.chapter.on .chapter-story p').first()).toBeInViewport();
     await expect(page.getByRole('heading', { name: 'The Journey' })).toHaveCount(0);
     await page.evaluate(() => window.__testIntro.render(0, 0, 3000));
   }

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { GAME_HEADER_COPY } from '../src/components/gameHeaderCopy.js';
+import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from '../src/components/gameHeaderCopy.js';
 import { resumeLinks } from '../src/data/resumeData.js';
-import { observeExperiences } from './helpers/experience.js';
+import { observeExperiences, portfolioHero } from './helpers/experience.js';
 
 async function open(page) {
   await observeExperiences(page);
@@ -11,14 +11,17 @@ async function open(page) {
 
 test('integrated professional content, links, downloads, sharing and route history', async ({ page }) => {
   await open(page);
-  await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
-  for (const text of [GAME_HEADER_COPY.badge, GAME_HEADER_COPY.brandTitle, GAME_HEADER_COPY.questTitle, GAME_HEADER_COPY.identity, ...GAME_HEADER_COPY.roles]) {
-    await expect(page.locator('.portfolio-opening, .mobile-opening').getByText(text, { exact: true })).toBeVisible();
+  const hero = portfolioHero(page);
+  await expect(hero).toBeVisible();
+  for (const text of [GAME_HEADER_COPY.brandTitle, GAME_HEADER_COPY.questTitle, PROFESSIONAL_TITLE]) {
+    await expect(hero.getByText(text, { exact: true })).toBeVisible();
   }
+  await expect(hero.locator('.portfolio-experience')).toHaveText(`${GAME_HEADER_COPY.identity} · ${GAME_HEADER_COPY.badge}`);
+  await expect(hero.getByRole('link', { name: 'View Résumé', exact: true })).toHaveAttribute('href', '/resume');
   for (const [name, href] of [['LinkedIn', resumeLinks.linkedIn], ['Stack Overflow', resumeLinks.stackOverflow], ['GitHub', resumeLinks.github]]) {
-    await expect(page.getByRole('navigation', { name: 'Professional profiles' }).getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
+    await expect(hero.getByRole('navigation', { name: 'Professional profiles' }).getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
   }
-  for (const link of await page.locator('.portfolio-opening a[download], .mobile-opening a[download]').all()) {
+  for (const link of await hero.locator('a[download]').all()) {
     const response = await page.request.get(await link.getAttribute('href'));
     expect(response.ok()).toBe(true);
     expect((await response.body()).length).toBeGreaterThan(1000);
@@ -29,7 +32,7 @@ test('integrated professional content, links, downloads, sharing and route histo
   const nav = page.getByRole('navigation', { name: 'Primary', exact: true });
   await nav.getByRole('link', { name: 'View Resume' }).click();
   await expect(page).toHaveURL(/\/resume$/);
-  await page.goBack(); await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
+  await page.goBack(); await expect(portfolioHero(page)).toBeVisible();
   await page.goForward(); await expect(page).toHaveURL(/\/resume$/);
   await page.goto('/'); await nav.getByRole('link', { name: 'Contact Me' }).click();
   await expect(page).toHaveURL(/\/contact$/);
@@ -45,8 +48,8 @@ test('first-paint skip works with delayed assets and does not start the game', a
   await expect(page.locator('#quest-section')).toBeInViewport();
   await expect(page.locator('.game-phase-playing')).toHaveCount(0);
   await page.getByRole('button', { name: 'Replay Intro' }).click();
-  await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
-  await page.reload(); await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeInViewport();
+  await expect(portfolioHero(page)).toBeVisible();
+  await page.reload(); await expect(portfolioHero(page)).toBeInViewport();
 });
 
 test('integrated chapters, reverse, reduced motion, finale, game controls and Hall of Fame', async ({ page, isMobile }) => {
@@ -61,8 +64,9 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
   }
   await rail.nth(2).click(); await expect(page.locator('.chapter').nth(2)).toHaveClass(/on/);
   await rail.nth(6).click();
-  await expect(page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'BEGIN THE QUEST', exact: true }).click();
+  await page.getByRole('button', { name: 'Draw your sword', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Begin the Quest', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
   await expect(page.locator('#quest-game')).toBeFocused();
   await expect(page.locator('.objective-screen')).toBeVisible();
   await page.getByRole('button', { name: 'Hall of Fame', exact: true }).click();
@@ -85,7 +89,7 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
     await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   }
   await page.getByRole('button', { name: /Return to the story/ }).click();
-  await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
+  await expect(portfolioHero(page)).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/game-mobile-viewport-lock/);
 });
 
@@ -93,7 +97,7 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
   await open(page);
   for (const viewport of [{width:1920,height:1080},{width:1440,height:900},{width:1280,height:720},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:844,height:390}]) {
     await page.setViewportSize(viewport);
-    await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
+    await expect(portfolioHero(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     for (const link of await page.locator('.portfolio-nav a, .portfolio-nav button').all()) {
       const box = await link.boundingBox();

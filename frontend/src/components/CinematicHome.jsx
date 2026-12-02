@@ -1,13 +1,14 @@
 import { Component, lazy, Suspense, useCallback, useRef, useReducer, useEffect, useState } from 'react';
-import { useBlocker, useBeforeUnload } from 'react-router-dom';
+import { Link, useBlocker, useBeforeUnload, useNavigate } from 'react-router-dom';
 import GameSlot from './GameSlot.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
 import PortfolioRecognition from './PortfolioRecognition.jsx';
 import { focusQuestGame } from '../experience/focus.js';
 import { initialExperience, experienceReducer, experienceState } from '../experience/state.js';
-import { GAME_HEADER_COPY as copy } from './gameHeaderCopy.js';
+import { GAME_HEADER_COPY as copy, PROFESSIONAL_TITLE } from './gameHeaderCopy.js';
 import { resumeLinks } from '../data/resumeData.js';
 import { RESUME_FILES } from '../data/resumeFiles.js';
+import { CHAPTERS } from '../data/cinematicStory.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
 const ParallaxExperience = import.meta.env.VITE_PARALLAX_INTRO === 'true' ? lazy(() => import('../parallax/ParallaxExperience.jsx')) : null;
@@ -45,30 +46,58 @@ function LeaveQuestDialog({ onStay, onLeave }) {
   </dialog>;
 }
 
-function OpeningCopy({ heading: Heading = 'h1' }) {
+function ProfessionalLinks() {
+  return <div className="portfolio-links">
+    <nav aria-label="Professional profiles">
+      <a href={resumeLinks.linkedIn} target="_blank" rel="noreferrer">LinkedIn</a>
+      <a href={resumeLinks.github} target="_blank" rel="noreferrer">GitHub</a>
+      <a href={resumeLinks.stackOverflow} target="_blank" rel="noreferrer">Stack Overflow</a>
+    </nav>
+    <nav aria-label="Résumé downloads">
+      {Object.values(RESUME_FILES).map(file => <a key={file.filename} href={file.href} download={file.filename}>{file.label}</a>)}
+    </nav>
+  </div>;
+}
+
+function OpeningCopy({ onBegin }) {
   return <>
-    <p className="portfolio-name">{copy.identity}</p>
-    <p className="portfolio-experience">{copy.badge}</p>
-    <Heading>{copy.brandTitle}</Heading>
+    <p className="portfolio-experience">{copy.identity} <span aria-hidden="true">·</span> {copy.badge}</p>
+    <h1 className="portfolio-title">{copy.brandTitle}</h1>
     <p className="portfolio-quest">{copy.questTitle}</p>
     <div className="portfolio-identity">
-      {copy.roles.map(role => <p key={role}>{role}</p>)}
-      <nav aria-label="Professional profiles">
-        <a href={resumeLinks.linkedIn} target="_blank" rel="noreferrer">LinkedIn</a>
-        <a href={resumeLinks.stackOverflow} target="_blank" rel="noreferrer">Stack Overflow</a>
-        <a href={resumeLinks.github} target="_blank" rel="noreferrer">GitHub</a>
-      </nav>
-      <nav aria-label="Résumé downloads">
-        {Object.values(RESUME_FILES).map(file => <a key={file.filename} href={file.href} download={file.filename}>{file.label}</a>)}
-      </nav>
+      <p className="portfolio-role">{PROFESSIONAL_TITLE}</p>
+      <p className="portfolio-tagline">Architect by discipline. Engineer by craft. Creator by nature.</p>
+      <p className="portfolio-description">Building software, solving complex problems, and turning ideas into reality.</p>
     </div>
+    <div className="portfolio-actions">
+      <button type="button" onClick={onBegin}>Begin the Journey</button>
+      <Link to="/resume">View Résumé</Link>
+    </div>
+    <ProfessionalLinks />
   </>;
+}
+
+function StoryTranscript({ disclosure }) {
+  return <details ref={disclosure} id="story-transcript" className="portfolio-transcript">
+    <summary>Read the full story</summary>
+    {CHAPTERS.map(({ numeral, title, place, quote, paragraphs, motto, closing }) => <section key={numeral}>
+      <h2>Chapter {numeral} · {title}</h2>
+      <p>{place}</p>
+      <blockquote>“{quote}”</blockquote>
+      {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+      {motto && <p>{motto}</p>}
+      {closing && <p>{closing}</p>}
+    </section>)}
+  </details>;
 }
 
 export default function CinematicHome({ lightweight = false, tablet = false }) {
   const engine = useRef(null);
   const opening = useRef(null);
   const stage = useRef(null);
+  const transcript = useRef(null);
+  const pendingJourney = useRef(false);
+  const navigate = useNavigate();
   const [staticIntro, setStaticIntro] = useState(() => {
     if (!lightweight) return false;
     try { return localStorage.getItem(mobilePreference) === 'static'; } catch { return false; }
@@ -106,6 +135,11 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const attach = useCallback(value => {
     engine.current = value;
     if (value && owner.current !== 'cinematic') value.pause();
+    if (value && pendingJourney.current) {
+      pendingJourney.current = false;
+      value.goTo(1);
+      stage.current?.querySelector('.sg-parallax')?.focus({ preventScroll: true });
+    }
   }, []);
   useEffect(() => {
     if (state.owner === 'cinematic' && state.foreground) engine.current?.resume();
@@ -148,12 +182,34 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     profile?.scrollIntoView({ block: 'start', behavior: 'instant' });
     profile?.focus({ preventScroll: true });
   }, []);
+  const beginJourney = () => {
+    if (lightweight && !mobileAnimated) {
+      const story = transcript.current;
+      story.open = true;
+      story.scrollIntoView({ block: 'start', behavior: 'instant' });
+      story.querySelector('summary').focus({ preventScroll: true });
+      return;
+    }
+    dispatch({ type: 'VIEW_INTRO' });
+    const element = stage.current?.querySelector('.sg-parallax');
+    (element ?? stage.current)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    if (engine.current) {
+      engine.current.goTo(1);
+      element?.focus({ preventScroll: true });
+    } else pendingJourney.current = true;
+  };
+  const viewResume = useCallback(event => {
+    if (event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    navigate('/resume');
+  }, [navigate]);
   const progress = useCallback(progress => {
     const pastOpening = progress >= .28;
     if (opening.current && opening.current.classList.contains('portfolio-opening--past') !== pastOpening) {
       opening.current.classList.toggle('portfolio-opening--past', pastOpening);
     }
   }, []);
+  const ProfileHeading = state.owner === 'cinematic' ? 'h2' : 'h1';
   const ready = useCallback(() => dispatch({ type: 'GAME_READY' }), []);
   const phase = useCallback((phase, paused) => dispatch({ type: 'GAME_PHASE', phase, paused }), []);
   const visible = useCallback(visible => dispatch({ type: 'GAME_VISIBILITY', visible }), []);
@@ -170,10 +226,12 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
             {state.owner === 'cinematic' && <>
               <MobileIntroBoundary onFailure={mobileIntroFailure}>
                 <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-                  <ParallaxExperience integrated mobileDom onEngine={attach} onComplete={finale} onEnterGame={enterGame}
-                    onExit={showPortfolio} onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
+                  <ParallaxExperience integrated mobileDom onEngine={attach} onProgress={progress} onComplete={finale}
+                    onEnterGame={enterGame} onViewResume={viewResume} onExit={showPortfolio}
+                    onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
                 </Suspense>
               </MobileIntroBoundary>
+              <div ref={opening} className="portfolio-opening"><OpeningCopy onBegin={beginJourney} /></div>
               <a className="mobile-cinematic-portfolio" href="#cinematic-intro">Portfolio</a>
             </>}
           </section>}
@@ -181,7 +239,10 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
             className={mobileAnimated ? 'mobile-opening mobile-opening--animated' : 'mobile-opening'} aria-label="Samurai Greg portfolio">
             {!mobileAnimated && <img src="/mobile-samurai-opening.webp" width="960" height="600" alt="" fetchPriority="high" />}
             <div className="mobile-opening-copy">
-              <OpeningCopy heading={mobileAnimated && state.owner === 'cinematic' ? 'h2' : 'h1'} />
+              {mobileAnimated ? <>
+                <ProfileHeading className="portfolio-role">{copy.identity} · {PROFESSIONAL_TITLE}</ProfileHeading>
+                <ProfessionalLinks />
+              </> : <OpeningCopy onBegin={beginJourney} />}
               {ParallaxExperience && !reducedMotion && <div className="mobile-intro-controls">
                 <button onClick={() => { setIntroFailed(false); setMobileStatic(mobileAnimated); }}>
                   {mobileAnimated ? 'Use static view' : 'Play animated intro'}
@@ -194,10 +255,10 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
         </>
       ) : (
         <section id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
-          <div ref={opening} className="portfolio-opening"><OpeningCopy /></div>
+          <div ref={opening} className="portfolio-opening"><OpeningCopy onBegin={beginJourney} /></div>
           <div ref={stage} className="portfolio-stage">
             <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-              <ParallaxExperience integrated onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} />
+              <ParallaxExperience integrated onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} onViewResume={viewResume} />
             </Suspense>
           </div>
         </section>
@@ -205,6 +266,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
       <GameSlot requested={state.requested} active={gameActive} onEnterGame={enterGame} onReplayIntro={replay}
         returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
         onReady={ready} onPhaseChange={phase} onVisibilityChange={visible} onFailure={failure} onRetry={retry} />
+      <StoryTranscript disclosure={transcript} />
       <div className="portfolio-sharing"><ShareQuestBar /></div>
       <PortfolioRecognition />
     </main>

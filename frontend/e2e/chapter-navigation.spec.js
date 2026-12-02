@@ -32,17 +32,17 @@ test('Previous, Next, and rail stay synchronized through all chapters and the fi
     await settled(page, index);
     await expect(controls.nth(index)).toHaveAttribute('aria-current', 'step');
     const chapter = story(page).locator('.chapter').nth(index);
-    if (index < 6) {
-      await expect(chapter).toHaveClass(/\bon\b/);
-      await expect(chapter.locator('p')).toHaveCSS('opacity', '1');
-    }
+    await expect(chapter).toHaveClass(/\breading\b/);
+    await expect(chapter.locator('.chapter-story p').last()).toHaveCSS('opacity', '1');
     if (index === 2) {
       await expect(story(page).locator('.skills li.lit')).toHaveCount(5);
       await expect(story(page).locator('.piece:has(img[src*="s3_label_5"])')).toHaveCSS('opacity', '1');
     }
   }
   await expect(next(page)).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'BEGIN THE QUEST' })).toBeVisible({ timeout: 20000 });
+  expect((await state(page)).sequence).toBe(0);
+  await press(story(page).getByRole('button', { name: 'Draw your sword', exact: true }));
+  await expect(page.getByRole('button', { name: 'Begin the Quest' })).toBeVisible({ timeout: 20000 });
   await press(previous(page));
   await settled(page, 5);
   await expect(controls.nth(5)).toHaveAttribute('aria-current', 'step');
@@ -158,10 +158,59 @@ test('Android profile captures real browser touch input and releases the page af
   expect((await state(page)).target).toBe(0);
   await swipe(200, 480, 0, -210);
   await expect.poll(async () => (await state(page)).progress).toBe(.55);
+  const reader = story(page).getByRole('region', { name: 'The Beginning' });
+  await expect(reader).toHaveAttribute('tabindex', '0');
+  const box = await reader.boundingBox();
+  await swipe(box.x + 60, box.y + box.height * .8, 0, -box.height * .55);
+  await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect((await state(page)).target).toBe(.55);
   await swipe(200, 220, 0, 210);
   await expect.poll(async () => (await state(page)).progress).toBe(0);
   await rail(page).getByRole('button', { name: 'Enter the Game' }).tap();
+  await settled(page, 6);
+  // Outside the reader, scrolling forward can leave the stage before drawing.
+  await swipe(300, 365, 0, -200);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  expect((await state(page)).sequence).toBe(0);
+  await story(page).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await story(page).getByRole('button', { name: 'Draw your sword', exact: true }).tap();
   await expect.poll(async () => (await state(page)).completed, { timeout: 12000 }).toBe(true);
   await swipe(140, 640, 0, -350);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+});
+
+test('hero opens Chapter I and an overflowing panel owns the entire scroll gesture', async ({ page, isMobile }) => {
+  await open(page);
+  await page.setViewportSize(isMobile ? { width: 320, height: 568 } : { width: 1024, height: 500 });
+  // Force overflow even if the platform paints overlay scrollbars.
+  await page.addStyleTag({ content: '.sg-parallax [data-sg-overflow] { max-height: 105px; }' });
+  const chapter = story(page).locator('.chapter').first();
+  const reader = chapter.locator('[data-sg-overflow]');
+  const begin = page.getByRole('button', { name: 'Begin the Journey', exact: true });
+  await expect(reader).toHaveCSS('overflow-y', 'hidden');
+  await begin.click();
+  await expect(chapter).toHaveClass(/\bon\b/);
+  if ((await state(page)).transitioning) await expect(reader).toHaveCSS('overflow-y', 'hidden');
+  await settled(page, 0);
+  await expect.poll(async () => (await state(page)).progress).toBe(.55);
+  await expect(reader).toHaveCSS('overflow-y', 'auto');
+  await expect(reader).toHaveAttribute('tabindex', '0');
+  await expect(chapter.getByRole('heading', { name: 'The Beginning' })).toBeVisible();
+  await expect(chapter.getByText('And so, his journey began.')).toBeAttached();
+
+  if (!isMobile) {
+    await reader.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => reader.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    await reader.hover();
+    await page.mouse.wheel(0, 180);
+    await story(page).evaluate(el => el.dispatchEvent(new WheelEvent('wheel', { deltaY: 48, bubbles: true, cancelable: true })));
+    await page.waitForTimeout(240);
+    expect((await state(page)).target).toBe(.55);
+  }
+
+  await next(page).click();
+  await settled(page, 1);
+  await expect(reader).toHaveCSS('overflow-y', 'hidden');
+  await expect(reader).not.toHaveAttribute('tabindex');
 });

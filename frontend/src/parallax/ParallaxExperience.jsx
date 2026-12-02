@@ -6,20 +6,20 @@ import AudioSign from './audio/AudioSign.jsx';
 import './fonts.css';
 import './parallax.css';
 
-export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onExit, onAssetError, onRendererError, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
+export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onExit, onAssetError, onRendererError, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
   const root = useRef(null);
   const callbacks = useRef({});
   const instance = useRef(null);
   const audio = useRef(null);
   const [audioState, setAudioState] = useState({ visible: false, enabled: false });
-  useEffect(() => { callbacks.current = { onProgress, onReady, onChapterChange, onComplete, onEnterGame, onExit, onAssetError, onRendererError, reducedMotion }; });
+  useEffect(() => { callbacks.current = { onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onExit, onAssetError, onRendererError, reducedMotion }; });
   useEffect(() => {
     const soundtrack = createBackgroundAudio(setAudioState, { allowPreload: !mobileDom });
     let engine;
     try {
       engine = createParallaxEngine(root.current, {
         reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom,
-        ...Object.fromEntries(['onProgress', 'onComplete', 'onEnterGame', 'onExit', 'onAssetError', 'onRendererError'].map(name => [name, (...args) => callbacks.current[name]?.(...args)])),
+        ...Object.fromEntries(['onProgress', 'onComplete', 'onEnterGame', 'onViewResume', 'onExit', 'onAssetError', 'onRendererError'].map(name => [name, (...args) => callbacks.current[name]?.(...args)])),
         onStageActive: soundtrack.setActive,
         drawSwordDuration: DRAW_SWORD_SAMPLE.end - DRAW_SWORD_SAMPLE.start,
         onDrawSwordStart: soundtrack.startDrawSword,

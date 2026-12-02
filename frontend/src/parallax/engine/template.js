@@ -1,3 +1,28 @@
+import { CHAPTERS } from '../../data/cinematicStory.js';
+
+const list = items => items.map(item => `<li>${item}</li>`).join('');
+
+function chapterPanel({ numeral, title, place, quote, paragraphs, themes, skills, motto, closing }) {
+  return `<section class="chapter" data-chapter="${numeral}" aria-hidden="true" inert>
+    <div data-sg-overflow role="region" aria-label="${title}">
+      <header class="chapter-heading">
+        <div class="kicker">Chapter ${numeral}</div>
+        <h2 class="title">${title}</h2>
+        <div class="place">${place}</div>
+      </header>
+      <blockquote class="chapter-quote">“${quote}”</blockquote>
+      <div class="chapter-story">
+        ${paragraphs.map((paragraph, i) => `<p style="--paragraph: ${i}">${paragraph}</p>`).join('')}
+        ${motto ? `<p class="chapter-motto">${motto}</p>` : ''}
+        ${closing ? `<p class="chapter-motto">${closing}</p>` : ''}
+      </div>
+      ${skills ? `<ol class="skills" aria-label="Engineering disciplines">${list(skills)}</ol>` : ''}
+      <ul class="dossier" aria-label="Themes">${list(themes)}</ul>
+    </div>
+    ${closing ? '<button data-sg="draw-sword" type="button" disabled>Draw your sword</button>' : ''}
+  </section>`;
+}
+
 export const template = `<div data-sg="loader" role="status" aria-live="polite">
   <div class="loader-inner">
     <div class="loader-mark">侍</div>
@@ -10,14 +35,16 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
   <div data-sg="stage">
 
 
-    <section data-sg="finale" aria-hidden="true">
+    <section data-sg="finale" aria-hidden="true" inert>
       <div class="finale-inner">
         <div class="kicker">THE QUEST FOR THE GOLDEN RÉSUMÉ</div>
-        <h2>Enter the Game</h2>
-        <div class="tag">The story ends. The quest begins.</div>
-        <button data-sg="enter" type="button" tabindex="-1">BEGIN THE QUEST</button>
-        <button data-sg="replay" type="button" tabindex="-1">↺ Replay the story</button>
-        <small>Phaser game hand-off: Milestone 4</small>
+        <h2>Your Journey Begins</h2>
+        <p class="tag">The codices await. The Golden Résumé must be reclaimed. Step into the world of Samurai Greg and discover the experience, knowledge, and creativity behind the warrior.</p>
+        <div class="finale-actions">
+          <button data-sg="enter" type="button">Begin the Quest</button>
+          <a data-sg="resume" href="/resume">View Résumé</a>
+        </div>
+        <button data-sg="replay" type="button">↺ Replay the story</button>
       </div>
     </section>
 
@@ -42,66 +69,7 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
     </header>
 
 
-    <section class="chapter" data-in="0.28" data-out="0.98">
-      <div class="numeral" aria-hidden="true">I</div>
-      <div class="kicker">Chapter I</div>
-      <h2 class="title">The Beginning</h2>
-      <div class="rule"></div>
-      <div class="place">Connecticut</div>
-      <p>In the quiet lands of Connecticut, a young warrior named Samurai Greg begins his journey.</p>
-      <ul class="dossier"><li>Origins</li><li>First lines of code</li></ul>
-    </section>
-    <section class="chapter" data-in="1.05" data-out="1.88">
-      <div class="numeral" aria-hidden="true">II</div>
-      <div class="kicker">Chapter II</div>
-      <h2 class="title">The Journey</h2>
-      <div class="rule"></div>
-      <div class="place">New York City</div>
-      <p>Samurai Greg travels to New York City, spending nearly two decades facing ever greater technological challenges.</p>
-      <ul class="dossier"><li>Nearly two decades</li><li>New York City</li></ul>
-    </section>
-    <section class="chapter chapter-mastery" data-in="1.95" data-out="2.9">
-      <div class="numeral" aria-hidden="true">III</div>
-      <div class="kicker">Chapter III</div>
-      <h2 class="title">Mastery</h2>
-      <div class="rule"></div>
-      <div class="place">Skills forged. Systems built.</div>
-      <p>Through countless battles he masters five disciplines.</p>
-      <ol class="skills">
-        <li>Frontend</li><li>Backend</li><li>Cloud</li><li>AI / ML</li><li>Enterprise</li>
-      </ol>
-    </section>
-    <section class="chapter" data-in="3.05" data-out="3.88">
-      <div class="numeral" aria-hidden="true">IV</div>
-      <div class="kicker">Chapter IV</div>
-      <h2 class="title">Darkness Falls</h2>
-      <div class="rule"></div>
-      <div class="place">The Demon Samurai rises</div>
-      <p>Darkness spreads across the digital realm. The Demon Samurai emerges and seals away the legendary Golden Résumé.</p>
-    </section>
-    <section class="chapter" data-in="4.2" data-out="4.92">
-      <div class="numeral" aria-hidden="true">V</div>
-      <div class="kicker">Chapter V</div>
-      <h2 class="title">The Crossroads</h2>
-      <div class="rule"></div>
-      <div class="place">A new path lies ahead</div>
-      <p>The darkness begins to lift. Samurai Greg reaches a crossroads, leaving the familiar path behind.</p>
-    </section>
-    <section class="chapter" data-in="5.3" data-out="6.02">
-      <div class="numeral" aria-hidden="true">VI</div>
-      <div class="kicker">Chapter VI</div>
-      <h2 class="title">The Final Quest</h2>
-      <div class="rule"></div>
-      <div class="place">The Golden Résumé awaits</div>
-      <p>In the distance the Golden Résumé glows, waiting to be reclaimed. The final quest begins.</p>
-    </section>
-    <section class="chapter chapter-final" data-in="6.06" data-out="6.33">
-      <div class="numeral" aria-hidden="true">VII</div>
-      <div class="kicker">Chapter VII</div>
-      <h2 class="title">Enter the Game</h2>
-      <div class="rule"></div>
-      <div class="place">Draw your sword</div>
-    </section>
+    ${CHAPTERS.map(chapterPanel).join('')}
 
     <nav data-sg="rail" aria-label="Story chapters"></nav>
     <nav data-sg="chapter-nav" aria-label="Chapter navigation">

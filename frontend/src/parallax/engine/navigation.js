@@ -89,7 +89,9 @@ export function createNavigation(root, config) {
     update(time, prepare) {
       const play = n.play;
       const duration = config.reducedMotion() ? NAVIGATION.reducedMotionMs : NAVIGATION.transitionMs;
-      const p = !play || play.cut || !duration ? 1 : clamp(((play.blockedAt ?? time) - play.start) / duration);
+      const effectiveTime = play?.blockedAt ?? time;
+      const settled = !play || play.cut || !duration || effectiveTime >= play.start + duration;
+      const p = settled ? 1 : clamp((effectiveTime - play.start) / duration);
       const t = p === 1 ? n.target : play.from + (n.target - play.from) * (.5 - .5 * Math.cos(Math.PI * p));
       if (!prepare(t)) {
         // Hold the last frame and retry the same timeline position when ready.
@@ -127,7 +129,7 @@ export function createNavigation(root, config) {
   function captures(delta, excluded = false) {
     n.captureState = captureDecision({
       active: !destroyed && config.isActive(), progress: n.current,
-      complete: config.isComplete() && !n.transitioning && n.stop === lastStop,
+      complete: config.canReleaseForward() && !n.transitioning && n.stop === lastStop,
       delta, excluded, zoom: zoomed(),
     });
     return n.captureState === 'captured';
@@ -151,14 +153,16 @@ export function createNavigation(root, config) {
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? root.clientHeight : 1);
     const direction = Math.sign(delta);
     const scroll = scrollRegion(event.target);
-    const canScroll = overflows(scroll) && (direction < 0 ? scroll.scrollTop > 1 : scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1);
+    const panelGesture = overflows(scroll);
     const now = performance.now();
     if (!wheel || now - wheel.last > NAVIGATION.wheelQuietMs) {
       wheel = { last: now, direction, delta: 0, consumed: false, native: false };
-      wheel.native = !captures(delta, canScroll) || !alignForCapture();
+      wheel.native = !captures(delta, panelGesture) || !alignForCapture();
     }
     wheel.last = now;
-    if (wheel.native || canScroll || !event.cancelable) return;
+    // The whole gesture belongs to the panel, including its momentum at either edge.
+    if (panelGesture) wheel.native = true;
+    if (wheel.native || !event.cancelable) return;
     event.preventDefault();
     if (wheel.consumed) return;
     if (n.transitioning || now - acceptedWheelAt < NAVIGATION.momentumSuppressionMs) {

@@ -18,7 +18,13 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com');
   await expect(page.locator('meta[property="og:title"]')).toHaveCount(1);
   await expect(page.locator('meta[name="twitter:title"]')).toHaveCount(1);
-  await expect(page.locator('script[type="application/ld+json"]')).not.toBeEmpty();
+  const structuredData = page.locator('script[type="application/ld+json"]');
+  await expect(structuredData).not.toBeEmpty();
+  expect(JSON.parse(await structuredData.textContent())['@graph'].find(node => node['@type'] === 'Person').jobTitle)
+    .toBe('Senior Software Architect & Engineer');
+  const html = await (await page.request.get('/')).text();
+  expect(html).toContain('Chapter VII · Enter the Game');
+  expect(html).toContain('Every legend begins with a single line of code.');
   for (const link of await page.locator('a[download]').all()) expect((await page.request.get(await link.getAttribute('href'))).ok()).toBe(true);
   if (enabled) {
     await expect(page.locator('#phaser-container canvas')).toHaveCount(0);
