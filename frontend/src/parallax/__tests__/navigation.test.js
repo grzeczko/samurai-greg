@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { captureDecision, captureGeometry, createNavigation, mapProgress, nearestStop, STOPS } from '../engine/navigation.js';
+import { captureDecision, captureGeometry, createNavigation, NAVIGATION, mapProgress, nearestStop, STOPS } from '../engine/navigation.js';
 import { createLoop } from '../engine/lifecycle.js';
 
 const decision = override => captureDecision({ active: true, progress: 3, complete: false, delta: 20, ...override });
@@ -20,20 +20,71 @@ describe('story mapping and capture/release', () => {
   });
 });
 describe('navigation lifecycle', () => {
+  const chapters = [
+    [.28, .98], [1.05, 1.88], [1.95, 2.9], [3.05, 3.88], [4.2, 4.92], [5.3, 6.02], [6.06, 6.33],
+  ].map(([a, b]) => ({ a, b }));
   function setup(reduced = false) {
-    const root = new EventTarget(); root.clientHeight = 900;
-    const nav = createNavigation(root, { isActive: () => true, isComplete: () => false, reducedMotion: () => reduced, onEscape: vi.fn() });
+    const root = new EventTarget();
+    const nav = createNavigation(root, { chapters, isActive: () => true, isComplete: () => false, reducedMotion: () => reduced, onEscape: vi.fn() });
     return { nav, root };
   }
-  it('uses original wheel easing and maximum speed', () => {
-    const { nav } = setup(); nav.target = 6.4; nav.update(16, performance.now());
-    expect(nav.current).toBeCloseTo(1.35 * .016); nav.destroy();
+  it('interpolates adjacent stops and reports a separate visible chapter and destination', () => {
+    const { nav } = setup();
+    nav.next();
+    nav.update(nav.play.start + NAVIGATION.transitionMs / 2, () => true);
+    expect(nav.current).toBeCloseTo(.275);
+    expect(nav.transitioning).toBe(true);
+    nav.update(nav.play.start + NAVIGATION.transitionMs, () => true);
+    expect(nav.current).toBe(.55);
+    expect(nav.chapterProgress).toBeGreaterThan(0);
+    expect(nav.transitioning).toBe(false);
+    nav.next();
+    expect(nav.chapter).toBe(0);
+    expect(nav.targetChapter).toBe(1);
+    nav.destroy();
+  });
+  it('holds the visible frame during a distant jump and recovers from a retarget', () => {
+    const { nav } = setup();
+    nav.goTo(6);
+    const prepare = vi.fn(() => false);
+    expect(nav.update(nav.play.start + 16, prepare)).toBe(false);
+    expect(prepare.mock.calls).toEqual([[STOPS[6]]]);
+    expect(nav.chapter).toBe(0);
+    expect(nav.targetChapter).toBe(5);
+    nav.goTo(3);
+    nav.update(performance.now(), () => true);
+    expect(nav.chapter).toBe(2);
+    expect(nav.current).toBe(STOPS[3]);
+    expect(nav.transitioning).toBe(false);
+    nav.destroy();
+  });
+  it('resumes the same story frame after a required asset becomes available', () => {
+    const { nav } = setup();
+    nav.next();
+    const start = nav.play.start;
+    nav.update(start + 300, () => true);
+    const before = nav.current;
+    nav.update(start + 400, () => false);
+    expect(nav.current).toBe(before);
+    nav.update(start + 2800, () => true);
+    expect(nav.current).toBeGreaterThan(before);
+    expect(nav.current).toBeLessThan(.55);
+    expect(nav.transitioning).toBe(true);
+    nav.update(start + 2400 + NAVIGATION.transitionMs, () => true);
+    expect(nav.current).toBe(.55);
+    nav.destroy();
   });
   it('reduced motion snaps to the chapter without interpolation', () => {
-    const { nav } = setup(true); nav.goTo(4); nav.update(16, performance.now()); expect(nav.current).toBe(3.72); nav.destroy();
+    const { nav } = setup(true);
+    nav.setProgress(.55);
+    nav.next();
+    nav.update(performance.now(), () => true);
+    expect(nav.current).toBe(1.45);
+    nav.destroy();
   });
   it('destroy removes handlers and is idempotent', () => {
-    const { nav, root } = setup(); const remove = vi.spyOn(root, 'removeEventListener');
+    const { nav, root } = setup();
+    const remove = vi.spyOn(root, 'removeEventListener');
     nav.destroy(); const count = remove.mock.calls.length; nav.destroy();
     expect(count).toBe(6); expect(remove).toHaveBeenCalledTimes(count); expect(nav.captureState).toBe('released');
     nav.goTo(5); expect(nav.play).toBeNull();

@@ -23,15 +23,17 @@ test('portfolio and chapter content fit compact and zoomed viewports', async ({ 
   }
 });
 
-test('finale removes invisible chapter controls from the tab order and replay restores them', async ({ page, isMobile }) => {
+test('finale keeps chapter shortcuts, focus, and replay available', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop cinematic finale');
   await observeExperiences(page);
   await page.goto('/');
   await page.waitForFunction(() => window.__testIntro?.getState().ready);
-  await page.getByRole('button', { name: 'Enter the Game', exact: true }).focus();
+  const shortcut = page.getByRole('button', { name: 'Enter the Game', exact: true });
+  await shortcut.focus();
   await page.evaluate(() => window.__testIntro.render(6.4, 1, 5000));
-  await expect(page.getByRole('navigation', { name: 'Story chapters' })).toHaveCount(0);
-  await expect(page.locator('.sg-parallax')).toBeFocused();
+  await expect(shortcut).toHaveAttribute('aria-current', 'step');
+  await expect(shortcut).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Next chapter' })).toBeDisabled();
   await page.getByRole('link', { name: 'SG Samurai Greg, replay the story' }).click();
   await page.evaluate(() => window.__testIntro.resume());
   await expect(page.getByRole('navigation', { name: 'Story chapters' })).toBeVisible();

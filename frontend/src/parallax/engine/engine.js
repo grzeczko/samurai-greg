@@ -1,7 +1,7 @@
 import { createArtworkRenderer } from './artwork.js';
 import { ASSET_CANVAS, ASSETS as SOURCE_ASSETS, NYC_LIGHTS as SOURCE_LIGHTS } from "./manifest.js";
 import { template } from "./template.js";
-import { createNavigation } from "./navigation.js";
+import { createNavigation, STOPS, nearestStop } from "./navigation.js";
 import { createLoop } from "./lifecycle.js";
 import { createMobileArtwork } from "./mobileArtwork.js";
 let nextGradientId = 0;
@@ -41,10 +41,11 @@ export function createParallaxEngine(root, options = {}) {
     return () => lost || destroyed;
   }
   function rebuild() {
-    const t = nav.current, sq = seq, shouldRun = active, wasVisible = visible, wasIntersecting = intersecting;
+    const t = nav.current, sq = seq, pendingStop = nav.transitioning ? nav.stop : null, shouldRun = active, wasVisible = visible, wasIntersecting = intersecting;
     api.destroy();
     const replacement = createParallaxEngine(root, { ...options, reducedMotion: motionOverride });
-    replacement.setProgress(t); replacement.render(t, sq);
+    replacement.render(t, sq);
+    if (pendingStop !== null) replacement.goTo(pendingStop);
     if (!shouldRun) replacement.pause();
     else if (wasVisible && wasIntersecting) replacement.resume();
     api = replacement;
@@ -52,8 +53,8 @@ export function createParallaxEngine(root, options = {}) {
 
   // =====================================================================================================
   // Samurai Greg – standalone scroll story adapted for the M2 React lifecycle.
-  // Story time t runs 0 → 7 (one unit per chapter). Wheel input scrubs the story; swipes and keys play
-  // to chapter stops. Everything visual is a function of t plus wall-clock time (ambient motion), except the katana
+  // Story time runs from the opening to the finale. Navigation plays to readable story stops.
+  // Everything visual is a function of story time plus wall-clock time (ambient motion), except the katana
   // sequence, which plays on its own clock once the story reaches it (and rewinds if they scroll back).
   // =====================================================================================================
   const [CW, CH] = ASSET_CANVAS;        // every layer lives on this 2560×1099 scene canvas
@@ -699,75 +700,93 @@ export function createParallaxEngine(root, options = {}) {
   }
 
   // =====================================================================================================
-  // Navigation – wheel input scrubs the story; swipes, keys and the rail play to chapter stops.
-  // =====================================================================================================
+  // Navigation reads the existing caption windows and drives the same camera timeline.
+  const chapters = [...root.querySelectorAll(".chapter")].map(el => {
+    const heading = el.querySelector(".title");
+    const title = heading.textContent.trim();
+    const numeral = el.querySelector(".numeral");
+    const content = document.createElement("div");
+    content.setAttribute("data-sg-overflow", "");
+    content.setAttribute("role", "region");
+    content.setAttribute("aria-label", title);
+    content.append(...[...el.children].filter(child => child !== numeral));
+    el.append(content);
+    heading.setAttribute("aria-label", title);
+    // Group the staggered letters by word to preserve line wrapping.
+    let i = 0;
+    heading.innerHTML = title.split(/\s+/).map(word =>
+      `<span class="word">${[...word].map(ch => `<span class="ch" aria-hidden="true" style="--i:${i++}">${ch}</span>`).join("")}</span>`).join(" ");
+    el.setAttribute("aria-hidden", "true");
+    return { el, content, title, numeral: numeral.textContent, a: +el.dataset.in, b: +el.dataset.out, on: false };
+  });
   const nav = createNavigation(root, {
-    mobileStage: !!mobileArtwork,
+    chapters,
     isActive: () => !destroyed && active && visible && intersecting,
     reducedMotion: () => reduceMotion,
     isComplete: () => completed,
-    onExit: options.onExit,
     onEscape: () => mobileArtwork ? options.onExit?.() : options.onEnterGame?.(),
   });
   cleanup.push(nav.destroy);
-  const { STOPS, nearestStop } = nav;
-  const goTo = nav.goTo;
-  // =====================================================================================================
-  // UI
-  // =====================================================================================================
-  const chapters = [...root.querySelectorAll(".chapter")].map(c => {
-    const title = c.querySelector(".title");
-    // split titles into letters for the staggered reveal (screen readers keep the plain text)
-    title.setAttribute("aria-label", title.textContent);
-    // letters are grouped per word so a long title wraps between words, never inside one
-    let i = 0;
-    title.innerHTML = title.textContent.trim().split(/\s+/).map(w =>
-      `<span class="word">${[...w].map(ch => `<span class="ch" aria-hidden="true" style="--i:${i++}">${ch}</span>`).join("")}</span>`).join(" ");
-    c.setAttribute("aria-hidden", "true");
-    return { el: c, a: +c.dataset.in, b: +c.dataset.out, on: false };
-  });
+
   const skillItems = [...root.querySelectorAll(".skills li")];
-  const railBtns = [...root.querySelectorAll('[data-sg=rail] button')];
-  railBtns.forEach(b => { b.setAttribute("aria-label", b.textContent.trim()); listen(b, "click", () => goTo(+b.dataset.go + 1)); });
-  const hero = $("hero"), cue = $("scrollcue"), idleCue = $("idlecue"), debug = $("debug");
-  if (mobileArtwork) {
-    cue.querySelector("span").textContent = "Swipe up to explore";
-    idleCue.querySelector("span").textContent = "Swipe to continue";
-  }
-  const progressBar = root.querySelector('[data-sg=progress] i'), rail = $("rail"), progress = $("progress");
+  const rail = $("rail"), previous = $("previous"), next = $("next"), label = $("chapter-label"), guide = $("chapter-guide");
+  guide.id = `${gradientId}-guide`;
+  $("chapter-nav").setAttribute("aria-describedby", guide.id);
+  const railBtns = chapters.map(({ title }, i) => {
+    const button = document.createElement("button");
+    const span = document.createElement("span");
+    button.type = "button";
+    button.setAttribute("aria-label", title);
+    span.textContent = title;
+    button.append(span);
+    rail.append(button);
+    listen(button, "click", () => nav.goTo(i + 1));
+    return button;
+  });
+  listen(previous, "click", () => {
+    if (!nav.transitioning && nav.chapter > 0) nav.previous();
+  });
+  listen(next, "click", () => {
+    if (!nav.transitioning && nav.chapter < chapters.length - 1) nav.next();
+  });
+
+  const hero = $("hero"), debug = $("debug");
+  const progressBar = root.querySelector('[data-sg=progress] i'), progress = $("progress");
   const flash = $("flash"), veil = $("veil"), burst = $("burst"), cutGlow = $("cutGlow"), scene = $("scene"), finale = $("finale");
   const enterBtn = $("enter"), replayBtn = $("replay");
   const skip = document.createElement("button");
   skip.className = "sg-skip"; skip.type = "button"; skip.textContent = "Skip Intro / Play Game";
   listen(skip, "click", () => options.onEnterGame?.()); if (!options.integrated) root.appendChild(skip);
-  listen(enterBtn, "click", () => { options.onEnterGame?.(); });   // Phaser hand-off (Milestone 4)
-  listen(replayBtn, "click", () => { nav.play = null; nav.stop = 0; seq = 0; nav.target = nav.current = 0; });
+  listen(enterBtn, "click", () => options.onEnterGame?.());
+  listen(replayBtn, "click", () => {
+    nav.setProgress(0);
+    seq = 0; seqDir = -1; completed = false;
+    root.focus({ preventScroll: true });
+  });
   if (import.meta.env.DEV && options.debug) debug.style.display = "block";
 
-  // story scrollbar: drag the thumb or click the track to scrub; the scene eases toward it like the wheel.
-  // The last stretch of the track is the katana sequence, which plays on its own once the story reaches it.
+  // The desktop progress track previews the selected position and commits a chapter on release.
   const scrollbar = $("scrollbar"), thumb = scrollbar.firstElementChild, BAR_INSET = 10, BAR_SEQ = 0.1;
   let barTravel = 0, barDrag = null;
   const sizeScrollbar = () => { barTravel = Math.max(1, scrollbar.clientHeight - 2 * BAR_INSET - thumb.offsetHeight); };
-  const scrub = y => {
-    const p = barDrag.p = clamp((y - scrollbar.getBoundingClientRect().top - BAR_INSET - barDrag.grab) / barTravel);
-    nav.play = null; nav.wheelDirection = 0;
-    nav.target = clamp(p / (1 - BAR_SEQ)) * STOPS[STOPS.length - 1];
-    nav.stop = nearestStop(nav.target);
-    nav.lastScrollAt = performance.now();
-  };
+  const scrub = y => { barDrag.p = clamp((y - barDrag.top - BAR_INSET - barDrag.grab) / barTravel); };
   listen(scrollbar, "pointerdown", e => {
     if (e.button !== 0) return;
     e.preventDefault();
     const r = thumb.getBoundingClientRect();
-    barDrag = { grab: e.clientY >= r.top && e.clientY <= r.bottom ? e.clientY - r.top : thumb.offsetHeight / 2 };
+    barDrag = { top: scrollbar.getBoundingClientRect().top, grab: e.clientY >= r.top && e.clientY <= r.bottom ? e.clientY - r.top : thumb.offsetHeight / 2 };
     scrollbar.setPointerCapture(e.pointerId);
     scrollbar.classList.add("drag");
     scrub(e.clientY);
   });
   listen(scrollbar, "pointermove", e => { if (barDrag) scrub(e.clientY); });
   const endDrag = () => { barDrag = null; scrollbar.classList.remove("drag"); };
-  listen(scrollbar, "pointerup", e => { if (barDrag) scrub(e.clientY); endDrag(); });
+  listen(scrollbar, "pointerup", e => {
+    if (!barDrag) return;
+    scrub(e.clientY);
+    nav.goTo(nearestStop(clamp(barDrag.p / (1 - BAR_SEQ)) * STOPS.at(-1)));
+    endDrag();
+  });
   listen(scrollbar, "lostpointercapture", endDrag);
   listen(scrollbar, "pointercancel", endDrag);
 
@@ -821,22 +840,28 @@ export function createParallaxEngine(root, options = {}) {
   function frame(time) {
     // ResizeObserver runs after rAF. Reallocate backing stores only in the frame
     // that also redraws them and updates the camera, never between painted frames.
+    let layoutChanged = false;
     if (viewportDirty || pixelRatio !== (devicePixelRatio || 1)) {
       viewportDirty = false;
       const previousWidth = vw;
-      if (layout()) {
+      if ((layoutChanged = layout())) {
         endDrag();
         if (!mobileArtwork || vw !== previousWidth) nav.release();
       }
     }
     const dtMs = Math.min(100, time - lastFrame || 16); lastFrame = time;
     const dt = dtMs / 1000;
-    nav.update(dtMs, time);
-    const t = mobileArtwork && !readyDone ? 0 : nav.current;
-    if (mobileArtwork) {
-      // Keep the last fully drawn scene in place while its successor downloads.
-      if (!mobileArtwork.prepare(t, lastT)) return;
-      if (!readyDone) finishLoading();
+    // Commit a position only after its required artwork is ready.
+    if (mobileArtwork && !readyDone) {
+      if (!mobileArtwork.prepare(0, 0)) return;
+      finishLoading();
+    }
+    const cut = nav.play?.cut;
+    if (!nav.update(time, t => !mobileArtwork || mobileArtwork.prepare(t, lastT))) return;
+    const t = nav.current;
+    if (cut) {
+      prevT = lastT = t;
+      if (t < SEQ_BACK) seq = 0;
     }
 
     // ---- scroll-driven wind: clouds and fog travel with the story; scrolling faster blows harder ----
@@ -1016,36 +1041,43 @@ export function createParallaxEngine(root, options = {}) {
     const heroO = 1 - range(t, 0.06, 0.32);
     S(hero, "opacity", heroO.toFixed(3));
     S(hero, "transform", `translateY(${(-range(t, 0, 0.4) * 40).toFixed(1)}px)`);
-    S(cue, "opacity", heroO.toFixed(3));
-    let active = 0;
+    const active = nav.chapter;
     chapters.forEach((c, i) => {
-      const on = t >= c.a && t < c.b && !(i === 6 && seq > 0.35);
-      if (on !== c.on) { c.on = on; c.el.classList.toggle("on", on); c.el.classList.toggle("gone", !on && t >= c.b); c.el.setAttribute("aria-hidden", String(!on)); }
-      if (t >= c.a - 0.12) active = i;
+      const on = t >= c.a && (i === chapters.length - 1 ? splitP < .05 : t < c.b);
+      const changed = on !== c.on;
+      if (changed) {
+        c.on = on;
+        c.el.classList.toggle("on", on);
+        c.el.classList.toggle("gone", !on && t >= c.b);
+        c.el.setAttribute("aria-hidden", String(!on));
+        c.el.inert = !on;
+        if (!on) c.content.removeAttribute("tabindex");
+      }
+      if (on && (changed || layoutChanged)) {
+        if (c.content.scrollHeight > c.content.clientHeight + 1) c.content.tabIndex = 0;
+        else c.content.removeAttribute("tabindex");
+      }
     });
-    if (lastChapter !== active) railBtns.forEach((button, i) => {
-      button.classList.toggle("on", i === active);
-      button.classList.toggle("done", i < active);
-      if (i === active) button.setAttribute("aria-current", "step");
-      else button.removeAttribute("aria-current");
-    });
-    const uiOut = 1 - clamp(splitP * 3);
-    S(rail, "opacity", uiOut.toFixed(3));
-    const railHidden = uiOut < 0.05;
-    if (rail.inert !== railHidden) {
-      if (railHidden && rail.contains(document.activeElement)) root.focus({ preventScroll: true });
-      rail.inert = railHidden;
-      rail.setAttribute("aria-hidden", String(railHidden));
+    if (lastChapter !== active) {
+      railBtns.forEach((button, i) => {
+        button.classList.toggle("on", i === active);
+        button.classList.toggle("done", i < active);
+        if (i === active) button.setAttribute("aria-current", "step");
+        else button.removeAttribute("aria-current");
+      });
+      const { numeral, title } = chapters[active];
+      label.textContent = `${numeral} · ${title}`;
+      previous.setAttribute("aria-disabled", String(active === 0));
+      next.setAttribute("aria-disabled", String(active === chapters.length - 1));
     }
+    guide.toggleAttribute("hidden", t >= chapters[0].a);
+    const uiOut = 1 - clamp(splitP * 3);
     S(progress, "opacity", uiOut.toFixed(3));
     S(progressBar, "transform", `scaleX(${clamp(t / SEQ_AT).toFixed(4)})`);
     S(scrollbar, "opacity", uiOut.toFixed(3));
     S(scrollbar, "pointerEvents", uiOut < 0.05 ? "none" : "");
-    const barP = barDrag ? barDrag.p : clamp(t / STOPS[STOPS.length - 1]) * (1 - BAR_SEQ) + seq * BAR_SEQ;
+    const barP = barDrag ? barDrag.p : clamp(t / STOPS.at(-1)) * (1 - BAR_SEQ) + seq * BAR_SEQ;
     S(thumb, "transform", `translateY(${(barP * barTravel).toFixed(1)}px)`);
-    // gentle "keep scrolling" nudge when the visitor pauses mid-story
-    const idleFor = performance.now() - nav.lastScrollAt;
-    idleCue.classList.toggle("show", idleFor > 6000 && t > 0.4 && t < 6.1 && !document.hidden);
 
     if (import.meta.env.DEV && debug.style.display === "block") debug.textContent = `t=${t.toFixed(2)} storm=${storm.toFixed(2)} w5=${toW5.toFixed(2)} w6=${toW6.toFixed(2)} glow=${glow.toFixed(2)} ready=${ready.toFixed(2)} seq=${seq.toFixed(2)}`;
 
@@ -1394,22 +1426,26 @@ export function createParallaxEngine(root, options = {}) {
   listen(document, "visibilitychange", () => { visible = !document.hidden; sync(); });
   const setReducedMotion = value => { motionOverride = value; reduceMotion = value ?? media.matches; root.classList.toggle("sg-reduced", reduceMotion); sizeParticles(); };
   listen(media, "change", () => setReducedMotion(motionOverride));
-  layout(); nav.lastScrollAt = performance.now(); setReducedMotion(options.reducedMotion);
+  layout(); setReducedMotion(options.reducedMotion);
   let api = {
     init() { sync(); },
     pause() { active = false; sync(); },
     resume() { active = true; root.classList.remove("sg-deterministic"); lastFrame = 0; sync(); },
-    goTo,
+    goTo: nav.goTo,
+    next: nav.next,
+    previous: nav.previous,
+    beginning: nav.beginning,
+    final: nav.final,
     setProgress(t) { nav.setProgress(t); },
     replay() { nav.setProgress(0); seq = 0; seqDir = -1; completed = false; },
     setReducedMotion,
     render(t, sq = 0, ms = 16000) {
       loop.pause(); root.classList.add("sg-paused", "sg-deterministic");
       viewportDirty = true;
-      nav.setProgress(t); prevT = t; nav.lastScrollAt = performance.now(); seq = sq; seqDir = t >= SEQ_AT ? 1 : -1;
+      nav.setProgress(t); prevT = t; seq = sq; seqDir = t >= SEQ_AT ? 1 : -1;
       lastFrame = ms; frame(ms); seq = sq; lastFrame = ms; frame(ms);
     },
-    getState() { return { progress: nav.current, target: nav.target, chapter: lastChapter, sequence: seq, completed, reducedMotion: reduceMotion, running: loop.running, destroyed, ready: readyDone, loops: loop.running ? 1 : 0, navigation: nav.captureState }; },
+    getState() { return { progress: nav.current, target: nav.target, chapter: nav.chapter, targetChapter: nav.targetChapter, transitioning: nav.transitioning, chapterProgress: nav.chapterProgress, sequence: seq, completed, reducedMotion: reduceMotion, running: loop.running, destroyed, ready: readyDone, loops: loop.running ? 1 : 0, navigation: nav.captureState }; },
     destroy() {
       if (destroyed) return;
       destroyed = true; loop.pause(); cleanup.splice(0).forEach(fn => fn());

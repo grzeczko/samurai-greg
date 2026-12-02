@@ -27,10 +27,7 @@ export function createBackgroundAudio(onState, {
   let retryOnGesture = false;
   let lastState;
 
-  const selected = () => {
-    if (chapter === DARKNESS_CHAPTER) return TRACKS.darkness;
-    return chapter > DARKNESS_CHAPTER ? TRACKS.samurai : TRACKS.bamboo;
-  };
+  const selected = () => chapter === DARKNESS_CHAPTER ? TRACKS.darkness : TRACKS.bamboo;
   const available = () => ready && active && chapter !== null && inPage && !document.hidden;
   const publish = () => {
     const enabled = players.some(player => player.playing && !player.media.paused && player.gain > 0);
@@ -67,7 +64,7 @@ export function createBackgroundAudio(onState, {
     frame = null;
   }
 
-  function fade(to, duration, onFinish) {
+  function fade(to, duration) {
     cancelFade();
     const levels = players.map(player => ({
       player, from: player.gain, to: player === to ? AUDIO_VOLUMES.playback : 0,
@@ -78,7 +75,6 @@ export function createBackgroundAudio(onState, {
         else setGain(level.player, level.to);
       }
       publish();
-      onFinish?.();
     };
     if (!nativeVolume || levels.every(level => level.from === level.to)) {
       finish();
@@ -190,12 +186,7 @@ export function createBackgroundAudio(onState, {
     const target = players.find(player => player.track === track) ??
       (nativeVolume ? getSpare() : players[0]);
     if (!target) {
-      if (players.length === 2) {
-        // A third track arrived mid-crossfade. Clear the quieter slot before reusing it.
-        const [first, second] = players;
-        const outgoing = first.gain >= second.gain ? first : second;
-        fade(outgoing, AUDIO_TIMING.releasePlayer, () => start(duration));
-      } else retryOnGesture = true;
+      retryOnGesture = true;
       return;
     }
     for (const player of players) {
