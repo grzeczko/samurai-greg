@@ -181,6 +181,7 @@ export function createParallaxEngine(root, options = {}) {
   // Build
   // =====================================================================================================
   const world = $("world");
+  const stage = $("stage");
   const setEls = {};
   const L = {};              // id -> { el, depth, img }
   const order = [];
@@ -648,6 +649,7 @@ export function createParallaxEngine(root, options = {}) {
   // Layout
   // =====================================================================================================
   let vw, vh, artW, artH, maxShift, narrow, pixelRatio, mobileIconScale = 1;
+  let swordShots;
   let viewportDirty = true;
   function layout() {
     const width = root.clientWidth, height = root.clientHeight;
@@ -658,6 +660,11 @@ export function createParallaxEngine(root, options = {}) {
     artW = CW * cover; artH = CH * cover;
     maxShift = Math.max(0, (artW - vw) / 2);
     narrow = clamp(1.8 - vw / vh);           // 0 on landscape desktop → 1 on portrait phones
+    const padding = getComputedStyle(stage);
+    const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"]
+      .map(side => parseFloat(padding["scrollPadding" + side]) || 0);
+    const safe = [left, top, vw - right, vh - bottom];
+    swordShots = [swordBounds.draw, swordBounds.strike].map(bounds => fitSwordShot(bounds, safe));
     if (mobileArtwork) {
       const [left, right] = ICON_ROW;
       mobileIconScale = clamp((vw / artW - .032) / (right - left), .1, 1);
@@ -670,6 +677,44 @@ export function createParallaxEngine(root, options = {}) {
     sizeScrollbar();
     return true;
   }
+
+  // Fit the action in stage pixels, with the entire character set moving as one plane.
+  // The temple retains its cover projection so the pullback never exposes the master art's edges.
+  function fitSwordShot([left, top, right, bottom], [x0, y0, x1, y1]) {
+    const scale = Math.min(1, (x1 - x0) / ((right - left) * artW / CW),
+      (y1 - y0) / ((bottom - top) * artH / CH));
+    const k = scale * artW / CW;
+    const x = clamp((x0 + x1) / 2 - (left + right - CW) * k / 2,
+      x0 - (left - CW / 2) * k, x1 - (right - CW / 2) * k);
+    const y = clamp(vh * lerp(.5, .58, narrow), y0 - (top - CH / 2) * k, y1 - (bottom - CH / 2) * k);
+    return { scale, x, y };
+  }
+
+  const swordBounds = (() => {
+    const getPathBox = path => {
+      const { x, y, width, height } = path.getBBox();
+      return [x, y, width, height];
+    };
+    const assets = (...keys) => keys.map(key => ASSETS[key].box);
+    const envelope = (boxes, pad) => [
+      Math.min(...boxes.map(([x]) => x)) - pad,
+      Math.min(...boxes.map(([, y]) => y)) - pad,
+      Math.max(...boxes.map(([x, , w]) => x + w)) + pad,
+      Math.max(...boxes.map(([, y, , h]) => y + h)) + pad,
+    ];
+    const { paths, arcPaths } = L.smear.parts;
+    const draw = [
+      ...assets("char_25_samurai_greg", "s7_04_katana_blade", "s7_14_slash_frame_04", "s7_15_slash_frame_05"),
+      getPathBox(paths[0]), [TIP[0], TIP[1], 0, 0],
+    ];
+    return {
+      draw: envelope(draw, 66), // traveling gleam, draw trail and pose settle
+      strike: envelope([
+        ...draw, ...assets("s7_11_slash_frame_01", "s7_12_slash_frame_02", "s7_13_slash_frame_03"),
+        getPathBox(arcPaths[0]), ASSETS.s7_03_sword_slash.box,
+      ], 80), // strike glow, painted slash's entrance offset and follow-through
+    };
+  })();
 
   // =====================================================================================================
   // Camera – one continuous move across all chapters, so crossfading environments never jump.
@@ -827,11 +872,24 @@ export function createParallaxEngine(root, options = {}) {
   if (options.progressBar) progress.remove();
   const flash = $("flash"), veil = $("veil"), burst = $("burst"), cutGlow = $("cutGlow"), scene = $("scene"), finale = $("finale");
   const enterBtn = $("enter"), replayBtn = $("replay"), drawSword = $("draw-sword");
+  const swordAction = $("sword-cta");
+  const cancelSword = $("cancel-sword"), chapterNav = $("chapter-nav");
+  function setSwordActionAvailable(available) {
+    if (drawSword.disabled !== available) return;
+    if (!available && document.activeElement === drawSword) root.focus({ preventScroll: true });
+    drawSword.disabled = swordAction.inert = !available;
+  }
   listen(drawSword, "click", () => {
-    if (nav.stop !== STOPS.length - 1 || swordRequested) return;
+    if (drawSword.disabled || nav.transitioning || nav.stop !== STOPS.length - 1 || swordRequested) return;
+    root.scrollIntoView({ block: "start", behavior: "instant" });
     swordRequested = true;
     focusFinale = true;
     root.focus({ preventScroll: true });
+    setSwordActionAvailable(false);
+  });
+  listen(cancelSword, "click", cancelSwordSequence);
+  listen(root, "keydown", event => {
+    if (event.key === "Escape" && cancelSwordSequence()) event.preventDefault();
   });
   listen($("resume"), "click", event => options.onViewResume?.(event));
   if (!options.integrated) {
@@ -876,10 +934,20 @@ export function createParallaxEngine(root, options = {}) {
   // Katana sequence – plays on its own clock once the visitor scrolls past SEQ_AT, rewinds below SEQ_BACK.
   // =====================================================================================================
   const SEQ_AT = 6.3, SEQ_BACK = 6.22, SEQ_DUR = 3.4, STRIKE_AT = 0.49;
-  const REFLECTION_START = 0.12, BLADE_EXTENDED = 0.27, REFLECTION_TIP = 0.40;
+  const REFLECTION_START = 0.12, BLADE_EXTENDED = 0.27, REFLECTION_TIP = 0.40, INK_START = 0.51;
   const drawCueAt = Math.max(REFLECTION_START, REFLECTION_TIP - (options.drawSwordDuration ?? 0) / SEQ_DUR);
   let seq = 0, seqDir = 0, drawArmed = true, drawActive = false;
-  let swordRequested = false, focusFinale = false;
+  let swordRequested = false, focusFinale = false, focusSwordAction = false;
+
+  function cancelSwordSequence() {
+    if (cancelSword.hidden) return false;
+    swordRequested = focusFinale = false;
+    focusSwordAction = true;
+    nav.release();
+    root.focus({ preventScroll: true });
+    stopDrawCue();
+    return true;
+  }
 
   function stopDrawCue() {
     if (!drawActive) return;
@@ -892,7 +960,7 @@ export function createParallaxEngine(root, options = {}) {
     drawArmed = true;
     nav.setProgress(0);
     seq = 0; seqDir = -1; completed = false;
-    swordRequested = focusFinale = false;
+    swordRequested = focusFinale = focusSwordAction = false;
   }
 
   const TEMPLE_AT = 4.9, RESUME_GLOW_AT = 5.2, RESUME_LIT_GLOW = 0.5;
@@ -990,7 +1058,7 @@ export function createParallaxEngine(root, options = {}) {
     const shineP = range(seq, BLADE_EXTENDED, REFLECTION_TIP);         // tip → guard → tip
     const windP  = ease(range(seq, REFLECTION_TIP, 0.47));                 // pulls back into the wind-up (frame 04 → 05)
     const strikeP = range(seq, STRIKE_AT, 0.56);                 // the cut, frame 05 → 01
-    const slashP = easeOut(range(seq, 0.51, 0.61));              // ink follows the blade
+    const slashP = easeOut(range(seq, INK_START, 0.61));        // ink follows the blade
     const splitP = ease(range(seq, 0.64, 0.9));
     const finP   = range(seq, 0.86, 0.97);
     if (seq > 0.53 && seq < 0.58 && seqDir > 0) shakeT = 1;
@@ -1027,6 +1095,16 @@ export function createParallaxEngine(root, options = {}) {
     const baseX = clamp(artW * (0.5 - lerp(cGreg, cIcons, toIcons)), -maxShift, maxShift);
     // ...and drop the frame a little so the icon row clears the top edge
     const baseY = toIcons * narrow * Math.max(0, (artH - vh) / 2) * 0.6;
+
+    // Reframe before the reflection starts, then widen through the wind-up for the ink stroke.
+    const framing = reduceMotion ? 0 : er(seq, 0, REFLECTION_START);
+    const widen = er(seq, REFLECTION_TIP, INK_START);
+    const [drawShot, strikeShot] = swordShots;
+    const foregroundScale = lerp(1, lerp(drawShot.scale, strikeShot.scale, widen), framing);
+    const foregroundX = framing * (lerp(drawShot.x, strikeShot.x, widen) - vw / 2 - baseX);
+    const foregroundY = framing * (lerp(drawShot.y, strikeShot.y, widen) - vh / 2 - baseY);
+    const foregroundCam = { x: camI.x * (1 - framing), y: camI.y * (1 - framing), z: camI.z * (1 - framing) };
+    S(setEls.char, "transform", framing ? `translate3d(${foregroundX.toFixed(2)}px, ${foregroundY.toFixed(2)}px, 0) scale(${foregroundScale.toFixed(5)})` : "");
 
     // ---- story weights ----
     const toNYC  = er(t, 0.7, 1.35);                          // mountains → skyline emerges through the fog
@@ -1145,7 +1223,8 @@ export function createParallaxEngine(root, options = {}) {
       place("shade6", camI, { o: glow * 0.16 + ready * 0.12 });
     }
 
-    character(t, camI, time, storm, ready, { glintP, drawP, smearP, bladeP, shineP, windP, strikeP, slashP, seq, dt });
+    character(t, foregroundCam, time, storm, ready, { glintP, drawP, smearP, bladeP, shineP, windP, strikeP, slashP, seq, dt,
+      accent: framing * clamp((.8 - foregroundScale) / .5) });
     if (!mobileArtwork && setVisible.w6 && seq > 0 && !worldB) {
       buildWorldB();
       S(worldB, "display", "none");
@@ -1160,7 +1239,7 @@ export function createParallaxEngine(root, options = {}) {
     S(hero, "transform", `translateY(${(-range(t, 0, 0.4) * 40).toFixed(1)}px)`);
     const active = nav.chapter;
     chapters.forEach((c, i) => {
-      const on = t >= c.a && (i === chapters.length - 1 ? splitP < .05 : t < c.b);
+      const on = t >= c.a && (i === chapters.length - 1 ? !swordRequested && splitP < .05 : t < c.b);
       if (on !== c.on) {
         if (on) {
           c.enteredAt = time;
@@ -1191,8 +1270,19 @@ export function createParallaxEngine(root, options = {}) {
       if (pendingReaderFocus.reading && document.activeElement === root) pendingReaderFocus.trigger.focus({ preventScroll: true });
       pendingReaderFocus = null;
     }
-    const canDrawSword = nav.stop === STOPS.length - 1 && !swordRequested && !nav.transitioning;
-    if (drawSword.disabled === canDrawSword) drawSword.disabled = !canDrawSword;
+    setSwordActionAvailable(chapters.at(-1).reading && nav.stop === STOPS.length - 1 &&
+      !swordRequested && seq === 0 && !reader.open);
+    const swordPlaying = !reduceMotion && swordRequested && seq < .96;
+    if (cancelSword.hidden === swordPlaying) {
+      root.classList.toggle("sg-sword-playing", swordPlaying);
+      chapterNav.inert = rail.inert = scrollbar.inert = swordPlaying;
+      if (!swordPlaying && document.activeElement === cancelSword) root.focus({ preventScroll: true });
+      cancelSword.hidden = !swordPlaying;
+    }
+    if (focusSwordAction && (!drawSword.disabled || nav.target < SEQ_BACK)) {
+      focusSwordAction = false;
+      if (!drawSword.disabled && document.activeElement === root) drawSword.focus({ preventScroll: true });
+    }
     if (lastChapter !== active) {
       railBtns.forEach((button, i) => {
         button.classList.toggle("on", i === active);
@@ -1209,7 +1299,7 @@ export function createParallaxEngine(root, options = {}) {
     const uiOut = 1 - clamp(splitP * 3);
     if (!options.progressBar) S(progress, "opacity", uiOut.toFixed(3));
     S(progressBar, "transform", `scaleX(${clamp(t / SEQ_AT).toFixed(4)})`);
-    S(scrollbar, "opacity", uiOut.toFixed(3));
+    S(scrollbar, "opacity", swordPlaying ? "0" : uiOut.toFixed(3));
     S(scrollbar, "pointerEvents", uiOut < 0.05 ? "none" : "");
     const barP = barDrag ? barDrag.p : clamp(t / STOPS.at(-1)) * (1 - BAR_SEQ) + seq * BAR_SEQ;
     S(thumb, "transform", `translateY(${(barP * barTravel).toFixed(1)}px)`);
@@ -1239,7 +1329,7 @@ export function createParallaxEngine(root, options = {}) {
 
     function split(p, fin, time, dt) {
       shakeT *= Math.exp(-dt * 7);
-      const sh = reduceMotion ? 0 : shakeT * 14;
+      const sh = reduceMotion ? 0 : shakeT * lerp(14, 5, framing);
       const sx = sh * (noise(time / 25, 5) - .5) * 2, sy = sh * (noise(time / 25, 9) - .5) * 2;
       S(scene, "transform", sh > 0.2 ? `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)` : "");
       const base = `translate(-50%, -50%) translate(${baseX.toFixed(1)}px, ${baseY.toFixed(1)}px)`;
@@ -1259,7 +1349,10 @@ export function createParallaxEngine(root, options = {}) {
         for (const [a, b] of imgPairs) if (a.src && b.src !== a.src) b.src = a.src;      // late-streamed layers
         // the cut line in world-local px, extended far beyond the frame, and its normal
         const kx = artW / CW, ky = artH / CH;
-        const P0 = [CUT[0][0] * kx, CUT[0][1] * ky], P1 = [CUT[1][0] * kx, CUT[1][1] * ky];
+        const [P0, P1] = CUT.map(([x, y]) => [
+          artW / 2 + (x * kx - artW / 2) * foregroundScale + foregroundX,
+          artH / 2 + (y * ky - artH / 2) * foregroundScale + foregroundY,
+        ]);
         const d = [P1[0] - P0[0], P1[1] - P0[1]], len = Math.hypot(d[0], d[1]);
         const u = [d[0] / len, d[1] / len], n = [-u[1], u[0]];           // n points down-right of the cut
         const BIG = 1e4, far = (P, k) => [P[0] + u[0] * k, P[1] + u[1] * k];
@@ -1379,7 +1472,7 @@ export function createParallaxEngine(root, options = {}) {
   // ---------- Samurai Greg: breathing, cloak in the wind, anticipation, katana draw, slash ----------
   let cloakPhase = 0, cloakWind = 0.12;
   function character(t, cam, time, storm, ready, k) {
-    const { glintP, drawP, smearP, bladeP, shineP, windP, strikeP, slashP, seq } = k;
+    const { glintP, drawP, smearP, bladeP, shineP, windP, strikeP, slashP, seq, accent } = k;
     const g = L.greg.parts;
     // wind: calm → storm → anticipation, plus gusts from fast scrolling
     const wind = clamp(0.12 + storm * 0.8 + ready * 0.9 + scrollWind * 0.35);
@@ -1430,6 +1523,7 @@ export function createParallaxEngine(root, options = {}) {
     const arcLen = Math.max(0, aHead - aTail) * sm.arcLen;
     sm.arcPaths.forEach(p => { S(p, "strokeDasharray", `${arcLen.toFixed(1)} ${sm.arcLen.toFixed(0)}`); S(p, "strokeDashoffset", (-aTail * sm.arcLen).toFixed(1)); });
     S(sm.draw, "opacity", drawO.toFixed(3)); S(sm.arc, "opacity", arcO.toFixed(3));
+    S(sm.arcPaths[1], "strokeWidth", accent ? (16 + 12 * accent).toFixed(1) : "");
     place("smear", cam, { o: drawO > 0 || arcO > 0 ? 1 : 0 });
 
     // The leading edge reaches the tip as the blade extends. The gleam returns
@@ -1449,8 +1543,8 @@ export function createParallaxEngine(root, options = {}) {
       : bladeP === 1 ? (0.65 + 0.25 * bump(shineP)) * (1 - range(seq, REFLECTION_TIP, REFLECTION_TIP + 0.02)) : 0;
     const [gx, gy] = at(leadF);
     S(gleam, "left", pct(gx, CW)); S(gleam, "top", pct(gy, CH));
-    S(gleam, "opacity", gleamO.toFixed(3));
-    S(gleam, "transform", `translate(-50%, -50%) scale(${(0.5 + gleamO * 0.7).toFixed(3)}) rotate(${(time / 8 % 90).toFixed(1)}deg)`);
+    S(gleam, "opacity", clamp(gleamO * (1 + .22 * accent)).toFixed(3));
+    S(gleam, "transform", `translate(-50%, -50%) scale(${((0.5 + gleamO * 0.7) * (1 + .23 * accent)).toFixed(3)}) rotate(${(time / 8 % 90).toFixed(1)}deg)`);
 
     // blade shine: the glow breathes up as light runs along the katana, peaks at the strike
     // (the glow is painted around the raised pose, so it hands over to the strike's flash as the swing starts)
@@ -1608,7 +1702,7 @@ export function createParallaxEngine(root, options = {}) {
       contexts.forEach((objects, gl) => { objects.forEach(([type, object]) => gl[`delete${type}`](object)); gl.getExtension("WEBGL_lose_context")?.loseContext(); }); contexts.clear();
       root.querySelectorAll("canvas").forEach(canvas => { canvas.width = canvas.height = 0; });
       petalSprites.forEach(canvas => { canvas.width = canvas.height = 0; });
-      root.replaceChildren(); root.classList.remove("loading", "sg-paused", "sg-reduced", "sg-deterministic");
+      root.replaceChildren(); root.classList.remove("loading", "sg-paused", "sg-reduced", "sg-deterministic", "sg-sword-playing");
     }
   };
   sync();

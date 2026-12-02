@@ -423,7 +423,10 @@ test('the draw ends at the final tip pass, ducks the music, and stops on interru
   await toggleAudio(page, isMobile);
   await page.waitForFunction(() => window.__drawsReady);
   await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.volume).toBeCloseTo(.3, 2);
-  await seek(page, 6.4, 6);
+  await page.getByRole('navigation', { name: 'Story chapters' }).getByRole('button', { name: 'Enter the Game' }).click();
+  const draw = page.getByRole('button', { name: 'Draw Your Sword' });
+  if (isMobile) await draw.tap();
+  else await draw.press('Enter');
   await expect.poll(async () => parseFloat((await cues())[0]?.tip)).toBeCloseTo(54.296875, 3);
   const [first] = await cues();
   await testInfo.attach('draw timing', { body: JSON.stringify(first), contentType: 'application/json' });

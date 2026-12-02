@@ -41,7 +41,7 @@ test('Previous, Next, and rail stay synchronized through all chapters and the fi
   }
   await expect(next(page)).toBeDisabled();
   expect((await state(page)).sequence).toBe(0);
-  await press(story(page).getByRole('button', { name: 'Draw your sword', exact: true }));
+  await press(story(page).getByRole('button', { name: 'Draw Your Sword', exact: true }));
   await expect(page.getByRole('button', { name: 'Begin the Quest' })).toBeVisible({ timeout: 20000 });
   await press(previous(page));
   await settled(page, 5);
@@ -51,6 +51,118 @@ test('Previous, Next, and rail stay synchronized through all chapters and the fi
   await settled(page, 0);
   await expect(previous(page)).toBeDisabled();
   await expect(controls.nth(0)).toHaveAttribute('aria-current', 'step');
+});
+
+test('Chapter VII presents a standalone sword action and restores it after reversing', async ({ page, isMobile }) => {
+  await open(page);
+  const select = title => rail(page).getByRole('button', { name: title }).click();
+  const action = story(page).getByRole('button', { name: 'Draw Your Sword', exact: true });
+  const card = story(page).locator('.chapter[data-chapter=VII]');
+  await expect(action).toHaveCount(0);
+  await select('The Final Quest');
+  await settled(page, 5);
+  await next(page).click();
+  await settled(page, 6);
+  await expect(action).toBeEnabled();
+  await expect(card.getByRole('button', { name: 'Read the Chapter' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Draw Your Sword' })).toHaveCount(0);
+  const reader = page.getByRole('dialog', { name: 'Enter the Game' });
+  await card.getByRole('button', { name: 'Read the Chapter' }).click();
+  await expect(reader).toBeVisible();
+  await expect(action).toHaveCount(0);
+  await reader.getByRole('button', { name: 'Close chapter' }).click();
+  await expect(action).toBeEnabled();
+  await previous(page).click();
+  await settled(page, 5);
+  await expect(action).toHaveCount(0);
+  await select('Enter the Game');
+  await settled(page, 6);
+  await expect(action).toBeEnabled();
+  await expect.poll(() => story(page).locator('.sword-cta').evaluate(el => getComputedStyle(el).opacity)).toBe('1');
+  const [button, dock, stage] = await Promise.all([action.boundingBox(), previous(page).boundingBox(), story(page).boundingBox()]);
+  expect(Math.abs((button.x + button.width / 2) - (stage.x + stage.width / 2))).toBeLessThan(2);
+  expect(button.y + button.height).toBeLessThan(dock.y);
+  expect(button.height).toBeGreaterThanOrEqual(44);
+  if (isMobile) await action.tap();
+  else await action.press('Enter');
+  await expect(action).toHaveCount(0);
+  const disabled = story(page).locator('[data-sg=draw-sword]');
+  await expect(disabled).toBeDisabled();
+  await disabled.dispatchEvent('click');
+  await expect(card).toHaveAttribute('inert', '');
+  await expect(story(page).getByRole('button', { name: 'Begin the Quest' })).toBeFocused({ timeout: 12000 });
+  await previous(page).click();
+  await settled(page, 5);
+  await select('Enter the Game');
+  await settled(page, 6);
+  await expect(action).toBeEnabled();
+  expect((await state(page)).sequence).toBe(0);
+});
+
+test('Chapter VII sword action follows reduced motion', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The reduced-motion mobile home uses the static portfolio');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, '/intro-preview');
+  await rail(page).getByRole('button', { name: 'Enter the Game' }).click();
+  const action = story(page).getByRole('button', { name: 'Draw Your Sword', exact: true });
+  await expect(action).toBeEnabled();
+  expect(await action.evaluate(el => getComputedStyle(el, '::after').animationName)).toBe('none');
+  await action.press('Space');
+  await expect.poll(async () => (await state(page)).sequence).toBe(1);
+  await expect(story(page).getByRole('button', { name: 'Begin the Quest' })).toBeFocused();
+});
+
+test('Chapter VII draw can be cancelled and restores the sword action and chapter controls', async ({ page, isMobile }) => {
+  await open(page);
+  await rail(page).getByRole('button', { name: 'Enter the Game' }).click();
+  const draw = story(page).getByRole('button', { name: 'Draw Your Sword', exact: true });
+  const cancel = story(page).getByRole('button', { name: 'Cancel draw' });
+  await draw.click();
+  await expect(cancel).toBeVisible();
+  await expect(story(page).locator('[data-sg=chapter-nav]')).toHaveAttribute('inert', '');
+  if (isMobile) await cancel.tap();
+  else await page.keyboard.press('Escape');
+  await expect(draw).toBeFocused();
+  await expect(previous(page)).toBeEnabled();
+  await expect(cancel).toHaveCount(0);
+  expect((await state(page)).sequence).toBe(0);
+});
+
+test('Chapter VII fits the blade, reflection and slash after changing stage dimensions', async ({ page }) => {
+  await open(page);
+  await rail(page).getByRole('button', { name: 'Enter the Game' }).click();
+  await expect(story(page).getByRole('button', { name: 'Draw Your Sword' })).toBeEnabled();
+  for (const [width, height] of [[375, 667], [390, 844], [430, 932], [768, 1024], [820, 1180], [1024, 1366], [844, 390], [1180, 820], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => {
+      document.querySelector('.sg-parallax').scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    const checkpoints = await page.evaluate(() => {
+      const select = selector => document.querySelector(selector);
+      const stage = select('[data-sg=stage]');
+      const world = '[data-sg=world]';
+      const fits = rect => {
+        const crop = stage.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 &&
+          rect.left >= crop.left + 4 && rect.right <= crop.right - 4 &&
+          rect.top >= crop.top + 4 && rect.bottom <= crop.bottom - 4;
+      };
+      const render = sequence => (window.__testIntro ?? window.__intro).render(6.4, sequence);
+      const blade = select(`${world} img[src*="s7_04_katana_blade"]`);
+      const gleam = select(`${world} .fx-glint + .fx-glint`);
+      const arc = select(`${world} .arc-core`);
+      const slash = select(`${world} img[src*="s7_03_sword_slash"]`);
+      render(.27);
+      const drawn = fits(blade.getBoundingClientRect());
+      render(.4);
+      const tip = fits(gleam.getBoundingClientRect()) && parseFloat(gleam.style.left) > 54;
+      render(.534);
+      const trail = fits(arc.getBoundingClientRect());
+      render(.61);
+      return { drawn, tip, trail, ink: fits(slash.getBoundingClientRect()) };
+    });
+    expect(checkpoints, `${width} × ${height}`).toEqual({ drawn: true, tip: true, trail: true, ink: true });
+  }
 });
 
 test('wheel detents and a long trackpad momentum tail each resolve to one chapter', async ({ page, isMobile }) => {
@@ -174,7 +286,7 @@ test('Android profile captures real browser touch input and releases the page af
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
   expect((await state(page)).sequence).toBe(0);
   await story(page).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
-  await story(page).getByRole('button', { name: 'Draw your sword', exact: true }).tap();
+  await story(page).getByRole('button', { name: 'Draw Your Sword', exact: true }).tap();
   await expect.poll(async () => (await state(page)).completed, { timeout: 12000 }).toBe(true);
   await swipe(140, 640, 0, -350);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);

@@ -63,7 +63,7 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
   }
   await rail.nth(2).click(); await expect(page.locator('.chapter').nth(2)).toHaveClass(/on/);
   await rail.nth(6).click();
-  await page.getByRole('button', { name: 'Draw your sword', exact: true }).click();
+  await page.getByRole('button', { name: 'Draw Your Sword', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Begin the Quest', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
   await expect(page.locator('#quest-game')).toBeFocused();
