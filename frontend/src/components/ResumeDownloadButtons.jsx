@@ -47,7 +47,6 @@ export default function ResumeDownloadButtons({
         <Link
           to="/contact"
           className={styles.contact}
-          aria-label="Contact Gregory"
           onPointerEnter={onActionHover}
           onFocus={onActionHover}
           onClick={onActionPress}

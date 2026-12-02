@@ -1,0 +1,79 @@
+export function destroyGame(game, audioContext) {
+  game.sound?.stopAll();
+  // A Game destroy emits scene DESTROY, not scene SHUTDOWN. Stop scenes first
+  // so existing scene-owned bridge, window-input and audio cleanup runs too.
+  game.scene.getScenes(false).forEach(scene => game.scene.stop(scene.scene.key));
+  game.destroy(true);
+  if (game.loop.started) game.loop.tick();
+  // Phaser intentionally leaves caller-supplied contexts open; this host owns it.
+  if (audioContext && audioContext.state !== 'closed') audioContext.close().catch(() => {});
+}
+
+// Phaser is deliberately not imported here. Use only its public Game/TimeStep,
+// scene, sound, keyboard and input APIs; the host owns focus and visibility.
+export function createGameLifecycle(game, { captureKeys, resetControls, audioContext, onAudioBlocked = () => {} }) {
+  let active = false, focused = false, manualPause = false, running = null, destroyed = false;
+  let pausedSounds = [], contextWasRunning = false;
+  const scenes = () => game.scene.getScenes(false);
+  const context = game.sound.context;
+  const guardContext = () => {
+    // Phaser's iOS visibility workaround can resume its context independently.
+    // Keep it suspended while this host owns a paused/inactive experience.
+    if (!destroyed && running === false && context?.state === 'running') context.suspend().catch(() => {});
+  };
+  context?.addEventListener('statechange', guardContext);
+  function keyboard() {
+    if (destroyed) return;
+    const enabled = active && focused && !manualPause;
+    if (!game.input?.keyboard) return;
+    game.input.keyboard.enabled = enabled;
+    if (enabled) game.input.keyboard.addCapture(captureKeys);
+    else {
+      game.input.keyboard.removeCapture(captureKeys);
+      scenes().forEach(scene => {
+        scene.input?.keyboard?.resetKeys();
+        scene.player?.releaseInput();
+      });
+      resetControls();
+    }
+  }
+  function sync() {
+    if (destroyed) return;
+    const shouldRun = active && !manualPause;
+    keyboard();
+    game.input.enabled = shouldRun;
+    if (running === shouldRun) return;
+    running = shouldRun;
+    if (!shouldRun) {
+      scenes().forEach(scene => scene.runTimer?.pauseRun('experience-inactive'));
+      pausedSounds = game.sound.getAll().filter(sound => sound.isPlaying);
+      pausedSounds.forEach(sound => sound.pause());
+      const context = game.sound.context;
+      contextWasRunning = context?.state === 'running';
+      if (contextWasRunning) context.suspend().catch(() => {});
+      game.pause();
+      game.loop.sleep();
+    } else {
+      scenes().forEach(scene => scene.runTimer?.resumeRun('experience-inactive'));
+      game.resume();
+      game.loop.wake();
+      const context = game.sound.context;
+      if ((contextWasRunning || pausedSounds.length) && context?.state === 'suspended') context.resume().catch(onAudioBlocked);
+      pausedSounds.forEach(sound => { if (sound.isPaused) sound.resume(); });
+      pausedSounds = [];
+    }
+  }
+  return {
+    setActive(value) { active = value; sync(); },
+    setFocused(value) { focused = value; keyboard(); },
+    setManualPause(value) { manualPause = value; sync(); },
+    sync,
+    destroy() {
+      if (destroyed) return;
+      active = false; sync(); destroyed = true; resetControls();
+      context?.removeEventListener('statechange', guardContext);
+      // A public tick drains deferred destruction even for an asleep/hidden game.
+      destroyGame(game, audioContext);
+    },
+  };
+}
