@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createParallaxEngine } from './engine/engine.js';
+import { createBackgroundAudio } from './audio/controller.js';
+import AudioSign from './audio/AudioSign.jsx';
 import './fonts.css';
 import './parallax.css';
 
@@ -7,19 +9,49 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
   const root = useRef(null);
   const callbacks = useRef({});
   const instance = useRef(null);
+  const audio = useRef(null);
+  const [audioState, setAudioState] = useState({ visible: false, enabled: false });
   useEffect(() => { callbacks.current = { onProgress, onReady, onChapterChange, onComplete, onEnterGame, onExit, onAssetError, onRendererError, reducedMotion }; });
   useEffect(() => {
-    const engine = createParallaxEngine(root.current, {
-      reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom,
-      ...Object.fromEntries(['onProgress', 'onReady', 'onChapterChange', 'onComplete', 'onEnterGame', 'onExit', 'onAssetError', 'onRendererError'].map(name => [name, (...args) => callbacks.current[name]?.(...args)])),
-    });
+    const soundtrack = createBackgroundAudio(setAudioState, { allowPreload: !mobileDom });
+    let engine;
+    try {
+      engine = createParallaxEngine(root.current, {
+        reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom,
+        ...Object.fromEntries(['onProgress', 'onComplete', 'onEnterGame', 'onExit', 'onAssetError', 'onRendererError'].map(name => [name, (...args) => callbacks.current[name]?.(...args)])),
+        onStageActive: soundtrack.setActive,
+        onKatanaStrike: () => soundtrack.playEffect('swordSlash'),
+        onResumeReveal: () => soundtrack.playEffect('resumeReveal'),
+        onReady() {
+          soundtrack.setReady();
+          callbacks.current.onReady?.();
+        },
+        onChapterChange(chapter) {
+          soundtrack.setChapter(chapter);
+          callbacks.current.onChapterChange?.(chapter);
+        },
+      });
+    } catch (error) {
+      soundtrack.destroy();
+      throw error;
+    }
+    audio.current = soundtrack;
     instance.current = engine;
-    return () => { engine.destroy(); instance.current = null; };
+    return () => {
+      soundtrack.destroy();
+      engine.destroy();
+      audio.current = null;
+      instance.current = null;
+    };
   }, [debug, integrated, mobileDom]);
   useEffect(() => {
     onEngine?.(instance.current);
     return () => onEngine?.(null);
   }, [debug, integrated, mobileDom, onEngine]);
   useEffect(() => { instance.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);
-  return <section ref={root} className="sg-parallax" tabIndex={0} aria-label="Samurai Greg cinematic introduction" />;
+  return <>
+    <section ref={root} className="sg-parallax" tabIndex={0} aria-label="Samurai Greg cinematic introduction" />
+    {audioState.visible && <AudioSign enabled={audioState.enabled} integrated={integrated} mobileDom={mobileDom}
+      reducedMotion={reducedMotion} onToggle={() => audio.current?.toggle()} />}
+  </>;
 }

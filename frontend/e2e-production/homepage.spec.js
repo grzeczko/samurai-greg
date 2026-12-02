@@ -5,8 +5,15 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   const enabled = process.env.VITE_PARALLAX_INTRO === 'true';
   await page.route('**/api/**', route => route.fulfill({ json: { data: [] } }));
   const scripts = []; page.on('request', request => { if (request.resourceType() === 'script') scripts.push(request.url()); });
+  const soundtrackRequests = [];
+  page.on('request', request => {
+    if (/\/(?:djovan-bamboo-wind|alexgrohl-dark-mystery|tokyorifft-code-of-the-samurai)[^/]*\.mp3$/.test(request.url())) soundtrackRequests.push(request.url());
+  });
   await page.goto('/');
   await expect(page.locator('.sg-parallax')).toHaveCount(enabled ? 1 : 0);
+  const audio = page.getByRole('button', { name: 'Background audio' });
+  await expect(audio).toHaveCount(enabled ? 1 : 0);
+  expect(soundtrackRequests).toEqual([]);
   await expect(page.getByRole('heading', { name: 'SAMURAI GREG', exact: true, level: 1 })).toBeVisible();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com');
   await expect(page.locator('meta[property="og:title"]')).toHaveCount(1);
@@ -19,7 +26,12 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
     await expect(featured.getByRole('link', { name: /Samurai Greg:/ })).toHaveAttribute('href', /phaser\.io\/news\//);
     await expect(featured.getByRole('link', { name: 'View Press & Recognition' })).toHaveAttribute('href', '/press');
     expect(scripts.some(url => /GameContainer-/.test(url))).toBe(false);
+    await audio.click();
+    await expect(audio).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+    expect(soundtrackRequests.some(url => url.includes('bamboo-wind'))).toBe(true);
+    expect(soundtrackRequests.every(url => url.includes('bamboo-wind'))).toBe(true);
     await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+    await expect(audio).toHaveCount(0);
     await expect(page.locator('.objective-screen')).toBeVisible();
   }
   await expect(page.locator('#phaser-container canvas')).toBeVisible();

@@ -774,8 +774,10 @@ export function createParallaxEngine(root, options = {}) {
   // =====================================================================================================
   // Katana sequence – plays on its own clock once the visitor scrolls past SEQ_AT, rewinds below SEQ_BACK.
   // =====================================================================================================
-  const SEQ_AT = 6.3, SEQ_BACK = 6.22, SEQ_DUR = 3.4;
+  const SEQ_AT = 6.3, SEQ_BACK = 6.22, SEQ_DUR = 3.4, STRIKE_AT = 0.49;
   let seq = 0, seqDir = 0;
+  const TEMPLE_AT = 4.9, RESUME_GLOW_AT = 5.2, RESUME_LIT_GLOW = 0.5;
+  let resumeRevealed = false;
   // the half of the world on the far side of the cut is a lightweight clone of the temple + character sets
   let worldB = null, syncPairs = [], imgPairs = [];
   let splitLookup = null;
@@ -844,6 +846,7 @@ export function createParallaxEngine(root, options = {}) {
 
 
     // ---- katana sequence clock ----
+    const previousSeq = seq;
     if (t >= SEQ_AT) seqDir = 1; else if (t < SEQ_BACK) seqDir = -1;
     if (reduceMotion) seq = seqDir > 0 ? 1 : 0;
     else seq = clamp(seq + (seqDir > 0 ? dt / SEQ_DUR : -dt * 2 / SEQ_DUR));
@@ -853,7 +856,7 @@ export function createParallaxEngine(root, options = {}) {
     const bladeP = ease(range(seq, 0.12, 0.27));                 // blade slides out of the guard
     const shineP = range(seq, 0.27, 0.40);                       // light runs down the finished blade
     const windP  = ease(range(seq, 0.40, 0.47));                 // pulls back into the wind-up (frame 04 → 05)
-    const strikeP = range(seq, 0.49, 0.56);                      // the cut, frame 05 → 01
+    const strikeP = range(seq, STRIKE_AT, 0.56);                 // the cut, frame 05 → 01
     const slashP = easeOut(range(seq, 0.51, 0.61));              // ink follows the blade
     const splitP = ease(range(seq, 0.64, 0.9));
     const finP   = range(seq, 0.86, 0.97);
@@ -893,8 +896,11 @@ export function createParallaxEngine(root, options = {}) {
     const storm  = er(t, 2.8, 3.25) * (1 - er(t, 4.0, 4.4));
     const demon  = er(t, 3.05, 3.7);
     const toW5   = er(t, 3.9, 4.45);
-    const toW6   = er(t, 4.9, 5.45);
-    const glow   = er(t, 5.2, 6.15);
+    const toW6   = er(t, TEMPLE_AT, 5.45);
+    const glow   = er(t, RESUME_GLOW_AT, 6.15);
+    if (t <= TEMPLE_AT) resumeRevealed = false;
+    const revealResume = !resumeRevealed && glow >= RESUME_LIT_GLOW;
+    if (revealResume) resumeRevealed = true;
 
     // ---- sets ----
     S(setEls.w1, "opacity", (1 - toW5).toFixed(3));
@@ -1048,6 +1054,10 @@ export function createParallaxEngine(root, options = {}) {
     if (destroyed) return;
     if (lastChapter !== active) { lastChapter = active; options.onChapterChange?.(active); }
     if (destroyed) return;
+    if (loop.running && revealResume) options.onResumeReveal?.();
+    if (loop.running && !reduceMotion && seqDir > 0 && previousSeq < STRIKE_AT && seq >= STRIKE_AT) {
+      options.onKatanaStrike?.();
+    }
     if (seq >= .97 && !completed) { completed = true; options.onComplete?.(); }
     if (seq < .97) completed = false;
 
@@ -1371,6 +1381,7 @@ export function createParallaxEngine(root, options = {}) {
     nav.setActive(running);
     if (running) loop.resume(); else loop.pause();
     nav.release();
+    options.onStageActive?.(!destroyed && active && intersecting);
   }
   const invalidateViewport = () => { viewportDirty = true; };
   const resize = new ResizeObserver(invalidateViewport);
