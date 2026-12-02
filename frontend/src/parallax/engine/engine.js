@@ -736,6 +736,7 @@ export function createParallaxEngine(root, options = {}) {
 
   const reader = $("story-dialog"), readerScroll = $("story-scroll"), closeReader = $("close-story");
   const readerPrevious = $("story-previous"), readerNext = $("story-next"), readerProgress = $("story-progress");
+  const readerSegments = [...reader.querySelectorAll(".story-progress-meter i")];
   const articles = [...readerScroll.querySelectorAll("[data-story-chapter]")].map(article => {
     const heading = article.querySelector("h2");
     heading.id = `${gradientId}-story-${article.dataset.storyChapter}`;
@@ -755,6 +756,10 @@ export function createParallaxEngine(root, options = {}) {
     readerScroll.setAttribute("aria-labelledby", heading.id);
     reader.style.setProperty("--chapter-accent", chapters[index].accent);
     readerProgress.textContent = `${chapters[index].numeral} of ${chapters.at(-1).numeral}`;
+    readerSegments.forEach((segment, i) => {
+      segment.toggleAttribute("data-past", i < index);
+      segment.toggleAttribute("data-current", i === index);
+    });
     setReaderStep(readerPrevious, chapters[index - 1]);
     setReaderStep(readerNext, chapters[index + 1]);
     if (reader.open) {

@@ -15,11 +15,10 @@ function chapterPanel({ numeral, title, place, accent, quote, teaser, closing, l
     style="--chapter-width: ${width}px; --chapter-height: ${height}cqh; --chapter-inset: ${inset}cqw; --chapter-lift: ${lift}cqh; --chapter-padding: ${padding}px; --chapter-opacity: ${opacity}; --chapter-accent: ${accent}">
     <div data-sg-overflow role="region" aria-label="${title}">
       <header class="chapter-heading">
-        <div class="chapter-meta">
-          <span class="chapter-number">Chapter ${numeral}</span>
-          <span class="chapter-place">${place}</span>
-        </div>
+        <span class="chapter-emblem" aria-hidden="true">${numeral}</span>
+        <p class="chapter-number">Chapter ${numeral}</p>
         <h2 class="chapter-title">${title}</h2>
+        <p class="chapter-place">${place}</p>
       </header>
       ${ornament}
       <blockquote class="chapter-quote">“${quote}”</blockquote>
@@ -38,6 +37,7 @@ function chapterArticle({ numeral, title, place, quote, paragraphs, dramatic, th
   return `<article class="story-article" data-story-chapter="${numeral}" hidden>
     <header class="story-heading">
       <p class="story-imprint">The Chronicles of Samurai Greg</p>
+      <span class="story-watermark" aria-hidden="true">${numeral}</span>
       <p class="chapter-number">Chapter ${numeral}</p>
       <h2 class="chapter-title" tabindex="-1">${title}</h2>
       <p class="chapter-place">${place}</p>
@@ -51,7 +51,8 @@ function chapterArticle({ numeral, title, place, quote, paragraphs, dramatic, th
       ${ornament}
       <p>${ending}</p>
     </div>
-    ${skills ? `<ol class="skills" aria-label="Engineering disciplines">${list(skills)}</ol>` : ''}
+    ${skills ? `<h3 class="story-skills-heading">The Five Arts of Mastery</h3>
+    <ol class="skills" aria-label="Engineering disciplines">${list(skills)}</ol>` : ''}
     <ul class="dossier" aria-label="Themes">${list(themes)}</ul>
   </article>`;
 }
@@ -74,7 +75,10 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
       <button data-sg="story-previous" type="button">
         <span class="story-nav-direction"><span aria-hidden="true">←</span> Previous</span><span class="story-nav-title"></span>
       </button>
-      <p data-sg="story-progress"></p>
+      <div class="story-nav-progress">
+        <p data-sg="story-progress"></p>
+        <span class="story-progress-meter" aria-hidden="true">${CHAPTERS.map(() => '<i></i>').join('')}</span>
+      </div>
       <button data-sg="story-next" type="button">
         <span class="story-nav-direction">Next <span aria-hidden="true">→</span></span><span class="story-nav-title"></span>
       </button>
