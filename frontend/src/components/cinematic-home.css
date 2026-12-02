@@ -259,6 +259,11 @@ dialog.quest-leave::backdrop { background: #030508db; }
   transform: rotate(45deg); animation: mobile-swipe-cue 1.8s ease-in-out infinite;
 }
 @keyframes mobile-swipe-cue { 50% { transform: translateY(-.2rem) rotate(45deg); } }
+/* Keep the tablet stage full-height while giving its controls and type more room. */
+.mobile-cinematic--tablet .sg-parallax [data-sg="rail"] { gap: clamp(2px, 1cqw, 12px); }
+.mobile-cinematic--tablet .sg-parallax [data-sg="hero"] h1 { font-size: clamp(38px, 6cqw, 72px); }
+.mobile-cinematic--tablet .sg-parallax [data-sg="hero"] .sub { font-size: clamp(19px, 2.4cqw, 28px); }
+.mobile-cinematic--tablet .sg-parallax .chapter .title { font-size: clamp(28px, 4cqw, 48px); }
 .mobile-cinematic-portfolio {
   position: absolute; right: max(12px, env(safe-area-inset-right));
   bottom: max(6px, env(safe-area-inset-bottom)); z-index: 2;

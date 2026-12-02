@@ -7,15 +7,16 @@ import ContactPage from './components/ContactPage.jsx';
 import ResumePage from './components/ResumePage.jsx';
 import { PortfolioLayout } from './components/SiteChrome.jsx';
 import { applySeoForRoute } from './seo.js';
+import { selectRenderingProfile } from './experience/renderingProfile.js';
 
 const PressPage = lazy(() => import('./components/PressPage.jsx'));
 const IntroPreview = import.meta.env.DEV ? lazy(() => import('./parallax/IntroPreview.jsx')) : null;
 
-// Choose once per document so rotating a phone never mounts the cinematic.
-const phoneScreen = Math.min(window.screen.width, window.screen.height) <= 600;
-const lightweightHome = phoneScreen && window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+// Keep the renderer stable when the device rotates or changes input accessories.
+const renderingProfile = selectRenderingProfile(window);
+const lightweightHome = renderingProfile !== 'desktop';
 const homepage = lightweightHome || import.meta.env.VITE_PARALLAX_INTRO === 'true'
-  ? <CinematicHome lightweight={lightweightHome} />
+  ? <CinematicHome lightweight={lightweightHome} tablet={renderingProfile === 'tablet'} />
   : <Suspense fallback={<p>Loading the quest…</p>}><LegacyGame /></Suspense>;
 
 function SeoRouteEffects() {

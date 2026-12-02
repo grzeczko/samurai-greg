@@ -23,6 +23,22 @@ const omittedLayers = new Set([
 
 export function createMobileArtwork() {
   const groups = new Map();
+  const pending = new Set();
+  const maxPreparations = 3;
+
+  function start(entry) {
+    const { img, src } = entry;
+    const ticket = {};
+    pending.add(ticket);
+    entry.ticket = ticket;
+    img.src = src;
+    img.decode().then(() => settle(true), () => settle(false));
+    function settle(decoded) {
+      pending.delete(ticket);
+      if (entry.ticket !== ticket) return;
+      entry.ready = decoded || (img.complete && img.naturalWidth > 0);
+    }
+  }
   return {
     includes(layerId) {
       return !omittedLayers.has(layerId);
@@ -30,30 +46,39 @@ export function createMobileArtwork() {
     add(img, src, [, , width, height]) {
       const name = src.split('/').at(-1);
       const phase = name === 's5_01_sunset_sky.webp' ? 'sunset' : name.split('_')[0];
-      const group = groups.get(phase) ?? { images: [], active: false, ready: false };
+      const group = groups.get(phase) ?? { images: [], active: false };
       const mobileSrc = width * height >= 1_000_000 ? '/parallax/mobile/' + name : src;
       group.images.push({ img, src: mobileSrc });
       groups.set(phase, group);
     },
     prepare(target, previous) {
-      let ready = true;
       for (const [phase, group] of groups) {
         const { visible, preload } = ranges[phase];
-        const needed = contains(visible, target);
+        group.needed = contains(visible, target);
         const keep = contains(preload, target) || contains(visible, previous);
-        if (keep !== group.active) {
-          group.active = keep;
-          group.ready = false;
-          for (const { img, src } of group.images) {
-            if (keep) img.src = src;
-            else img.removeAttribute('src');
+        if (group.active && !keep) {
+          for (const entry of group.images) {
+            entry.img.removeAttribute('src');
+            entry.ticket = null;
+            entry.ready = false;
           }
         }
-        if (!needed) continue;
-        if (!group.ready) group.ready = group.images.every(({ img }) => img.complete && img.naturalWidth);
-        if (!group.ready) ready = false;
+        group.active = keep;
       }
-      return ready;
+      // Newly visible images take the next available slots ahead of preload work.
+      for (const priority of [true, false]) {
+        for (const group of groups.values()) {
+          if (!group.active || group.needed !== priority) continue;
+          for (const entry of group.images) {
+            if (pending.size >= maxPreparations) break;
+            if (!entry.ticket) start(entry);
+          }
+        }
+      }
+      for (const group of groups.values()) {
+        if (group.needed && !group.images.every(entry => entry.ready)) return false;
+      }
+      return true;
     },
   };
 }

@@ -65,7 +65,7 @@ function OpeningCopy({ heading: Heading = 'h1' }) {
   </>;
 }
 
-export default function CinematicHome({ lightweight = false }) {
+export default function CinematicHome({ lightweight = false, tablet = false }) {
   const engine = useRef(null);
   const opening = useRef(null);
   const stage = useRef(null);
@@ -166,7 +166,7 @@ export default function CinematicHome({ lightweight = false }) {
     <main>
       {lightweight ? (
         <>
-          {mobileAnimated && <section id="mobile-cinematic" ref={stage} tabIndex={-1} className="mobile-cinematic" aria-label="Animated intro">
+          {mobileAnimated && <section id="mobile-cinematic" ref={stage} tabIndex={-1} className={tablet ? 'mobile-cinematic mobile-cinematic--tablet' : 'mobile-cinematic'} aria-label="Animated intro">
             {state.owner === 'cinematic' && <>
               <MobileIntroBoundary onFailure={mobileIntroFailure}>
                 <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
