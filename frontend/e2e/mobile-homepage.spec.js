@@ -194,7 +194,7 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   await expect(story.locator('img[src="/parallax/mobile/s4_04_demon_samurai.webp"]')).toBeVisible();
   await expect(story.locator('img[src*="s6_08_golden_resume"]')).toHaveCount(0);
   await rail.nth(6).click();
-  await story.getByRole('button', { name: 'Draw your sword', exact: true }).tap();
+  await story.getByRole('button', { name: 'Draw Your Sword', exact: true }).tap();
   await expect(story.locator('[data-sg=worldB]')).toBeAttached({ timeout: 12000 });
   const enter = page.getByRole('button', { name: 'Begin the Quest', exact: true });
   await expect(enter).toBeVisible();

@@ -149,6 +149,8 @@
 .sg-parallax .fx-smear .core { stroke-width: 9; }
 .sg-parallax .fx-smear path.arc-glow { stroke: #ffd9a0; stroke-width: 90; opacity: .3; filter: blur(14px); }
 .sg-parallax .fx-smear path.arc-core { stroke: #fff6e6; stroke-width: 16; opacity: .85; filter: blur(1.5px); }
+/* The painted poses end at the master canvas edge. Feather it into the temple steps. */
+.sg-parallax img[src*="/s7_"][src*="_slash_frame_"] { mask-image: linear-gradient(#000 89%, transparent); }
 
 /* ---------- overlays ---------- */
 .sg-parallax [data-sg="flash"] { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen;
@@ -359,8 +361,6 @@
   display: inline-grid; place-items: center;
   inline-size: 16px; font-size: 15px; line-height: 1;
 }
-.sg-parallax .chapter-actions [data-sg="draw-sword"] { color: var(--ivory); }
-.sg-parallax [data-sg="draw-sword"]:disabled { cursor: default; opacity: .65; }
 .sg-parallax :is(.chapter-actions, .story-dialog) button:focus-visible,
 .sg-parallax [data-sg-overflow]:focus-visible,
 .sg-parallax .story-heading h2:focus-visible {
@@ -619,6 +619,175 @@ html:has(.sg-parallax .story-dialog[open]) { overflow: hidden; scrollbar-gutter:
 .sg-parallax .skills li.lit { color: var(--ivory); }
 @media (max-width: 470px) {
   .sg-parallax .skills li { flex-basis: calc(33.333% - var(--chapter-space-2)); }
+}
+
+/* ---------- Chapter VII sword invitation ---------- */
+.sg-parallax [data-sg="stage"] {
+  /* Action framing reads these resolved stage insets on resize. */
+  scroll-padding: max(58px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.sg-parallax :is([data-sg="chapter-nav"], [data-sg="rail"]) { transition: opacity .22s; }
+.sg-parallax.sg-sword-playing :is([data-sg="chapter-nav"], [data-sg="rail"]) { opacity: 0; }
+.sg-parallax [data-sg="cancel-sword"]:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  top: max(6px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  color: var(--ivory);
+  background: #090c10e8;
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+}
+.sg-parallax [data-sg="cancel-sword"]:focus-visible { outline: 2px solid var(--amber-hot); }
+.sg-parallax [data-sg="stage"] {
+  --sword-height: 60px;
+  --sword-card-lift: calc(var(--sword-height) + 53px);
+}
+.sg-parallax .sword-cta {
+  --sword-gold: #efd09a;
+  --sword-width: clamp(280px, 24cqw, 324px);
+  --sword-safe-margin: max(16px, env(safe-area-inset-left) + 12px, env(safe-area-inset-right) + 12px);
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  bottom: var(--chapter-card-bottom);
+  width: min(var(--sword-width), calc(100% - 2 * var(--sword-safe-margin)));
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin-inline: auto;
+  color: var(--sword-gold);
+  text-align: center;
+  text-shadow: 0 1px 4px #000, 0 0 10px #000, 0 0 18px #000;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(7px);
+  pointer-events: none;
+  transition: opacity 200ms ease, visibility 0s 200ms, transform 200ms ease;
+}
+.sg-parallax .sword-cta:not([inert]) {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 360ms ease 140ms, transform 360ms ease-out 140ms;
+}
+.sg-parallax .sword-cta-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 650 10px/14px var(--sans);
+  letter-spacing: .17em;
+  text-transform: uppercase;
+}
+.sg-parallax .sword-cta-eyebrow::before,
+.sg-parallax .sword-cta-eyebrow::after {
+  content: "";
+  width: 18px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #efd09a9c);
+}
+.sg-parallax .sword-cta-eyebrow::after { transform: scaleX(-1); }
+.sg-parallax .sword-cta-caption { color: var(--ivory); font: italic 600 17px/19px var(--serif); }
+.sg-parallax [data-sg="draw-sword"] {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--sword-height);
+  padding: 6px 12px;
+  border: 1px solid #c49961;
+  border-radius: 2px;
+  background: linear-gradient(165deg, #31241c 0%, #151316 58%, #231a17);
+  box-shadow: 0 4px 18px #060407ba, 0 0 22px #daa35b40;
+  color: var(--sword-gold);
+  font: 650 clamp(17px, 2.4cqw, 21px)/1.1 var(--display);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: manipulation;
+  transition: box-shadow 160ms ease, color 160ms ease;
+}
+.sg-parallax [data-sg="draw-sword"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #bd905258;
+  background:
+    linear-gradient(#ecc286, #ecc286) 0 0 / 9px 1px,
+    linear-gradient(#ecc286, #ecc286) 0 0 / 1px 9px,
+    linear-gradient(#ecc286, #ecc286) 100% 100% / 9px 1px,
+    linear-gradient(#ecc286, #ecc286) 100% 100% / 1px 9px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.sg-parallax [data-sg="draw-sword"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(112deg, transparent 38%, #edc48420 50%, transparent 62%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+.sg-parallax .sword-cta:not([inert]) [data-sg="draw-sword"]::after {
+  animation: sg-sword-sheen 1.05s ease-out 2s 1;
+}
+@keyframes sg-sword-sheen { to { transform: translateX(100%); } }
+.sg-parallax [data-sg="draw-sword"]:enabled { pointer-events: auto; }
+.sg-parallax [data-sg="draw-sword"] svg { flex: none; }
+.sg-parallax [data-sg="draw-sword"]:is(:focus-visible, :active) {
+  color: #fff0d0; box-shadow: 0 4px 18px #060407ba, 0 0 25px #daa35b72;
+}
+@media (hover: hover) {
+  .sg-parallax [data-sg="draw-sword"]:enabled:hover {
+    color: #fff0d0; box-shadow: 0 4px 18px #060407ba, 0 0 25px #daa35b72;
+  }
+}
+.sg-parallax .story-dialog[open] ~ [data-sg="scroller"] .sword-cta { visibility: hidden; }
+
+@container (max-width: 1190px) {
+  .sg-parallax .chapter[data-chapter="VII"] {
+    bottom: calc(var(--chapter-card-bottom) + var(--sword-card-lift));
+    max-height: min(var(--chapter-height), calc(100cqh - var(--chapter-card-bottom) - var(--sword-card-lift) - 48px));
+  }
+}
+@container (max-width: 600px) {
+  .sg-parallax [data-sg="stage"] { --sword-height: 52px; }
+  .sg-parallax .sword-cta { --sword-width: min(70cqw, 300px); }
+}
+@container (max-width: 420px) and (max-height: 630px) and (orientation: portrait) {
+  .sg-parallax [data-sg="stage"] { --sword-height: 48px; --sword-card-lift: calc(var(--sword-height) + 45px); }
+  .sg-parallax .chapter[data-chapter="VII"] { max-height: 29cqh; }
+  .sg-parallax .sword-cta { gap: 3px; }
+  .sg-parallax .sword-cta-caption { font-size: 15px; line-height: 17px; }
+}
+@container (max-width: 360px) {
+  .sg-parallax .sword-cta { --sword-width: 78cqw; }
+  .sg-parallax [data-sg="draw-sword"] { gap: 7px; font-size: 16px; }
+  .sg-parallax [data-sg="draw-sword"] svg { width: 19px; }
+}
+@container (max-height: 460px) and (orientation: landscape) {
+  .sg-parallax [data-sg="stage"] { --sword-height: 46px; --sword-card-lift: calc(var(--sword-height) + 44px); }
+  .sg-parallax .sword-cta { gap: 3px; }
+  .sg-parallax .sword-cta-caption { font-size: 15px; line-height: 16px; }
+  .sg-parallax [data-sg="draw-sword"] { font-size: clamp(16px, 2.2cqw, 18px); }
+}
+@container (min-width: 820px) and (max-width: 1190px) and (max-height: 460px) and (orientation: landscape) {
+  .sg-parallax .chapter[data-chapter="VII"] {
+    --sword-card-inset: max(16px, var(--chapter-inset), env(safe-area-inset-left));
+    bottom: var(--chapter-card-bottom);
+    width: min(var(--chapter-width), calc(50cqw - clamp(140px, 12cqw, 162px) - var(--sword-card-inset) - 10px));
+    max-height: min(49cqh, calc(100cqh - var(--chapter-card-bottom) - 45px));
+  }
 }
 
 /* ---------- finale (under the scene; revealed by the slash) ---------- */

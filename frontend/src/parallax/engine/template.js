@@ -7,8 +7,12 @@ const bookIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" st
   stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M12 6c-2.6-2-5.6-2.5-9-1.5v14c3.4-1 6.4-.5 9 1.5 2.6-2 5.6-2.5 9-1.5v-14c-3.4-1-6.4-.5-9 1.5Zm0 0v14"/>
 </svg>`;
+const katanaIcon = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M8 16C13 11 17 6 22 2c-2 6-7 12-12 16M6 14l4 4m-2 0-4 4-2-2 4-4m-3 3 2 2"/>
+</svg>`;
 
-function chapterPanel({ numeral, title, place, accent, quote, teaser, closing, layout }) {
+function chapterPanel({ numeral, title, place, accent, quote, teaser, layout }) {
   const { width, height, inset, lift, padding, opacity, portraitAlign = 'center' } = layout;
   return `<section class="chapter" data-chapter="${numeral}" aria-hidden="true" inert
     data-portrait-align="${portraitAlign}"
@@ -26,7 +30,6 @@ function chapterPanel({ numeral, title, place, accent, quote, teaser, closing, l
     </div>
     <div class="chapter-actions">
       <button data-sg="read-story" type="button" aria-haspopup="dialog">${bookIcon}Read the Chapter <span aria-hidden="true">→</span></button>
-      ${closing ? '<button data-sg="draw-sword" type="button" disabled>Draw your sword</button>' : ''}
     </div>
   </section>`;
 }
@@ -126,6 +129,13 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
 
     ${CHAPTERS.map(chapterPanel).join('')}
 
+    <div class="sword-cta" data-sg="sword-cta" inert>
+      <p class="sword-cta-eyebrow">The final challenge</p>
+      <button data-sg="draw-sword" type="button" disabled>${katanaIcon}<span>Draw Your Sword</span></button>
+      <p class="sword-cta-caption">Your destiny awaits.</p>
+    </div>
+
+    <button data-sg="cancel-sword" type="button" hidden>Cancel draw</button>
     <nav data-sg="rail" aria-label="Story chapters"></nav>
     <nav data-sg="chapter-nav" aria-label="Chapter navigation">
       <button data-sg="previous" type="button" aria-label="Previous chapter" aria-disabled="true">

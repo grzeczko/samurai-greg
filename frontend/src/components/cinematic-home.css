@@ -374,6 +374,7 @@ dialog.quest-leave::backdrop { background: #030508db; }
   display: inline-flex; align-items: center; min-height: 44px; padding-inline: .75rem;
   background: #090c10e8; border: 1px solid #e2a45370; color: #f1ce9c; font-size: .8125rem;
 }
+.sg-sword-playing ~ .mobile-cinematic-portfolio { visibility: hidden; }
 @media (orientation: landscape) {
   .mobile-cinematic-portfolio { left: auto; right: max(148px, env(safe-area-inset-right) + 136px); }
 }
