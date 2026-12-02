@@ -9,7 +9,7 @@ export function createParallaxEngine(root, options = {}) {
   const mobileArtwork = options.mobileDom ? createMobileArtwork() : null;
   root.innerHTML = template;
   if (options.integrated) {
-    root.querySelector('[data-sg="hero"]').replaceChildren();
+    if (!mobileArtwork) root.querySelector('[data-sg="hero"]').replaceChildren();
     root.querySelector('[data-sg="finale"] small').remove();
   }
   const cleanup = [], images = new Set(), contexts = new Map(), timers = new Set();
@@ -687,10 +687,12 @@ export function createParallaxEngine(root, options = {}) {
   // Navigation – wheel input scrubs the story; swipes, keys and the rail play to chapter stops.
   // =====================================================================================================
   const nav = createNavigation(root, {
+    mobileStage: !!mobileArtwork,
     isActive: () => !destroyed && active && visible && intersecting,
     reducedMotion: () => reduceMotion,
     isComplete: () => completed,
-    onEscape: () => { if (!mobileArtwork) options.onEnterGame?.(); },
+    onExit: options.onExit,
+    onEscape: () => mobileArtwork ? options.onExit?.() : options.onEnterGame?.(),
   });
   cleanup.push(nav.destroy);
   const { STOPS, nearestStop } = nav;
@@ -713,6 +715,10 @@ export function createParallaxEngine(root, options = {}) {
   const railBtns = [...root.querySelectorAll('[data-sg=rail] button')];
   railBtns.forEach(b => { b.setAttribute("aria-label", b.textContent.trim()); listen(b, "click", () => goTo(+b.dataset.go + 1)); });
   const hero = $("hero"), cue = $("scrollcue"), idleCue = $("idlecue"), debug = $("debug");
+  if (mobileArtwork) {
+    cue.querySelector("span").textContent = "Swipe up to explore";
+    idleCue.querySelector("span").textContent = "Swipe to continue";
+  }
   const progressBar = root.querySelector('[data-sg=progress] i'), rail = $("rail"), progress = $("progress");
   const flash = $("flash"), veil = $("veil"), burst = $("burst"), cutGlow = $("cutGlow"), scene = $("scene"), finale = $("finale");
   const enterBtn = $("enter"), replayBtn = $("replay");
@@ -800,7 +806,11 @@ export function createParallaxEngine(root, options = {}) {
     // that also redraws them and updates the camera, never between painted frames.
     if (viewportDirty || pixelRatio !== (devicePixelRatio || 1)) {
       viewportDirty = false;
-      if (layout()) { endDrag(); nav.release(); }
+      const previousWidth = vw;
+      if (layout()) {
+        endDrag();
+        if (!mobileArtwork || vw !== previousWidth) nav.release();
+      }
     }
     const dtMs = Math.min(100, time - lastFrame || 16); lastFrame = time;
     const dt = dtMs / 1000;

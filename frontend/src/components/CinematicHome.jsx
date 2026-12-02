@@ -45,11 +45,11 @@ function LeaveQuestDialog({ onStay, onLeave }) {
   </dialog>;
 }
 
-function OpeningCopy() {
+function OpeningCopy({ heading: Heading = 'h1' }) {
   return <>
     <p className="portfolio-name">{copy.identity}</p>
     <p className="portfolio-experience">{copy.badge}</p>
-    <h1>{copy.brandTitle}</h1>
+    <Heading>{copy.brandTitle}</Heading>
     <p className="portfolio-quest">{copy.questTitle}</p>
     <div className="portfolio-identity">
       {copy.roles.map(role => <p key={role}>{role}</p>)}
@@ -143,6 +143,11 @@ export default function CinematicHome({ lightweight = false }) {
     const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax');
     target?.focus({ preventScroll: true });
   }, [lightweight, mobileAnimated]);
+  const showPortfolio = useCallback(() => {
+    const profile = document.getElementById('cinematic-intro');
+    profile?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    profile?.focus({ preventScroll: true });
+  }, []);
   const progress = useCallback(progress => {
     const pastOpening = progress >= .28;
     if (opening.current && opening.current.classList.contains('portfolio-opening--past') !== pastOpening) {
@@ -161,11 +166,22 @@ export default function CinematicHome({ lightweight = false }) {
     <main>
       {lightweight ? (
         <>
+          {mobileAnimated && <section id="mobile-cinematic" ref={stage} tabIndex={-1} className="mobile-cinematic" aria-label="Animated intro">
+            {state.owner === 'cinematic' && <>
+              <MobileIntroBoundary onFailure={mobileIntroFailure}>
+                <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
+                  <ParallaxExperience integrated mobileDom onEngine={attach} onComplete={finale} onEnterGame={enterGame}
+                    onExit={showPortfolio} onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
+                </Suspense>
+              </MobileIntroBoundary>
+              <a className="mobile-cinematic-portfolio" href="#cinematic-intro">Portfolio</a>
+            </>}
+          </section>}
           <section id="cinematic-intro" ref={mobileAnimated ? null : stage} tabIndex={-1}
             className={mobileAnimated ? 'mobile-opening mobile-opening--animated' : 'mobile-opening'} aria-label="Samurai Greg portfolio">
             {!mobileAnimated && <img src="/mobile-samurai-opening.webp" width="960" height="600" alt="" fetchPriority="high" />}
             <div className="mobile-opening-copy">
-              <OpeningCopy />
+              <OpeningCopy heading={mobileAnimated && state.owner === 'cinematic' ? 'h2' : 'h1'} />
               {ParallaxExperience && !reducedMotion && <div className="mobile-intro-controls">
                 <button onClick={() => { setIntroFailed(false); setMobileStatic(mobileAnimated); }}>
                   {mobileAnimated ? 'Use static view' : 'Play animated intro'}
@@ -175,14 +191,6 @@ export default function CinematicHome({ lightweight = false }) {
               {introFailed && <p role="status">The animated intro could not load. The static portfolio is available.</p>}
             </div>
           </section>
-          {mobileAnimated && <section id="mobile-cinematic" ref={stage} tabIndex={-1} className="mobile-cinematic" aria-label="Animated intro">
-            {state.owner === 'cinematic' && <MobileIntroBoundary onFailure={mobileIntroFailure}>
-              <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-                <ParallaxExperience integrated mobileDom onEngine={attach} onComplete={finale} onEnterGame={enterGame}
-                  onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
-              </Suspense>
-            </MobileIntroBoundary>}
-          </section>}
         </>
       ) : (
         <section id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
