@@ -36,7 +36,27 @@ function LeaveQuestDialog({ onStay, onLeave }) {
   </dialog>;
 }
 
-export default function CinematicHome() {
+function OpeningCopy() {
+  return <>
+    <p className="portfolio-name">{copy.identity}</p>
+    <p className="portfolio-experience">{copy.badge}</p>
+    <h1>{copy.brandTitle}</h1>
+    <p className="portfolio-quest">{copy.questTitle}</p>
+    <div className="portfolio-identity">
+      {copy.roles.map(role => <p key={role}>{role}</p>)}
+      <nav aria-label="Professional profiles">
+        <a href={resumeLinks.linkedIn} target="_blank" rel="noreferrer">LinkedIn</a>
+        <a href={resumeLinks.stackOverflow} target="_blank" rel="noreferrer">Stack Overflow</a>
+        <a href={resumeLinks.github} target="_blank" rel="noreferrer">GitHub</a>
+      </nav>
+      <nav aria-label="Résumé downloads">
+        {Object.values(RESUME_FILES).map(file => <a key={file.filename} href={file.href} download={file.filename}>{file.label}</a>)}
+      </nav>
+    </div>
+  </>;
+}
+
+export default function CinematicHome({ lightweight = false }) {
   const engine = useRef(null);
   const opening = useRef(null);
   const stage = useRef(null);
@@ -62,12 +82,12 @@ export default function CinematicHome() {
   useEffect(() => {
     const visibility = () => dispatch({ type: 'FOREGROUND', visible: !document.hidden });
     visibility(); document.addEventListener('visibilitychange', visibility);
-    const observer = new IntersectionObserver(entries => {
+    const observer = lightweight ? null : new IntersectionObserver(entries => {
       if (entries[0].intersectionRatio >= .6) dispatch({ type: 'VIEW_INTRO' });
     }, { threshold: [.6] });
-    observer.observe(stage.current);
-    return () => { document.removeEventListener('visibilitychange', visibility); observer.disconnect(); };
-  }, []);
+    observer?.observe(stage.current);
+    return () => { document.removeEventListener('visibilitychange', visibility); observer?.disconnect(); };
+  }, [lightweight]);
   const enterGame = useCallback(() => {
     engine.current?.pause();
     dispatch({ type: 'ENTER_GAME' });
@@ -83,12 +103,13 @@ export default function CinematicHome() {
     });
   }, []);
   const replay = useCallback(() => {
-    // Keep the existing Phaser session mounted; only story progress is rewound.
+    // Keep the existing Phaser session mounted while returning to the opening.
     dispatch({ type: 'REPLAY' });
     engine.current?.replay();
     document.getElementById('cinematic-intro')?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    document.querySelector('.sg-parallax')?.focus({ preventScroll: true });
-  }, []);
+    const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax');
+    target?.focus({ preventScroll: true });
+  }, [lightweight]);
   const progress = useCallback(progress => {
     const pastOpening = progress >= .28;
     if (opening.current && opening.current.classList.contains('portfolio-opening--past') !== pastOpening) {
@@ -101,34 +122,27 @@ export default function CinematicHome() {
   const failure = useCallback(() => dispatch({ type: 'FAILURE' }), []);
   const retry = useCallback(() => dispatch({ type: 'RETRY' }), []);
   const finale = useCallback(() => dispatch({ type: 'FINALE' }), []);
-  return <div className="cinematic-home" data-experience={experienceState(state)}>
-    <SiteHeader onReplay={replay} playAction={<button onClick={enterGame}>{state.ready ? 'Return to Game' : 'Skip Intro / Play Game'}</button>} />
+  return <div className={lightweight ? 'cinematic-home mobile-portfolio' : 'cinematic-home'} data-experience={experienceState(state)}>
+    <SiteHeader onReplay={lightweight ? undefined : replay}
+      playAction={<button onClick={enterGame}>{state.ready ? 'Return to Game' : lightweight ? 'Play Game' : 'Skip Intro / Play Game'}</button>} />
     <main>
-      <section id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
-        <div ref={opening} className="portfolio-opening">
-          <p className="portfolio-name">{copy.identity}</p>
-          <p className="portfolio-experience">{copy.badge}</p>
-          <h1>{copy.brandTitle}</h1>
-          <p className="portfolio-quest">{copy.questTitle}</p>
-          <div className="portfolio-identity">
-            {copy.roles.map(role => <p key={role}>{role}</p>)}
-            <nav aria-label="Professional profiles">
-              <a href={resumeLinks.linkedIn} target="_blank" rel="noreferrer">LinkedIn</a>
-              <a href={resumeLinks.stackOverflow} target="_blank" rel="noreferrer">Stack Overflow</a>
-              <a href={resumeLinks.github} target="_blank" rel="noreferrer">GitHub</a>
-            </nav>
-            <nav aria-label="Résumé downloads">
-              {Object.values(RESUME_FILES).map(file => <a key={file.filename} href={file.href} download={file.filename}>{file.label}</a>)}
-            </nav>
+      {lightweight ? (
+        <section id="cinematic-intro" ref={stage} tabIndex={-1} className="mobile-opening" aria-label="Samurai Greg portfolio">
+          <img src="/mobile-samurai-opening.webp" width="960" height="600" alt="" fetchPriority="high" />
+          <div className="mobile-opening-copy"><OpeningCopy /></div>
+        </section>
+      ) : (
+        <section id="cinematic-intro" className="portfolio-intro" aria-label="Cinematic portfolio">
+          <div ref={opening} className="portfolio-opening"><OpeningCopy /></div>
+          <div ref={stage} className="portfolio-stage">
+            <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
+              <ParallaxExperience integrated onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} />
+            </Suspense>
           </div>
-        </div>
-        <div ref={stage} className="portfolio-stage">
-          <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-            <ParallaxExperience integrated onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} />
-          </Suspense>
-        </div>
-      </section>
+        </section>
+      )}
       <GameSlot requested={state.requested} active={gameActive} onEnterGame={enterGame} onReplayIntro={replay}
+        returnLabel={lightweight ? 'Back to portfolio' : undefined}
         onReady={ready} onPhaseChange={phase} onVisibilityChange={visible} onFailure={failure} onRetry={retry} />
       <div className="portfolio-sharing"><ShareQuestBar /></div>
       <PortfolioRecognition />

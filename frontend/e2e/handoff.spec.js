@@ -5,7 +5,8 @@ async function open(page) {
   await observeExperiences(page); await mockGameApi(page); await page.goto('/');
 }
 
-test('initial cinematic never loads Phaser, starts audio or creates a game canvas; skip is single-flight', async ({ page }) => {
+test('initial cinematic never loads Phaser, starts audio or creates a game canvas; skip is single-flight', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop cinematic pre-activation');
   const scripts = []; page.on('request', request => { if (request.resourceType() === 'script') scripts.push(request.url()); });
   await page.addInitScript(() => {
     window.__audioContexts = [];
@@ -34,7 +35,7 @@ test('module and asset failures provide retry without duplicate canvases', async
     if (failModule) { failModule = false; await route.abort(); }
     else await route.fallback();
   });
-  await page.goto('/'); await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+  await page.goto('/'); await page.locator('.portfolio-nav').getByRole('button', { name: /Play Game/ }).click();
   await expect(page.getByRole('heading', { name: 'The quest could not load' })).toBeVisible();
   await page.getByRole('button', { name: 'Retry game' }).click();
   // Some browsers cache a failed module load until reload. Recovery must always
@@ -53,7 +54,7 @@ test('module and asset failures provide retry without duplicate canvases', async
     }
     return route.continue();
   });
-  await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+  await page.locator('.portfolio-nav').getByRole('button', { name: /Play Game/ }).click();
   await expect(page.getByRole('heading', { name: 'The quest could not load' })).toBeVisible();
   failAsset = false;
   await page.getByRole('button', { name: 'Retry game' }).click();
@@ -62,7 +63,8 @@ test('module and asset failures provide retry without duplicate canvases', async
 });
 
 test('replay, offscreen and hidden-tab transitions freeze simulation, preserve progress and restore only the owner', async ({ page, isMobile }) => {
-  await open(page); if (isMobile) await page.setViewportSize({ width: 844, height: 390 });
+  test.skip(isMobile, 'Desktop cinematic loop ownership');
+  await open(page);
   await beginQuest(page);
   const originalGame = await page.evaluate(() => { window.__savedGame = window.__testGame; return window.__gameBoots; });
   await page.locator('.portfolio-mark').click();
@@ -119,7 +121,7 @@ test('title, Hall of Fame, gesture audio preferences and route-abandon confirmat
   await expect(page).toHaveURL(/\/contact$/);
   expect(await page.evaluate(() => window.__testGame.loop.running)).toBe(false);
   await expect(page.locator('.sg-parallax, #phaser-container canvas')).toHaveCount(0);
-  await page.goBack(); await expect(page.locator('.portfolio-opening')).toBeVisible();
+  await page.goBack(); await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
   await expect(page.locator('#phaser-container canvas')).toHaveCount(0);
 });
 
@@ -164,7 +166,7 @@ test('all 18 codexes, completion, mocked high-score submission and play-again pr
 test('keyboard and mobile controls retain ownership, rotation and manual pause', async ({ page, isMobile }) => {
   await open(page);
   if (isMobile) {
-    await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
+    await page.locator('.portfolio-nav').getByRole('button', { name: /Play Game/ }).click();
     await expect(page.getByRole('heading', { name: /Rotate your device/ })).toBeVisible();
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
@@ -194,12 +196,15 @@ test('keyboard and mobile controls retain ownership, rotation and manual pause',
   }
   await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
-  await page.getByRole('button', { name: /Return to the story/ }).click();
-  await expect(page.locator('.portfolio-opening')).toBeInViewport();
+  await page.getByRole('button', { name: /Return to the story|Back to portfolio/ }).click();
+  await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeInViewport();
   await page.getByRole('button', { name: 'Return to Game', exact: true }).click();
   await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const box = document.querySelector('#quest-game').getBoundingClientRect();
+    return { running: window.__testGame.loop.running, experience: document.querySelector('.cinematic-home').dataset.experience, top: box.top, bottom: box.bottom, height: innerHeight, fullscreen: !!document.fullscreenElement };
+  })).toMatchObject({ running: true });
   await expect(page.locator('#quest-game')).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.__testGame.input.keyboard.enabled)).toBe(true);
   if (!isMobile) {
@@ -233,7 +238,7 @@ test('route cycles dispose game loops, canvases, audio and bridge listeners', as
     expect(await page.evaluate(() => window.__testGame.loop.running)).toBe(false);
     await expect.poll(() => page.evaluate(() => !window.__lastContext || window.__lastContext.state === 'closed')).toBe(true);
     expect(await page.evaluate(async () => (await import('/src/game/events.js')).eventBridge.listenerCount('ui:press-start'))).toBe(0);
-    await page.goBack(); await expect(page.locator('.portfolio-opening')).toBeVisible();
+    await page.goBack(); await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
     await expect(page.locator('#phaser-container canvas')).toHaveCount(0);
   }
   expect(errors).toEqual([]);

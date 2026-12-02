@@ -165,7 +165,7 @@ const EMPTY_RECORD_STATE = {
   error: '',
 };
 
-export default function GameContainer({ integrated = false, active = true, onReplayIntro, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
+export default function GameContainer({ integrated = false, active = true, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
   const gameInstanceRef = useRef(null);
   const focusFrameRef = useRef(null);
   useEffect(() => () => {
@@ -365,8 +365,8 @@ export default function GameContainer({ integrated = false, active = true, onRep
 
   useEffect(() => { callbacks.current.onPhaseChange?.(gamePhase, isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate'); }, [gamePhase, isPauseMenuOpen, isHallOfFameOpen, currentPowerup]);
 
-  const focusGameArea = useCallback(() => {
-    if (integrated && !activeRef.current) return;
+  const focusGameArea = useCallback((realign = false) => {
+    if (integrated && !realign && !activeRef.current) return;
     if (mobileDeviceRef.current && !integrated) {
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     } else if (!integrated) {
@@ -377,7 +377,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
     const applyFocus = () => {
       focusFrameRef.current = null;
       if (integrated) {
-        if (!activeRef.current) return;
+        if (document.hidden || (!realign && !activeRef.current)) return;
         focusQuestGame();
         return;
       }
@@ -727,7 +727,8 @@ export default function GameContainer({ integrated = false, active = true, onRep
   const handlePauseResume = useCallback(() => {
     lifecycleRef.current?.setManualPause(false);
     eventBridge.emit('game:pause-resume');
-    if (integrated) focusGameArea();
+    // An explicit Resume can arrive before the visibility observer updates after fullscreen.
+    if (integrated) focusGameArea(true);
   }, [integrated, focusGameArea]);
 
   const handlePauseRestartCheckpoint = useCallback(() => {
@@ -888,7 +889,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
         <nav aria-label="Game options">
           {gamePhase !== 'title' && !['playing', 'portal'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(); }}>View Title Screen</button>}
           <button disabled={!titleReady} onClick={() => setIsHallOfFameOpen(true)}>Hall of Fame</button>
-          <button onClick={returnToStory}>Replay Intro</button>
+          <button onClick={returnToStory}>{returnLabel ?? 'Replay Intro'}</button>
         </nav>
       </div>}
 
@@ -980,7 +981,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
                   isMobile={isMobileGameDevice}
                   onResume={handlePauseResume}
                   onRestartCheckpoint={handlePauseRestartCheckpoint}
-                  onReplayIntro={integrated ? returnToStory : undefined}
+                  onReplayIntro={integrated ? returnToStory : undefined} returnLabel={returnLabel}
                 />
               )}
               {!gameBootError && (
