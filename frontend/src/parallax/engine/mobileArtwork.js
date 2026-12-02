@@ -12,6 +12,8 @@ const ranges = {
   char: { visible: [0, Infinity], preload: [0, Infinity] },
 };
 const contains = ([start, end], position) => position >= start && position <= end;
+const preparationTimeoutMs = 8000;
+const visibleWaitLimitMs = 12000;
 
 // Filter the balanced phone layers before their elements or sources enter the loader.
 const omittedLayers = new Set([
@@ -25,21 +27,42 @@ export function createMobileArtwork() {
   const groups = new Map();
   const pending = new Set();
   const maxPreparations = 3;
+  let suspendedAt = null, waitingSince = null;
 
-  function start(entry) {
+  function finish(entry, ready) {
+    pending.delete(entry);
+    entry.ticket = null;
+    entry.ready = ready;
+    entry.failed = !ready;
+    if (!ready) entry.img.removeAttribute('src');
+  }
+
+  function start(entry, now) {
     const { img, src } = entry;
-    const ticket = {};
-    pending.add(ticket);
+    const ticket = { startedAt: now, rejected: false };
+    pending.add(entry);
     entry.ticket = ticket;
     img.src = src;
-    img.decode().then(() => settle(true), () => settle(false));
-    function settle(decoded) {
-      pending.delete(ticket);
-      if (entry.ticket !== ticket) return;
-      entry.ready = decoded || (img.complete && img.naturalWidth > 0);
+    try {
+      img.decode().then(() => {
+        if (entry.ticket === ticket) finish(entry, true);
+      }, () => {
+        if (entry.ticket === ticket) ticket.rejected = true;
+      });
+    } catch {
+      // A missing or throwing decode() can still produce a usable DOM image.
+      ticket.rejected = true;
     }
   }
   return {
+    suspend() {
+      suspendedAt ??= performance.now();
+    },
+    destroy() {
+      for (const entry of pending) entry.ticket = null;
+      pending.clear();
+      groups.clear();
+    },
     includes(layerId) {
       return !omittedLayers.has(layerId);
     },
@@ -52,18 +75,36 @@ export function createMobileArtwork() {
       groups.set(phase, group);
     },
     prepare(target, previous) {
+      const now = performance.now();
+      if (suspendedAt !== null) {
+        const paused = now - suspendedAt;
+        for (const entry of pending) entry.ticket.startedAt += paused;
+        if (waitingSince !== null) waitingSince += paused;
+        suspendedAt = null;
+      }
       for (const [phase, group] of groups) {
         const { visible, preload } = ranges[phase];
-        group.needed = contains(visible, target);
+        const needed = contains(visible, target);
+        if (group.needed !== needed) waitingSince = null;
+        group.needed = needed;
         const keep = contains(preload, target) || contains(visible, previous);
         if (group.active && !keep) {
           for (const entry of group.images) {
-            entry.img.removeAttribute('src');
+            pending.delete(entry);
             entry.ticket = null;
+            entry.img.removeAttribute('src');
             entry.ready = false;
+            entry.failed = false;
           }
         }
         group.active = keep;
+      }
+      const atWaitLimit = waitingSince !== null && now - waitingSince >= visibleWaitLimitMs;
+      for (const entry of pending) {
+        const { ticket, img } = entry;
+        const expired = now - ticket.startedAt >= preparationTimeoutMs;
+        if ((ticket.rejected || expired || atWaitLimit) && img.complete && img.naturalWidth > 0) finish(entry, true);
+        else if (expired) finish(entry, false);
       }
       // Newly visible images take the next available slots ahead of preload work.
       for (const priority of [true, false]) {
@@ -71,14 +112,22 @@ export function createMobileArtwork() {
           if (!group.active || group.needed !== priority) continue;
           for (const entry of group.images) {
             if (pending.size >= maxPreparations) break;
-            if (!entry.ticket) start(entry);
+            if (!entry.ticket && !entry.ready && !entry.failed) start(entry, now);
           }
         }
       }
+      let waiting = false;
       for (const group of groups.values()) {
-        if (group.needed && !group.images.every(entry => entry.ready)) return false;
+        if (!group.needed) continue;
+        for (const entry of group.images) {
+          if (entry.ready) continue;
+          // The mobile frame owner routes this terminal error to the static story.
+          if (entry.failed || atWaitLimit) throw new Error('Cinematic artwork unavailable: ' + entry.src);
+          waiting = true;
+        }
       }
-      return true;
+      waitingSince = waiting ? waitingSince ?? now : null;
+      return !waiting;
     },
   };
 }
