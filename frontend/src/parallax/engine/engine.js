@@ -1657,7 +1657,7 @@ export function createParallaxEngine(root, options = {}) {
     root.classList.toggle("sg-paused", !running);
     nav.setActive(running);
     if (running) loop.resume();
-    else { loop.pause(); stopDrawCue(); }
+    else { mobileArtwork?.suspend(); loop.pause(); stopDrawCue(); }
     nav.release();
     options.onStageActive?.(!destroyed && active && intersecting);
   }
@@ -1698,6 +1698,7 @@ export function createParallaxEngine(root, options = {}) {
       if (destroyed) return;
       destroyed = true; loop.pause(); stopDrawCue(); cleanup.splice(0).forEach(fn => fn());
       timers.forEach(clearTimeout); timers.clear();
+      mobileArtwork?.destroy();
       images.forEach(img => { img.onload = img.onerror = null; img.removeAttribute("src"); }); images.clear();
       contexts.forEach((objects, gl) => { objects.forEach(([type, object]) => gl[`delete${type}`](object)); gl.getExtension("WEBGL_lose_context")?.loseContext(); }); contexts.clear();
       root.querySelectorAll("canvas").forEach(canvas => { canvas.width = canvas.height = 0; });
