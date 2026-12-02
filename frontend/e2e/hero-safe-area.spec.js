@@ -10,6 +10,7 @@ const desktopCases = [
   [1366, 768, 2, 1],
   [1920, 1080, 2, 1],
   [1024, 768, 2, 1],
+  [960, 540], [1024, 576], [1152, 648, 1.25, 1.25],
 ];
 
 test('desktop opening copy stays clear of the Samurai at effective desktop sizes and DPRs', async ({ baseURL, browser, isMobile }) => {
@@ -42,6 +43,7 @@ test('desktop opening copy stays clear of the Samurai at effective desktop sizes
             textLeft: Math.min(...lines.map(line => line.left)),
             textRight: Math.max(...lines.map(line => line.right)),
             textBottom: Math.max(...lines.map(line => line.bottom)),
+            headerBottom: document.querySelector('.portfolio-nav').getBoundingClientRect().bottom,
             stageTop: document.querySelector('[data-sg=stage]').getBoundingClientRect().top,
             stageBottom: document.querySelector('[data-sg=stage]').getBoundingClientRect().bottom,
             characterLeft,
@@ -49,7 +51,8 @@ test('desktop opening copy stays clear of the Samurai at effective desktop sizes
             viewportWidth: document.documentElement.clientWidth,
           };
         });
-        const compact = viewport.width < 800 || viewport.height <= 560 || viewport.width / viewport.height < 1.25;
+        const compact = viewport.width < 740 || viewport.height <= 425 || viewport.width / viewport.height < 1.25 ||
+          (viewport.width < 850 && viewport.height <= 500);
         expect(geometry.documentWidth).toBe(geometry.viewportWidth);
         expect(geometry.textLeft).toBeGreaterThan(0);
         expect(geometry.textRight).toBeLessThan(geometry.viewportWidth);
@@ -58,6 +61,7 @@ test('desktop opening copy stays clear of the Samurai at effective desktop sizes
           expect(geometry.textBottom).toBeLessThan(geometry.stageTop);
         } else {
           expect(geometry.position).toBe('absolute');
+          expect(Math.abs(geometry.stageTop - geometry.headerBottom)).toBeLessThan(2);
           expect(geometry.characterLeft - geometry.textRight).toBeGreaterThan(16);
           expect(geometry.textBottom).toBeLessThan(geometry.stageBottom);
         }
@@ -66,16 +70,4 @@ test('desktop opening copy stays clear of the Samurai at effective desktop sizes
       }
     });
   }
-});
-
-test('touch phone keeps the opening overlay in portrait and landscape', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'Touch phone layout');
-  await page.goto('/');
-  const opening = page.locator('.portfolio-opening');
-  await expect(opening).toHaveCSS('position', 'absolute');
-  await expect(opening.getByRole('link', { name: 'LinkedIn' })).toBeVisible();
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect(opening).toHaveCSS('position', 'absolute');
-  await expect(opening.locator('.portfolio-identity')).toHaveCSS('position', 'absolute');
-  await expect(opening.getByRole('link', { name: 'LinkedIn' })).toBeVisible();
 });

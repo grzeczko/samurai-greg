@@ -1,7 +1,7 @@
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 
-export default function PauseMenuOverlay({ open, isMobile, onResume, onRestartCheckpoint, onReplayIntro }) {
+export default function PauseMenuOverlay({ open, isMobile, onResume, onRestartCheckpoint, onReplayIntro, returnLabel }) {
   const [showControls, setShowControls] = useState(false);
 
   if (!open) {
@@ -29,7 +29,7 @@ export default function PauseMenuOverlay({ open, isMobile, onResume, onRestartCh
           </button>
         </div>
 
-        {onReplayIntro && <button type="button" className="pause-menu-overlay__button" onClick={onReplayIntro}>Return to the story — keep quest</button>}
+        {onReplayIntro && <button type="button" className="pause-menu-overlay__button" onClick={onReplayIntro}>{returnLabel ?? 'Return to the story — keep quest'}</button>}
 
         {showControls && (
           <div className="pause-menu-overlay__controls">

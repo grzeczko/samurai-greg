@@ -20,7 +20,7 @@ export async function mockGameApi(page, requests = []) {
   });
 }
 export async function enterQuest(page) {
-  await page.getByRole('button', { name: /Skip Intro \/ Play Game|Return to Game/ }).click();
+  await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: /Play Game|Return to Game/ }).click();
   await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
 }
 export async function beginQuest(page) {

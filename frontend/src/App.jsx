@@ -11,6 +11,13 @@ import { applySeoForRoute } from './seo.js';
 const PressPage = lazy(() => import('./components/PressPage.jsx'));
 const IntroPreview = import.meta.env.DEV ? lazy(() => import('./parallax/IntroPreview.jsx')) : null;
 
+// Choose once per document so rotating a phone never mounts the cinematic.
+const phoneScreen = Math.min(window.screen.width, window.screen.height) <= 600;
+const lightweightHome = phoneScreen && window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+const homepage = lightweightHome || import.meta.env.VITE_PARALLAX_INTRO === 'true'
+  ? <CinematicHome lightweight={lightweightHome} />
+  : <Suspense fallback={<p>Loading the quest…</p>}><LegacyGame /></Suspense>;
+
 function SeoRouteEffects() {
   const location = useLocation();
 
@@ -29,7 +36,7 @@ const router = createBrowserRouter([{
   element: <SiteLayout />,
   children: [
     ...(import.meta.env.DEV ? [{ path: '/intro-preview', element: <Suspense fallback={<p>Loading preview…</p>}><IntroPreview /></Suspense> }] : []),
-    { path: '/', element: import.meta.env.VITE_PARALLAX_INTRO === 'true' ? <CinematicHome /> : <Suspense fallback={<p>Loading the quest…</p>}><LegacyGame /></Suspense> },
+    { path: '/', element: homepage },
     { element: <PortfolioLayout />, children: [
       { path: '/home', element: <Home /> },
       { path: '/resume', element: <ResumePage /> },

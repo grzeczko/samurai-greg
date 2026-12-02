@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { beginQuest, mockGameApi, observeExperiences } from './helpers/experience.js';
 
-test('portfolio and chapter content fit compact and zoomed viewports', async ({ page }) => {
+test('portfolio and chapter content fit compact and zoomed viewports', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop cinematic captions');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await observeExperiences(page);
   await page.goto('/');
@@ -22,7 +23,8 @@ test('portfolio and chapter content fit compact and zoomed viewports', async ({ 
   }
 });
 
-test('finale removes invisible chapter controls from the tab order and replay restores them', async ({ page }) => {
+test('finale removes invisible chapter controls from the tab order and replay restores them', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop cinematic finale');
   await observeExperiences(page);
   await page.goto('/');
   await page.waitForFunction(() => window.__testIntro?.getState().ready);
@@ -98,11 +100,11 @@ test('press navigation cleans up active and paused experiences after departure c
   await observeExperiences(page);
   await mockGameApi(page);
   await page.goto('/');
-  await page.waitForFunction(() => window.__testIntro?.getState().ready);
+  if (!isMobile) await page.waitForFunction(() => window.__testIntro?.getState().ready);
   const press = page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name: 'Press & Recognition' });
   await press.click();
   await expect(page).toHaveURL(/\/press$/);
-  await expect.poll(() => page.evaluate(() => window.__testIntro.getState().destroyed)).toBe(true);
+  if (!isMobile) await expect.poll(() => page.evaluate(() => window.__testIntro.getState().destroyed)).toBe(true);
   await page.goBack();
   await beginQuest(page);
   await page.evaluate(() => { window.__pressTestAudio = window.__testGame.sound.context; });

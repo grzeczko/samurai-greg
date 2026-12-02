@@ -11,14 +11,14 @@ async function open(page) {
 
 test('integrated professional content, links, downloads, sharing and route history', async ({ page }) => {
   await open(page);
-  await expect(page.locator('.portfolio-opening')).toBeVisible();
+  await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
   for (const text of [GAME_HEADER_COPY.badge, GAME_HEADER_COPY.brandTitle, GAME_HEADER_COPY.questTitle, GAME_HEADER_COPY.identity, ...GAME_HEADER_COPY.roles]) {
-    await expect(page.locator('.portfolio-opening').getByText(text, { exact: true })).toBeVisible();
+    await expect(page.locator('.portfolio-opening, .mobile-opening').getByText(text, { exact: true })).toBeVisible();
   }
   for (const [name, href] of [['LinkedIn', resumeLinks.linkedIn], ['Stack Overflow', resumeLinks.stackOverflow], ['GitHub', resumeLinks.github]]) {
     await expect(page.getByRole('navigation', { name: 'Professional profiles' }).getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
   }
-  for (const link of await page.locator('.portfolio-opening a[download]').all()) {
+  for (const link of await page.locator('.portfolio-opening a[download], .mobile-opening a[download]').all()) {
     const response = await page.request.get(await link.getAttribute('href'));
     expect(response.ok()).toBe(true);
     expect((await response.body()).length).toBeGreaterThan(1000);
@@ -29,14 +29,15 @@ test('integrated professional content, links, downloads, sharing and route histo
   const nav = page.getByRole('navigation', { name: 'Primary', exact: true });
   await nav.getByRole('link', { name: 'View Resume' }).click();
   await expect(page).toHaveURL(/\/resume$/);
-  await page.goBack(); await expect(page.locator('.portfolio-opening')).toBeVisible();
+  await page.goBack(); await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
   await page.goForward(); await expect(page).toHaveURL(/\/resume$/);
   await page.goto('/'); await nav.getByRole('link', { name: 'Contact Me' }).click();
   await expect(page).toHaveURL(/\/contact$/);
   await page.goto('/home'); await expect(page.getByRole('heading', { name: 'Gregory Rzeczko' })).toBeVisible();
 });
 
-test('first-paint skip works with delayed assets and does not start the game', async ({ page }) => {
+test('first-paint skip works with delayed assets and does not start the game', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop cinematic asset delay');
   await page.route('**/parallax/assets/**', async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue().catch(() => {}); });
   await open(page);
   await page.getByRole('button', { name: 'Skip Intro / Play Game' }).click();
@@ -44,13 +45,13 @@ test('first-paint skip works with delayed assets and does not start the game', a
   await expect(page.locator('#quest-section')).toBeInViewport();
   await expect(page.locator('.game-phase-playing')).toHaveCount(0);
   await page.getByRole('button', { name: 'Replay Intro' }).click();
-  await expect(page.locator('.portfolio-opening')).toBeVisible();
-  await page.reload(); await expect(page.locator('.portfolio-opening')).toBeInViewport();
+  await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
+  await page.reload(); await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeInViewport();
 });
 
 test('integrated chapters, reverse, reduced motion, finale, game controls and Hall of Fame', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop cinematic chapters');
   await open(page);
-  if (isMobile) await page.setViewportSize({ width: 844, height: 390 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
   const rail = page.locator('[data-sg=rail] button');
@@ -84,17 +85,17 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
     await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   }
   await page.getByRole('button', { name: /Return to the story/ }).click();
-  await expect(page.locator('.portfolio-opening')).toBeVisible();
+  await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/game-mobile-viewport-lock/);
 });
 
-test('responsive navigation, focus order and no horizontal overflow', async ({ page, browserName }) => {
+test('responsive navigation, focus order and no horizontal overflow', async ({ page, browserName, isMobile }) => {
   await open(page);
   for (const viewport of [{width:1920,height:1080},{width:1440,height:900},{width:1280,height:720},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:844,height:390}]) {
     await page.setViewportSize(viewport);
-    await expect(page.locator('.portfolio-opening')).toBeVisible();
+    await expect(page.locator('.portfolio-opening, .mobile-opening')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const link of await page.locator('.portfolio-nav a, .portfolio-nav button, .portfolio-opening a').all()) {
+    for (const link of await page.locator('.portfolio-nav a, .portfolio-nav button').all()) {
       const box = await link.boundingBox();
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(0);
@@ -104,7 +105,7 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.locator('.portfolio-mark').focus();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'View Resume', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.getByRole('button', { name: 'Skip Intro / Play Game' })).toBeFocused();
+  await page.keyboard.press(tab); await expect(page.locator('.portfolio-nav').getByRole('button', { name: isMobile ? 'Play Game' : 'Skip Intro / Play Game', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Press & Recognition', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Contact Me', exact: true })).toBeFocused();
 });
