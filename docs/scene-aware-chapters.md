@@ -1,6 +1,6 @@
 # Samurai Greg scene layout review
 
-The cinematic opening and Phaser title card now share the professional identity in `frontend/src/components/gameHeaderCopy.js`. The opening still leads with Samurai Greg and the Golden Résumé quest, followed by Gregory Rzeczko, 25+ Years of Experience and **Senior Software Architect & Engineer**. Both screens carry the approved creative roles, technical disciplines and tagline. The Phaser title card makes room for the new copy within the existing 1024 × 600 game canvas and keeps the quest progression, animated character, Begin the Quest, Hall of Fame and audio control. The integrated game shell continues to provide its Control Codex.
+The cinematic opening and Phaser title card now share the professional identity in `frontend/src/components/gameHeaderCopy.js`. The opening still leads with Samurai Greg and the Golden Résumé quest, followed by Gregory Rzeczko, 25+ Years of Experience and **Principal Software Architect & Engineer**. Both screens carry the approved creative roles, technical disciplines and tagline. The Phaser title card makes room for the new copy within the existing 1024 × 600 game canvas and keeps the quest progression, animated character, Begin the Quest, Hall of Fame and audio control. The integrated game shell continues to provide its Control Codex.
 
 ## Settled chapter audit
 

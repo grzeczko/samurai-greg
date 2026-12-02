@@ -142,6 +142,31 @@ test('one gesture from an already active Chapter IV, preference restoration, aut
   expect(await mediaState(page)).toEqual([]);
 });
 
+test('the chronicle preserves playback on close and crossfades through chapter navigation', async ({ page, isMobile }) => {
+  await instrument(page);
+  await open(page);
+  await toggleAudio(page, isMobile);
+  await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'true');
+  const stage = page.locator('.sg-parallax');
+  const press = button => isMobile ? button.tap() : button.click();
+  await press(stage.getByRole('button', { name: 'Mastery', exact: true }));
+  const trigger = stage.locator('.chapter[data-chapter=III].reading').getByRole('button', { name: 'Read the Chapter' });
+  const dialog = stage.getByRole('dialog');
+  const musicTime = () => page.evaluate(() => window.__soundtrackMedia.find(audio => audio.src.includes('bamboo-wind'))?.currentTime ?? 0);
+  await expect.poll(musicTime).toBeGreaterThan(.5);
+  const before = await musicTime();
+  await press(trigger);
+  await press(dialog.getByRole('button', { name: 'Close chapter' }));
+  await expect(dialog).toBeHidden();
+  expect(await musicTime()).toBeGreaterThanOrEqual(before);
+  expect(await track(page, 'bamboo-wind')).toMatchObject({ paused: false, loop: true });
+  await press(trigger);
+  await press(dialog.getByRole('button', { name: 'Next Darkness Falls' }));
+  await expect(dialog).toHaveAccessibleName('Darkness Falls');
+  await expect.poll(async () => (await track(page, 'dark-mystery'))?.volume).toBe(.3);
+  expect(await track(page, 'dark-mystery')).toMatchObject({ paused: false, loop: true });
+});
+
 test('sign is fixed, safe from navigation, and available throughout the seven chapters', async ({ page, isMobile }) => {
   await instrument(page);
   await open(page);

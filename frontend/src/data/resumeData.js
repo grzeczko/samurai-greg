@@ -20,7 +20,7 @@ export const resumeData = {
       { text: 'Stack Overflow: stackoverflow.com/users/2872366/gregory-r', href: resumeLinks.stackOverflow },
     ],
   ],
-  summary: 'Senior Software Architect with 25+ years of experience designing and scaling enterprise platforms across cloud, AI, media, ecommerce, and high-traffic web systems. Expert in cloud-native architecture, distributed systems, secure application design, and AI integrations spanning AWS, Azure, GCP, React, Python, and OpenAI-powered services. Proven track record of leading end-to-end delivery—from technical strategy and architecture through implementation, deployment, optimization, and long-term support.',
+  summary: 'Principal Software Architect & Engineer with 25+ years of experience designing and scaling enterprise platforms across cloud, AI, media, ecommerce, and high-traffic web systems. Expert in cloud-native architecture, distributed systems, secure application design, and AI integrations spanning AWS, Azure, GCP, React, Python, and OpenAI-powered services. Proven track record of leading end-to-end delivery—from technical strategy and architecture through implementation, deployment, optimization, and long-term support.',
   coreTechnologies: [
     {
       label: 'Cloud & Architecture',

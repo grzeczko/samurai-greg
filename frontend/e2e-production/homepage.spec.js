@@ -1,6 +1,8 @@
 import process from 'node:process';
 import { test, expect } from '@playwright/test';
 
+const professionalTitle = 'Principal Software Architect & Engineer';
+
 test('production flag, navigation, metadata, downloads and playable fallback', async ({ page }) => {
   const enabled = process.env.VITE_PARALLAX_INTRO === 'true';
   await page.route('**/api/**', route => route.fulfill({ json: { data: [] } }));
@@ -16,13 +18,16 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   expect(soundtrackRequests).toEqual([]);
   await expect(page.getByRole('heading', { name: 'SAMURAI GREG', exact: true, level: 1 })).toBeVisible();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com');
-  await expect(page.locator('meta[property="og:title"]')).toHaveCount(1);
-  await expect(page.locator('meta[name="twitter:title"]')).toHaveCount(1);
+  await expect(page).toHaveTitle(`Samurai Greg | Gregory Rzeczko, ${professionalTitle}`);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', `Samurai Greg | Gregory Rzeczko, ${professionalTitle}`);
+  await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', `Samurai Greg | Gregory Rzeczko, ${professionalTitle}`);
   const structuredData = page.locator('script[type="application/ld+json"]');
   await expect(structuredData).not.toBeEmpty();
   expect(JSON.parse(await structuredData.textContent())['@graph'].find(node => node['@type'] === 'Person').jobTitle)
-    .toBe('Senior Software Architect & Engineer');
+    .toBe(professionalTitle);
   const html = await (await page.request.get('/')).text();
+  expect(html).toContain('<title>Samurai Greg | Gregory Rzeczko, Principal Software Architect &amp; Engineer</title>');
+  expect(html).toContain('<p>Gregory Rzeczko · Principal Software Architect &amp; Engineer</p>');
   expect(html).toContain('Chapter VII · Enter the Game');
   expect(html).toContain('Every legend begins with a single line of code.');
   for (const link of await page.locator('a[download]').all()) expect((await page.request.get(await link.getAttribute('href'))).ok()).toBe(true);
@@ -45,11 +50,14 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   await page.getByRole('navigation', { name: 'Primary', exact: true }).locator('a[href="/resume"]').click();
   await expect(page).toHaveURL(/\/resume$/);
   await page.reload();
+  await expect(page).toHaveTitle(`Gregory Rzeczko Résumé | ${professionalTitle}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('GREGORY W. RZECZKO');
+  await expect(page.locator('.resume-summary')).toContainText(professionalTitle);
   await expect(page.locator('.resume-action-bar').getByRole('link', { name: 'Contact Me', exact: true })).toBeVisible();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com/resume');
   await page.goto('/contact');
   await expect(page.getByRole('heading', { name: 'Contact Gregory', level: 1 })).toBeVisible();
+  await expect(page.getByText('Principal Software Architect roles', { exact: true })).toBeVisible();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com/contact');
 
   for (const [path, type] of [['/robots.txt', /text\/plain/], ['/sitemap.xml', /xml/], ['/site.webmanifest', /json/], ['/samurai-greg-og.png', /image\/png/]]) {

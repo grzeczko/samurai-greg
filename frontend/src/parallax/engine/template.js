@@ -2,31 +2,58 @@ import { CHAPTERS } from '../../data/cinematicStory.js';
 
 const list = items => items.map(item => `<li>${item}</li>`).join('');
 
-function chapterPanel({ numeral, title, place, quote, paragraphs, themes, skills, motto, closing, layout }) {
-  const { width, height, inset, lift, padding, opacity, inline, portraitAlign = 'center' } = layout;
-  return `<section class="chapter${inline ? ' chapter-inline' : ''}" data-chapter="${numeral}" aria-hidden="true" inert
+const ornament = '<span class="chapter-ornament" aria-hidden="true"><i></i></span>';
+const bookIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 6c-2.6-2-5.6-2.5-9-1.5v14c3.4-1 6.4-.5 9 1.5 2.6-2 5.6-2.5 9-1.5v-14c-3.4-1-6.4-.5-9 1.5Zm0 0v14"/>
+</svg>`;
+
+function chapterPanel({ numeral, title, place, accent, quote, teaser, closing, layout }) {
+  const { width, height, inset, lift, padding, opacity, portraitAlign = 'center' } = layout;
+  return `<section class="chapter" data-chapter="${numeral}" aria-hidden="true" inert
     data-portrait-align="${portraitAlign}"
-    style="--chapter-width: ${width}px; --chapter-height: ${height}cqh; --chapter-inset: ${inset}cqw; --chapter-lift: ${lift}cqh; --chapter-padding: ${padding}px; --chapter-opacity: ${opacity}">
+    style="--chapter-width: ${width}px; --chapter-height: ${height}cqh; --chapter-inset: ${inset}cqw; --chapter-lift: ${lift}cqh; --chapter-padding: ${padding}px; --chapter-opacity: ${opacity}; --chapter-accent: ${accent}">
     <div data-sg-overflow role="region" aria-label="${title}">
       <header class="chapter-heading">
-        <div class="kicker">Chapter ${numeral}</div>
-        <h2 class="title">${title}</h2>
-        <div class="place">${place}</div>
+        <div class="chapter-meta">
+          <span class="chapter-number">Chapter ${numeral}</span>
+          <span class="chapter-place">${place}</span>
+        </div>
+        <h2 class="chapter-title">${title}</h2>
       </header>
+      ${ornament}
       <blockquote class="chapter-quote">“${quote}”</blockquote>
-      <div class="chapter-story">
-        ${paragraphs.map((paragraph, i) => `<p${i ? ' class="chapter-full"' : ''}>${paragraph}</p>`).join('')}
-        ${motto ? `<p class="chapter-motto chapter-full">${motto}</p>` : ''}
-        ${closing ? `<p class="chapter-motto chapter-full">${closing}</p>` : ''}
-      </div>
-      ${skills ? `<ol class="skills chapter-full" aria-label="Engineering disciplines">${list(skills)}</ol>` : ''}
-      <ul class="dossier chapter-full" aria-label="Themes">${list(themes)}</ul>
+      <p class="chapter-teaser">${teaser}</p>
     </div>
     <div class="chapter-actions">
-      <button data-sg="read-story" type="button" aria-haspopup="dialog">Read full chapter</button>
+      <button data-sg="read-story" type="button" aria-haspopup="dialog">${bookIcon}Read the Chapter <span aria-hidden="true">→</span></button>
       ${closing ? '<button data-sg="draw-sword" type="button" disabled>Draw your sword</button>' : ''}
     </div>
   </section>`;
+}
+
+function chapterArticle({ numeral, title, place, quote, paragraphs, dramatic, themes, skills, motto, closing }) {
+  const ending = closing ?? motto ?? paragraphs.at(-1);
+  const body = closing || motto ? paragraphs : paragraphs.slice(0, -1);
+  return `<article class="story-article" data-story-chapter="${numeral}" hidden>
+    <header class="story-heading">
+      <p class="story-imprint">The Chronicles of Samurai Greg</p>
+      <p class="chapter-number">Chapter ${numeral}</p>
+      <h2 class="chapter-title" tabindex="-1">${title}</h2>
+      <p class="chapter-place">${place}</p>
+    </header>
+    <blockquote class="chapter-quote">“${quote}”</blockquote>
+    ${ornament}
+    <div class="story-prose">
+      ${body.map((paragraph, i) => `<p${i === dramatic ? ' class="story-dramatic"' : ''}>${paragraph}</p>`).join('')}
+    </div>
+    <div class="story-ending">
+      ${ornament}
+      <p>${ending}</p>
+    </div>
+    ${skills ? `<ol class="skills" aria-label="Engineering disciplines">${list(skills)}</ol>` : ''}
+    <ul class="dossier" aria-label="Themes">${list(themes)}</ul>
+  </article>`;
 }
 
 export const template = `<div data-sg="loader" role="status" aria-live="polite">
@@ -37,7 +64,22 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
   </div>
 </div>
 <dialog class="story-dialog" data-sg="story-dialog">
-  <div class="story-reader-actions"><button data-sg="close-story" type="button" autofocus>Close chapter</button></div>
+  <button data-sg="close-story" type="button" aria-label="Close chapter" autofocus>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button>
+  <div class="story-scroll" data-sg="story-scroll" data-sg-overflow role="region" tabindex="0">
+    ${CHAPTERS.map(chapterArticle).join('')}
+    <nav class="story-navigation" aria-label="Chronicle chapters">
+      <button data-sg="story-previous" type="button">
+        <span class="story-nav-direction"><span aria-hidden="true">←</span> Previous</span><span class="story-nav-title"></span>
+      </button>
+      <p data-sg="story-progress"></p>
+      <button data-sg="story-next" type="button">
+        <span class="story-nav-direction">Next <span aria-hidden="true">→</span></span><span class="story-nav-title"></span>
+      </button>
+    </nav>
+  </div>
 </dialog>
 
 <div data-sg="scroller">

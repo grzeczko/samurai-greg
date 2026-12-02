@@ -705,10 +705,11 @@ export function createParallaxEngine(root, options = {}) {
 
   // =====================================================================================================
   const chapters = [...root.querySelectorAll(".chapter")].map((el, i) => {
-    const { numeral, title, start: a, end: b } = CHAPTERS[i];
-    const content = el.firstElementChild;
-    content.querySelector("h2").id = `${gradientId}-chapter-${numeral}`;
-    return { el, content, trigger: el.querySelector('[data-sg="read-story"]'), title, numeral, a, b, on: false, reading: false, enteredAt: 0 };
+    const { numeral, title, accent, start: a, end: b } = CHAPTERS[i];
+    return {
+      el, content: el.firstElementChild, trigger: el.querySelector('[data-sg="read-story"]'),
+      title, numeral, accent, a, b, on: false, reading: false, enteredAt: 0,
+    };
   });
   // Match the opacity entrance in parallax.css. Keep the scrollport closed
   // until the panel is painted at its resting position.
@@ -724,44 +725,6 @@ export function createParallaxEngine(root, options = {}) {
   };
   document.fonts.ready.then(refreshPanelFocus);
   listen(document.fonts, "loadingdone", refreshPanelFocus);
-  const reader = $("story-dialog");
-  const closeReader = $("close-story");
-  let openChapter, restoreChapter, compactScroll = 0;
-  function closeStory(restoreFocus = true) {
-    if (!openChapter) return;
-    const chapter = openChapter;
-    openChapter = null;
-    restoreChapter = restoreFocus ? chapter : null;
-    // Release focus from the scrollport before moving it back into the card.
-    if (chapter.content.contains(document.activeElement)) closeReader.focus({ preventScroll: true });
-    chapter.el.classList.remove("story-open");
-    reader.close();
-    chapter.el.prepend(chapter.content);
-    updatePanelFocus(chapter, chapter.reading);
-    chapter.content.scrollTop = compactScroll;
-  }
-  chapters.forEach(chapter => listen(chapter.trigger, "click", () => {
-    if (openChapter || !chapter.reading) return;
-    openChapter = chapter;
-    compactScroll = chapter.content.scrollTop;
-    reader.append(chapter.content);
-    reader.setAttribute("aria-labelledby", chapter.content.querySelector("h2").id);
-    reader.showModal();
-    chapter.el.classList.add("story-open");
-    updatePanelFocus(chapter);
-    chapter.content.scrollTop = 0;
-  }));
-  listen(closeReader, "click", () => closeStory());
-  listen(reader, "cancel", event => { event.preventDefault(); closeStory(); });
-  listen(reader, "close", () => {
-    const chapter = restoreChapter;
-    restoreChapter = null;
-    if (chapter && !openChapter) {
-      const target = chapter.on && chapter.trigger.getClientRects().length ? chapter.trigger : root;
-      target.focus({ preventScroll: true });
-    }
-  });
-  cleanup.push(() => closeStory(false));
   const nav = createNavigation(root, {
     chapters,
     isActive: () => !destroyed && active && visible && intersecting,
@@ -770,6 +733,66 @@ export function createParallaxEngine(root, options = {}) {
     onEscape: () => mobileArtwork ? options.onExit?.() : options.onEnterGame?.(),
   });
   cleanup.push(nav.destroy);
+
+  const reader = $("story-dialog"), readerScroll = $("story-scroll"), closeReader = $("close-story");
+  const readerPrevious = $("story-previous"), readerNext = $("story-next"), readerProgress = $("story-progress");
+  const articles = [...readerScroll.querySelectorAll("[data-story-chapter]")].map(article => {
+    const heading = article.querySelector("h2");
+    heading.id = `${gradientId}-story-${article.dataset.storyChapter}`;
+    return { article, heading };
+  });
+  let readerIndex = null, pendingReaderFocus = null, lastReadIndex = null, lastReadScroll = 0;
+  const setReaderStep = (button, destination) => {
+    button.setAttribute("aria-disabled", String(!destination));
+    button.querySelector(".story-nav-title").textContent = destination?.title ?? "";
+  };
+  function showReaderChapter(index) {
+    if (readerIndex !== null) articles[readerIndex].article.hidden = true;
+    readerIndex = index;
+    const { article, heading } = articles[index];
+    article.hidden = false;
+    reader.setAttribute("aria-labelledby", heading.id);
+    readerScroll.setAttribute("aria-labelledby", heading.id);
+    reader.style.setProperty("--chapter-accent", chapters[index].accent);
+    readerProgress.textContent = `${chapters[index].numeral} of ${chapters.at(-1).numeral}`;
+    setReaderStep(readerPrevious, chapters[index - 1]);
+    setReaderStep(readerNext, chapters[index + 1]);
+    if (reader.open) {
+      heading.focus({ preventScroll: true });
+      readerScroll.scrollTop = 0;
+    }
+  }
+  function closeStory(restoreFocus = true) {
+    if (!reader.open) return;
+    const chapter = chapters[nav.targetChapter];
+    lastReadIndex = readerIndex;
+    lastReadScroll = readerScroll.scrollTop;
+    reader.close();
+    articles[readerIndex].article.hidden = true;
+    readerIndex = null;
+    if (!restoreFocus) return;
+    if (chapter.reading) chapter.trigger.focus({ preventScroll: true });
+    else {
+      root.focus({ preventScroll: true });
+      pendingReaderFocus = nav.transitioning || chapter.on ? chapter : null;
+    }
+  }
+  chapters.forEach((chapter, index) => listen(chapter.trigger, "click", () => {
+    if (reader.open || !chapter.reading) return;
+    showReaderChapter(index);
+    reader.showModal();
+    readerScroll.scrollTop = index === lastReadIndex ? lastReadScroll : 0;
+  }));
+  listen(closeReader, "click", () => closeStory());
+  listen(reader, "cancel", event => { event.preventDefault(); closeStory(); });
+  const stepReader = (button, step) => listen(button, "click", () => {
+    if (nav.transitioning || button.getAttribute("aria-disabled") === "true" || !step()) return;
+    readerPrevious.setAttribute("aria-disabled", "true");
+    readerNext.setAttribute("aria-disabled", "true");
+  });
+  stepReader(readerPrevious, nav.previous);
+  stepReader(readerNext, nav.next);
+  cleanup.push(() => closeStory(false));
 
   const skillItems = [...root.querySelectorAll(".skills li")];
   const rail = $("rail"), previous = $("previous"), next = $("next"), label = $("chapter-label"), guide = $("chapter-guide");
@@ -1138,7 +1161,6 @@ export function createParallaxEngine(root, options = {}) {
           c.enteredAt = time;
           c.content.scrollTop = 0;
         } else {
-          if (openChapter === c) closeStory();
           if (c.el.contains(document.activeElement)) root.focus({ preventScroll: true });
         }
         c.on = on;
@@ -1156,6 +1178,14 @@ export function createParallaxEngine(root, options = {}) {
         updatePanelFocus(c);
       }
     });
+    if (reader.open && !nav.transitioning) {
+      if (!chapters[active].on) closeStory();
+      else if (readerIndex !== active) showReaderChapter(active);
+    }
+    if (pendingReaderFocus && (pendingReaderFocus.reading || document.activeElement !== root || pendingReaderFocus !== chapters[nav.targetChapter])) {
+      if (pendingReaderFocus.reading && document.activeElement === root) pendingReaderFocus.trigger.focus({ preventScroll: true });
+      pendingReaderFocus = null;
+    }
     const canDrawSword = nav.stop === STOPS.length - 1 && !swordRequested && !nav.transitioning;
     if (drawSword.disabled === canDrawSword) drawSword.disabled = !canDrawSword;
     if (lastChapter !== active) {

@@ -10,15 +10,24 @@ test('portfolio and chapter content fit compact and zoomed viewports', async ({ 
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Samurai Greg, return to the beginning' })).toBeVisible();
   await expect(page.locator('.portfolio-opening .portfolio-experience')).toContainText('Gregory Rzeczko');
-  for (const [width, height] of [[320, 720], [360, 800], [768, 1024], [667, 375]]) {
+  for (const [width, height] of [[320, 720], [360, 800], [768, 1024], [667, 375], [1280, 720]]) {
     await page.setViewportSize({ width, height });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.locator('.sg-parallax').evaluate(element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await page.evaluate(() => window.__testIntro.render(3.72, 0, 3000));
     await expect(page.getByRole('button', { name: 'Darkness Falls' })).toHaveAttribute('aria-current', 'step');
     await expect(page.getByRole('heading', { name: 'Darkness Falls' })).toBeVisible();
-    await expect(page.locator('.chapter.on').getByRole('button', { name: 'Read full chapter' })).toBeInViewport();
+    const read = page.locator('.chapter.on').getByRole('button', { name: 'Read the Chapter' });
+    await expect(read).toBeInViewport();
     await expect(page.getByRole('heading', { name: 'The Journey' })).toHaveCount(0);
+    await read.click();
+    const dialog = page.getByRole('dialog', { name: 'Darkness Falls' });
+    const box = await dialog.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    await dialog.getByRole('button', { name: 'Close chapter' }).click();
     await page.evaluate(() => window.__testIntro.render(0, 0, 3000));
   }
 });
