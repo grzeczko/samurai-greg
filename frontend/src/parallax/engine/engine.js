@@ -1,3 +1,4 @@
+import { createArtworkRenderer } from './artwork.js';
 import { ASSET_CANVAS, ASSETS as SOURCE_ASSETS, NYC_LIGHTS as SOURCE_LIGHTS } from "./manifest.js";
 import { template } from "./template.js";
 import { createNavigation } from "./navigation.js";
@@ -607,6 +608,7 @@ export function createParallaxEngine(root, options = {}) {
       order.push(id);
     }
   }
+  const drawArtwork = createArtworkRenderer(L, SETS, ASSETS, CW, CH, cleanup, S);
   const mist = Mist($("mist"));
   // golden résumé light sits inside the temple set so it inherits that set's camera
   const resumeLight = document.createElement("div");
@@ -665,6 +667,12 @@ export function createParallaxEngine(root, options = {}) {
     const d = r.depth;
     const x = cam.x * d * artW + dx * artW, y = cam.y * d * artH + dy * artH, s = 1 + cam.z * d + ds;
     S(r.el, "transform", `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${s.toFixed(5)})`);
+    if (r.artwork) {
+      r.artwork.x = Number(x.toFixed(2));
+      r.artwork.y = Number(y.toFixed(2));
+      r.artwork.scale = Number(s.toFixed(5));
+      r.artwork.opacity = o <= 0.001 ? 0 : Number(o.toFixed(3));
+    }
     S(r.el, "opacity", o.toFixed(3));
     S(r.el, "filter", f);
     S(r.el, "visibility", o <= 0.001 ? "hidden" : "visible");
@@ -744,16 +752,25 @@ export function createParallaxEngine(root, options = {}) {
   let seq = 0, seqDir = 0;
   // the half of the world on the far side of the cut is a lightweight clone of the temple + character sets
   let worldB = null, syncPairs = [], imgPairs = [];
+  let splitLookup = null;
+  const cutPose = { angle: 0, x: 0, y: 0 };
   function buildWorldB() {
+    splitLookup = new Map();
     worldB = document.createElement("div");
     worldB.dataset.sg = "worldB"; worldB.className = "world";
     worldB.style.width = artW + "px"; worldB.style.height = artH + "px";
     for (const set of ["w6", "char"]) {
       const c = setEls[set].cloneNode(true);
+      c.querySelectorAll('[data-sg-artwork]').forEach(n => n.remove());
       c.removeAttribute("data-sg");
       c.querySelectorAll("[data-sg], [id]").forEach(n => { n.removeAttribute("data-sg"); n.removeAttribute("id"); });
       worldB.appendChild(c);
-      const a = [setEls[set], ...setEls[set].querySelectorAll("*")], b = [c, ...c.querySelectorAll("*")];
+      const a = [setEls[set], ...setEls[set].querySelectorAll("*:not([data-sg-artwork])")], b = [c, ...c.querySelectorAll("*")];
+      a.forEach((n, i) => {
+        splitLookup.set(n, b[i]);
+        if (n.nodeName === "IMG" && n.previousElementSibling?.hasAttribute("data-sg-artwork")) b[i].style.display = "";
+        if (n.nodeName === "IMG" && n.closest('[data-sg="set-w6"]')) b[i].style.display = "";
+      });
       a.forEach((n, i) => (n.nodeName === "IMG" ? imgPairs : syncPairs).push([n, b[i]]));
     }
     world.after(worldB);
@@ -857,9 +874,12 @@ export function createParallaxEngine(root, options = {}) {
       setVisible[set] = setEls[set].style.visibility !== "hidden";
       S(setEls[set], "display", setVisible[set] ? "" : "none");
     }
-    S(setEls.w5, "transform", `scale(${(1 + 0.06 * (1 - toW5)).toFixed(4)})`);
-    S(setEls.w6, "transform", `scale(${(1 + 0.06 * (1 - toW6)).toFixed(4)})`);
-    S(setEls.w1, "transform", `scale(${(1 + 0.05 * toW5).toFixed(4)})`);
+    const setScales = {
+      w1: Number((1 + 0.05 * toW5).toFixed(4)),
+      w5: Number((1 + 0.06 * (1 - toW5)).toFixed(4)),
+      w6: Number((1 + 0.06 * (1 - toW6)).toFixed(4)),
+    };
+    for (const set of ["w1", "w5", "w6"]) S(setEls[set], "transform", `scale(${setScales[set]})`);
 
     for (const id of order) {
       if (setVisible[L[id].set] && !MANAGED.has(id)) place(id, camI, { o: L[id].o ?? 1 });
@@ -911,6 +931,7 @@ export function createParallaxEngine(root, options = {}) {
       if (!setVisible[r.set] || r.el.style.visibility === "hidden") continue;
       let off = r.wind * (t + windTravel);
       off = ((off + 1) % 2 + 2) % 2 - 1;                             // mirrored pattern repeats every 2 widths
+      if (r.artwork) r.artwork.wind = Number((off * 100).toFixed(3)) / 100;
       S(r.windEl, "transform", `translate3d(${(off * 100).toFixed(3)}%, 0, 0)`);
     }
     S(flash, "opacity", (fl * storm).toFixed(3));
@@ -940,7 +961,13 @@ export function createParallaxEngine(root, options = {}) {
     }
 
     character(t, camI, time, storm, ready, { glintP, drawP, smearP, bladeP, shineP, windP, strikeP, slashP, seq, dt });
+    if (setVisible.w6 && seq > 0 && !worldB) {
+      buildWorldB();
+      S(worldB, "display", "none");
+    }
     split(splitP, finP, time, dt);
+    drawArtwork(vw, vh, artW, artH, baseX, baseY, pixelRatio, reduceMotion, splitP,
+      setVisible, setScales, cutPose, splitLookup);
 
     // ---- hero, captions, progress ----
     const heroO = 1 - range(t, 0.06, 0.32);
@@ -1011,6 +1038,9 @@ export function createParallaxEngine(root, options = {}) {
         const A0 = far(P0, -BIG), A1 = far(P0, BIG);
         const poly = s => `polygon(${[A0, A1, [A1[0] + n[0] * s * BIG, A1[1] + n[1] * s * BIG], [A0[0] + n[0] * s * BIG, A0[1] + n[1] * s * BIG]].map(q => `${q[0].toFixed(1)}px ${q[1].toFixed(1)}px`).join(",")})`;
         const gap = p * Math.hypot(vw, vh) * 0.9;
+        cutPose.angle = Number((p * 2.5).toFixed(2));
+        cutPose.x = Number((n[0] * gap).toFixed(1));
+        cutPose.y = Number((n[1] * gap).toFixed(1));
         S(world, "clipPath", poly(-1));
         S(worldB, "clipPath", poly(1));
         S(world, "transform", `${base} translate(${(-n[0] * gap).toFixed(1)}px, ${(-n[1] * gap).toFixed(1)}px) rotate(${(-p * 2.5).toFixed(2)}deg)`);

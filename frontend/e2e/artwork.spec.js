@@ -1,0 +1,61 @@
+import { test, expect } from '@playwright/test';
+
+const outputs = '.sg-parallax canvas[data-sg-artwork]';
+const draw = (page, t, seq = 0) => page.evaluate(([t, seq]) => window.__intro.render(t, seq), [t, seq]);
+
+test('artwork context loss restores DOM and resumes textured drawing after recovery', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Exercises Chromium WebGL context restoration');
+  await page.addInitScript(() => {
+    const getContext = OffscreenCanvas.prototype.getContext;
+    OffscreenCanvas.prototype.getContext = function(type, ...options) {
+      const result = getContext.call(this, type, ...options);
+      if (type === 'webgl') window.artworkContext = result;
+      return result;
+    };
+    const upload = WebGLRenderingContext.prototype.texImage2D;
+    window.artworkUploads = 0;
+    WebGLRenderingContext.prototype.texImage2D = function(...args) {
+      if (this === window.artworkContext) window.artworkUploads++;
+      return upload.apply(this, args);
+    };
+  });
+  await page.goto('/intro-preview');
+  await page.locator('.sg-parallax').scrollIntoViewIfNeeded();
+  const sky = page.locator('[data-sg=set-w1] img').first();
+  await expect(sky).toHaveCSS('display', 'none');
+  const uploads = await page.evaluate(() => window.artworkUploads);
+  expect(uploads).toBeGreaterThan(0);
+  for (const [t, seq] of [[4.2, 0], [5.2, 0], [6.4, .685], [1.4, 0]]) await draw(page, t, seq);
+  expect(await page.evaluate(() => window.artworkUploads)).toBe(uploads);
+  await page.evaluate(() => {
+    window.loss = window.artworkContext.getExtension('WEBGL_lose_context');
+    window.loss.loseContext();
+  });
+  await expect(sky).toBeVisible();
+  await page.waitForTimeout(150); // Chromium enforces a minimum interval before restoration.
+  await page.evaluate(() => window.loss.restoreContext());
+  await expect.poll(async () => {
+    await draw(page, 1.4);
+    return sky.evaluate(el => el.style.display);
+  }).toBe('none');
+  await page.setViewportSize({ width: 1080, height: 720 });
+  await draw(page, 5.7);
+  await expect(page.locator('[data-sg=set-w6] canvas[data-sg-artwork]').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Unmount cinematic' }).click();
+  await expect(page.locator(outputs)).toHaveCount(0);
+});
+
+test('DOM artwork renders when the offscreen WebGL context is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!globalThis.OffscreenCanvas) return;
+    const original = OffscreenCanvas.prototype.getContext;
+    OffscreenCanvas.prototype.getContext = function(type, ...options) {
+      return type === 'webgl' ? null : original.call(this, type, ...options);
+    };
+  });
+  await page.goto('/intro-preview');
+  await page.waitForFunction(() => window.__intro?.getState().ready);
+  await draw(page, 5.7);
+  await expect(page.locator('[data-sg=set-w6] img').first()).toBeVisible();
+  await expect(page.locator(outputs)).toHaveCount(0);
+});
