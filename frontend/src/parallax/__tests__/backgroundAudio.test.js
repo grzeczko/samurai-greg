@@ -125,7 +125,7 @@ describe('cinematic background audio', () => {
     expect(darkness).toMatchObject({ paused: true, volume: 0 });
   });
 
-  it('uses Bamboo Wind on direct entry into Chapter V and keeps it looping through VII', async () => {
+  it('plays Code of the Samurai directly in Chapter V and keeps it looping through VII', async () => {
     const { media, expose } = setup();
     expose(4);
     controller.toggle();
@@ -133,23 +133,31 @@ describe('cinematic background audio', () => {
     controller.setChapter(5);
     controller.setChapter(6);
     expect(media).toHaveLength(1);
-    expect(media[0]).toMatchObject({ src: TRACKS.bamboo, loop: true, volume: .3, paused: false });
+    expect(media[0]).toMatchObject({ src: TRACKS.samurai, loop: true, volume: .3, paused: false });
     expect(media[0].play).toHaveBeenCalledOnce();
   });
 
-  it('returns to Bamboo Wind when moving forward out of Darkness Falls mid-crossfade', async () => {
+  it('reuses the quieter player if the third track is selected during a crossfade', async () => {
     const { media, expose } = setup();
     expose(2);
     controller.toggle();
     await settleToggle();
     controller.setChapter(3);
     await advance(1700);
-    const gains = media.map(player => player.volume);
     controller.setChapter(4);
-    expect(media.map(player => player.volume)).toEqual(gains);
+    expect(media.map(player => player.src)).toEqual([TRACKS.bamboo, TRACKS.darkness]);
+    await advance(AUDIO_TIMING.releasePlayer / 2);
+    expect(media[0].volume + media[1].volume).toBeCloseTo(.3);
+    controller.setChapter(3);
     await settleCrossfade();
+    expect(media.map(player => player.src)).toEqual([TRACKS.bamboo, TRACKS.darkness]);
+    expect(media[1].play).toHaveBeenCalledOnce();
+    controller.setChapter(2);
+    await advance(800);
+    controller.setChapter(4);
+    await advance(AUDIO_TIMING.releasePlayer + AUDIO_TIMING.crossfade);
     expect(media).toHaveLength(2);
-    expect(media[0]).toMatchObject({ src: TRACKS.bamboo, paused: false, volume: .3 });
+    expect(media[0]).toMatchObject({ src: TRACKS.samurai, paused: false, volume: .3 });
     expect(media[1]).toMatchObject({ src: TRACKS.darkness, paused: true, volume: 0 });
     controller.setChapter(3);
     await settleCrossfade();
@@ -231,7 +239,7 @@ describe('cinematic background audio', () => {
     expect(media).toHaveLength(1);
     hide(false);
     await settleToggle();
-    expect(media[0]).toMatchObject({ paused: false, src: TRACKS.bamboo });
+    expect(media[0]).toMatchObject({ paused: false, src: TRACKS.samurai });
     controller.destroy();
     expect(media.every(track => track.paused && track.src === '')).toBe(true);
     hide(false);
@@ -315,7 +323,7 @@ describe('cinematic background audio', () => {
     controller.setChapter(4);
     await advance(0);
     expect(media).toHaveLength(1);
-    expect(media[0]).toMatchObject({ src: TRACKS.bamboo, muted: false, paused: false });
+    expect(media[0]).toMatchObject({ src: TRACKS.samurai, muted: false, paused: false });
     controller.toggle();
     expect(media[0]).toMatchObject({ muted: true, paused: true });
     expect(state().enabled).toBe(false);
@@ -337,6 +345,6 @@ describe('cinematic background audio', () => {
     finishDarkness();
     await advance(0);
     expect(media).toHaveLength(1);
-    expect(media[0]).toMatchObject({ src: TRACKS.bamboo, muted: false, paused: false });
+    expect(media[0]).toMatchObject({ src: TRACKS.samurai, muted: false, paused: false });
   });
 });

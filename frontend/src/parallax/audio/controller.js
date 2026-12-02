@@ -1,4 +1,4 @@
-import { AUDIO_PREFERENCE, AUDIO_TIMING, AUDIO_VOLUMES, DARKNESS_CHAPTER, TRACKS } from './config.js';
+import { AUDIO_PREFERENCE, AUDIO_TIMING, AUDIO_VOLUMES, DARKNESS_CHAPTER, DRAW_SWORD_SAMPLE, TRACKS } from './config.js';
 import { createCinematicEffects } from './effects.js';
 
 // A short PCM silence unlocks the spare Safari element during a gesture without
@@ -24,10 +24,12 @@ export function createBackgroundAudio(onState, {
   let disposed = false;
   let nativeVolume = true;
   let frame = null;
+  let mixRamp = null, duckRamp = null, duck = 1;
   let retryOnGesture = false;
   let lastState;
 
-  const selected = () => chapter === DARKNESS_CHAPTER ? TRACKS.darkness : TRACKS.bamboo;
+  const selected = () => chapter === DARKNESS_CHAPTER ? TRACKS.darkness
+    : chapter > DARKNESS_CHAPTER ? TRACKS.samurai : TRACKS.bamboo;
   const available = () => ready && active && chapter !== null && inPage && !document.hidden;
   const publish = () => {
     const enabled = players.some(player => player.playing && !player.media.paused && player.gain > 0);
@@ -43,7 +45,7 @@ export function createBackgroundAudio(onState, {
 
   function setGain(player, gain) {
     player.gain = gain;
-    if (nativeVolume) player.media.volume = gain;
+    if (nativeVolume) player.media.volume = gain * duck;
     else player.media.muted = gain === 0;
   }
 
@@ -59,45 +61,79 @@ export function createBackgroundAudio(onState, {
     player.pending = null;
   }
 
-  function cancelFade() {
+  function scheduleMix() {
+    if (frame === null && (mixRamp || duckRamp)) frame = clock.requestAnimationFrame(mixFrame);
+  }
+
+  function interpolate(from, to, progress) {
+    return from + (to - from) * (1 - Math.cos(Math.PI * progress)) / 2;
+  }
+
+  function mixFrame(now) {
+    frame = null;
+    if (duckRamp) {
+      const { from, to, start, duration } = duckRamp;
+      const progress = Math.min(1, (now - start) / duration);
+      duck = interpolate(from, to, progress);
+      if (progress === 1) duckRamp = null;
+    }
+    if (mixRamp) {
+      const { levels, start, duration, onFinish } = mixRamp;
+      const progress = Math.min(1, (now - start) / duration);
+      if (progress === 1) {
+        mixRamp = null;
+        finishFade(levels, onFinish);
+      } else {
+        for (const level of levels) setGain(level.player, interpolate(level.from, level.to, progress));
+      }
+    } else {
+      for (const player of players) setGain(player, player.gain);
+    }
+    publish();
+    scheduleMix();
+  }
+
+  function finishFade(levels, onFinish) {
+    for (const level of levels) {
+      if (level.to === 0) stop(level.player);
+      else setGain(level.player, level.to);
+    }
+    publish();
+    onFinish?.();
+  }
+
+  function fade(to, duration, onFinish) {
+    mixRamp = null;
+    const levels = players.map(player => ({
+      player, from: player.gain, to: player === to ? AUDIO_VOLUMES.playback : 0,
+    }));
+    if (!nativeVolume || levels.every(level => level.from === level.to)) {
+      finishFade(levels, onFinish);
+      return;
+    }
+    mixRamp = { levels, start: clock.performance.now(), duration, onFinish };
+    scheduleMix();
+  }
+
+  function setDucking(enabled) {
+    if (!nativeVolume) return;
+    const to = enabled ? 1 - AUDIO_VOLUMES.drawDucking : 1;
+    if (duckRamp?.to === to) return;
+    duckRamp = duck === to ? null : {
+      from: duck, to, start: clock.performance.now(), duration: enabled ? AUDIO_TIMING.duckIn : AUDIO_TIMING.duckOut,
+    };
+    scheduleMix();
+  }
+
+  function cancelMix() {
+    mixRamp = duckRamp = null;
+    duck = 1;
     if (frame !== null) clock.cancelAnimationFrame(frame);
     frame = null;
   }
 
-  function fade(to, duration) {
-    cancelFade();
-    const levels = players.map(player => ({
-      player, from: player.gain, to: player === to ? AUDIO_VOLUMES.playback : 0,
-    }));
-    const finish = () => {
-      for (const level of levels) {
-        if (level.to === 0) stop(level.player);
-        else setGain(level.player, level.to);
-      }
-      publish();
-    };
-    if (!nativeVolume || levels.every(level => level.from === level.to)) {
-      finish();
-      return;
-    }
-    const start = clock.performance.now();
-    const tick = now => {
-      frame = null;
-      const progress = Math.min(1, (now - start) / duration);
-      if (progress === 1) {
-        finish();
-        return;
-      }
-      const eased = (1 - Math.cos(Math.PI * progress)) / 2;
-      for (const level of levels) setGain(level.player, level.from + (level.to - level.from) * eased);
-      publish();
-      frame = clock.requestAnimationFrame(tick);
-    };
-    frame = clock.requestAnimationFrame(tick);
-  }
-
   function suspend() {
-    cancelFade();
+    cancelMix();
     players.forEach(stop);
     effects.suspend();
     publish();
@@ -186,7 +222,11 @@ export function createBackgroundAudio(onState, {
     const target = players.find(player => player.track === track) ??
       (nativeVolume ? getSpare() : players[0]);
     if (!target) {
-      retryOnGesture = true;
+      if (players.length === 2) {
+        // Make room for the latest destination without playing a third stream.
+        const [first, second] = players;
+        fade(first.gain >= second.gain ? first : second, AUDIO_TIMING.releasePlayer, () => start(duration));
+      } else retryOnGesture = true;
       return;
     }
     for (const player of players) {
@@ -199,7 +239,7 @@ export function createBackgroundAudio(onState, {
       return;
     }
     if (target.track === track && target.pending && !gesture) return;
-    cancelFade();
+    mixRamp = null;
     loadTrack(target, track, 'none');
     clearPending(target);
     const request = {};
@@ -292,7 +332,26 @@ export function createBackgroundAudio(onState, {
       publish();
     },
     playEffect(name) {
-      if (wanted && available()) effects.play(name);
+      if (!wanted || !available()) return;
+      // A dropped frame can cross both landmarks. Clear any remaining draw
+      // voice before the independent strike cue starts.
+      if (name === 'swordSlash') effects.stop('drawSword', false);
+      effects.play(name);
+    },
+    startDrawSword(remaining) {
+      if (!wanted || !available()) return;
+      const duration = Math.min(remaining, DRAW_SWORD_SAMPLE.end - DRAW_SWORD_SAMPLE.start);
+      if (duration <= DRAW_SWORD_SAMPLE.tailFade) return;
+      if (effects.play('drawSword', {
+        offset: DRAW_SWORD_SAMPLE.end - duration,
+        duration,
+        tailFade: DRAW_SWORD_SAMPLE.tailFade,
+        onEnd: () => setDucking(false),
+      })) setDucking(true);
+    },
+    stopDrawSword() {
+      effects.stop('drawSword');
+      if (wanted && available()) setDucking(false);
     },
     toggle() {
       const playing = players.some(player => player.playing || player.pending);
@@ -300,19 +359,21 @@ export function createBackgroundAudio(onState, {
       persist();
       if (wanted) {
         start(AUDIO_TIMING.toggle, true);
+        setDucking(false);
         prepareEffects();
       } else {
         retryOnGesture = false;
+        duckRamp = null;
         effects.suspend();
         players.filter(player => player.pending).forEach(stop);
-        fade(null, AUDIO_TIMING.toggle);
+        fade(null, AUDIO_TIMING.toggle, () => { duck = 1; });
       }
     },
     destroy() {
       if (disposed) return;
       disposed = true;
       effects.destroy();
-      cancelFade();
+      cancelMix();
       document.removeEventListener('visibilitychange', refresh);
       document.removeEventListener('click', retry);
       document.removeEventListener('keydown', retry);

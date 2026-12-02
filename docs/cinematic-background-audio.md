@@ -1,6 +1,6 @@
 # Samurai Greg cinematic background audio
 
-The seven-chapter cinematic starts silent for new visitors. The fixed Audio On/Off sign controls the soundtrack and stores the visitor’s choice on the device. The local implementation is on `feature/cinematic-background-audio` for review.
+The seven-chapter cinematic starts silent for new visitors. The fixed Audio On/Off sign controls the soundtrack and stores the visitor’s choice on the device. The chapter mapping and draw cue are described in the [extended soundtrack report](extended-cinematic-soundtrack.md).
 
 ## Chapter selection and playback
 
@@ -10,14 +10,14 @@ The controller uses the chapter index already emitted by the parallax engine and
 | --- | --- |
 | Chapters I–III | Bamboo Wind |
 | Chapter IV track | Dark Mystery |
-| Chapters V–VII | Bamboo Wind |
+| Chapters V–VII | Code of the Samurai |
 | Playback volume | 30% where media volume is writable |
 | Chapter crossfade | 2,500 ms |
 | Toggle fade | 500 ms |
 | Media start timeout | 15 seconds |
 | Sign motion | 1.8-second damped swing. First cue after about 5 seconds, then randomized 20–35 second intervals while off |
 
-Both tracks loop. The controller waits for incoming playback before beginning a crossfade and reverses from the current levels when the chapter changes mid-fade. Disabling audio fades the active mix and pauses the players. Tab backgrounding, cinematic handoff, and leaving the stage stop playback immediately. The current chapter is selected again when the cinematic resumes.
+All three tracks loop. The controller waits for incoming playback before beginning a crossfade and reverses from the current levels when the chapter changes mid-fade. If a third track is selected mid-crossfade, the controller releases the quieter player before reusing it. Disabling audio fades the active mix and pauses the players. Tab backgrounding, cinematic handoff, and leaving the stage stop playback immediately. The current chapter is selected again when the cinematic resumes.
 
 The preference is stored under `samurai-greg-background-audio`. Returning visitors who saved On get a playback attempt after the scene and current chapter are ready. If the browser blocks playback, the sign shows Off until playback succeeds from an eligible gesture. Storage failure leaves the toggle usable for the current session. If an incoming track fails, the audible outgoing track can continue while the controller waits for a retry.
 

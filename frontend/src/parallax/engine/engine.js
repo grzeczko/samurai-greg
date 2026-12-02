@@ -759,8 +759,7 @@ export function createParallaxEngine(root, options = {}) {
   listen(skip, "click", () => options.onEnterGame?.()); if (!options.integrated) root.appendChild(skip);
   listen(enterBtn, "click", () => options.onEnterGame?.());
   listen(replayBtn, "click", () => {
-    nav.setProgress(0);
-    seq = 0; seqDir = -1; completed = false;
+    replayStory();
     root.focus({ preventScroll: true });
   });
   if (import.meta.env.DEV && options.debug) debug.style.display = "block";
@@ -794,7 +793,23 @@ export function createParallaxEngine(root, options = {}) {
   // Katana sequence – plays on its own clock once the visitor scrolls past SEQ_AT, rewinds below SEQ_BACK.
   // =====================================================================================================
   const SEQ_AT = 6.3, SEQ_BACK = 6.22, SEQ_DUR = 3.4, STRIKE_AT = 0.49;
-  let seq = 0, seqDir = 0;
+  const REFLECTION_START = 0.12, BLADE_EXTENDED = 0.27, REFLECTION_TIP = 0.40;
+  const drawCueAt = Math.max(REFLECTION_START, REFLECTION_TIP - (options.drawSwordDuration ?? 0) / SEQ_DUR);
+  let seq = 0, seqDir = 0, drawArmed = true, drawActive = false;
+
+  function stopDrawCue() {
+    if (!drawActive) return;
+    drawActive = false;
+    options.onDrawSwordEnd?.();
+  }
+
+  function replayStory() {
+    stopDrawCue();
+    drawArmed = true;
+    nav.setProgress(0);
+    seq = 0; seqDir = -1; completed = false;
+  }
+
   const TEMPLE_AT = 4.9, RESUME_GLOW_AT = 5.2, RESUME_LIT_GLOW = 0.5;
   let resumeRevealed = false;
   // the half of the world on the far side of the cut is a lightweight clone of the temple + character sets
@@ -849,14 +864,16 @@ export function createParallaxEngine(root, options = {}) {
         if (!mobileArtwork || vw !== previousWidth) nav.release();
       }
     }
-    const dtMs = Math.min(100, time - lastFrame || 16); lastFrame = time;
-    const dt = dtMs / 1000;
+    const elapsedMs = lastFrame ? time - lastFrame || 16 : 16;
+    lastFrame = time;
+    const dt = Math.min(100, elapsedMs) / 1000;
     // Commit a position only after its required artwork is ready.
     if (mobileArtwork && !readyDone) {
       if (!mobileArtwork.prepare(0, 0)) return;
       finishLoading();
     }
     const cut = nav.play?.cut;
+    if (nav.target < SEQ_BACK) stopDrawCue();
     if (!nav.update(time, t => !mobileArtwork || mobileArtwork.prepare(t, lastT))) return;
     const t = nav.current;
     if (cut) {
@@ -874,13 +891,15 @@ export function createParallaxEngine(root, options = {}) {
     const previousSeq = seq;
     if (t >= SEQ_AT) seqDir = 1; else if (t < SEQ_BACK) seqDir = -1;
     if (reduceMotion) seq = seqDir > 0 ? 1 : 0;
-    else seq = clamp(seq + (seqDir > 0 ? dt / SEQ_DUR : -dt * 2 / SEQ_DUR));
+    // Keep the authored sequence on elapsed time while it is running. Ambient
+    // simulation stays capped after a slow frame, but the audio clock does not slow down.
+    else seq = clamp(seq + (seqDir > 0 ? 1 : -2) * elapsedMs / (1000 * SEQ_DUR));
     const glintP = bump(range(seq, 0.0, 0.12));                  // light catches the hilt
     const drawP  = easeOut(range(seq, 0.08, 0.16));              // idle → raised pose, under a flash
     const smearP = range(seq, 0.07, 0.25);                       // the tip's path, scabbard → overhead
-    const bladeP = ease(range(seq, 0.12, 0.27));                 // blade slides out of the guard
-    const shineP = range(seq, 0.27, 0.40);                       // light runs down the finished blade
-    const windP  = ease(range(seq, 0.40, 0.47));                 // pulls back into the wind-up (frame 04 → 05)
+    const bladeP = ease(range(seq, REFLECTION_START, BLADE_EXTENDED)); // blade slides out of the guard
+    const shineP = range(seq, BLADE_EXTENDED, REFLECTION_TIP);         // tip → guard → tip
+    const windP  = ease(range(seq, REFLECTION_TIP, 0.47));                 // pulls back into the wind-up (frame 04 → 05)
     const strikeP = range(seq, STRIKE_AT, 0.56);                 // the cut, frame 05 → 01
     const slashP = easeOut(range(seq, 0.51, 0.61));              // ink follows the blade
     const splitP = ease(range(seq, 0.64, 0.9));
@@ -1087,6 +1106,15 @@ export function createParallaxEngine(root, options = {}) {
     if (lastChapter !== active) { lastChapter = active; options.onChapterChange?.(active); }
     if (destroyed) return;
     if (loop.running && revealResume) options.onResumeReveal?.();
+    if (loop.running) {
+      if (seq < REFLECTION_START) drawArmed = true;
+      if (reduceMotion || seqDir < 0 || seq >= REFLECTION_TIP || nav.target < SEQ_BACK) stopDrawCue();
+      else if (drawArmed && previousSeq <= drawCueAt && seq > drawCueAt) {
+        drawArmed = false;
+        drawActive = true;
+        options.onDrawSwordStart?.((REFLECTION_TIP - seq) * SEQ_DUR);
+      }
+    }
     if (loop.running && !reduceMotion && seqDir > 0 && previousSeq < STRIKE_AT && seq >= STRIKE_AT) {
       options.onKatanaStrike?.();
     }
@@ -1283,7 +1311,8 @@ export function createParallaxEngine(root, options = {}) {
     S(sm.draw, "opacity", drawO.toFixed(3)); S(sm.arc, "opacity", arcO.toFixed(3));
     place("smear", cam, { o: drawO > 0 || arcO > 0 ? 1 : 0 });
 
-    // the blade slides out of the guard, its leading point flaring; then a gleam runs back along it.
+    // The leading edge reaches the tip as the blade extends. The gleam returns
+    // to the guard, then makes a final pass to the tip before the wind-up.
     // It belongs to frame 04, so it leaves with it.
     place("blade", cam, { o: drawP > 0 ? frameO(4) : 0, dx: -recoil * 0.004,
       f: speed > 0.2 ? `blur(${(speed * 1.6).toFixed(1)}px)` : "" });
@@ -1294,8 +1323,9 @@ export function createParallaxEngine(root, options = {}) {
       const q = [[GUARD[0] - ux * 0.05 + nx, GUARD[1] - uy * 0.05 + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [GUARD[0] - ux * 0.05 - nx, GUARD[1] - uy * 0.05 - ny]];
       S(L.blade.el, "clipPath", `polygon(${q.map(([x, y]) => `${(x / CW * 100).toFixed(2)}% ${(y / CH * 100).toFixed(2)}%`).join(",")})`);
     } else S(L.blade.el, "clipPath", "none");
-    const leadF = bladeP < 1 ? bladeP : 1 - shineP;                  // out to the tip, then back down the edge
-    const gleamO = bladeP > 0 && bladeP < 1 ? 1 : bump(shineP) * 0.9;
+    const leadF = bladeP < 1 ? bladeP : Math.abs(1 - 2 * shineP);
+    const gleamO = bladeP > 0 && bladeP < 1 ? 1
+      : bladeP === 1 ? (0.65 + 0.25 * bump(shineP)) * (1 - range(seq, REFLECTION_TIP, REFLECTION_TIP + 0.02)) : 0;
     const [gx, gy] = at(leadF);
     S(gleam, "left", pct(gx, CW)); S(gleam, "top", pct(gy, CH));
     S(gleam, "opacity", gleamO.toFixed(3));
@@ -1411,7 +1441,8 @@ export function createParallaxEngine(root, options = {}) {
     const running = !destroyed && active && visible && intersecting;
     root.classList.toggle("sg-paused", !running);
     nav.setActive(running);
-    if (running) loop.resume(); else loop.pause();
+    if (running) loop.resume();
+    else { loop.pause(); stopDrawCue(); }
     nav.release();
     options.onStageActive?.(!destroyed && active && intersecting);
   }
@@ -1437,10 +1468,10 @@ export function createParallaxEngine(root, options = {}) {
     beginning: nav.beginning,
     final: nav.final,
     setProgress(t) { nav.setProgress(t); },
-    replay() { nav.setProgress(0); seq = 0; seqDir = -1; completed = false; },
+    replay: replayStory,
     setReducedMotion,
     render(t, sq = 0, ms = 16000) {
-      loop.pause(); root.classList.add("sg-paused", "sg-deterministic");
+      loop.pause(); stopDrawCue(); root.classList.add("sg-paused", "sg-deterministic");
       viewportDirty = true;
       nav.setProgress(t); prevT = t; seq = sq; seqDir = t >= SEQ_AT ? 1 : -1;
       lastFrame = ms; frame(ms); seq = sq; lastFrame = ms; frame(ms);
@@ -1448,7 +1479,7 @@ export function createParallaxEngine(root, options = {}) {
     getState() { return { progress: nav.current, target: nav.target, chapter: nav.chapter, targetChapter: nav.targetChapter, transitioning: nav.transitioning, chapterProgress: nav.chapterProgress, sequence: seq, completed, reducedMotion: reduceMotion, running: loop.running, destroyed, ready: readyDone, loops: loop.running ? 1 : 0, navigation: nav.captureState }; },
     destroy() {
       if (destroyed) return;
-      destroyed = true; loop.pause(); cleanup.splice(0).forEach(fn => fn());
+      destroyed = true; loop.pause(); stopDrawCue(); cleanup.splice(0).forEach(fn => fn());
       timers.forEach(clearTimeout); timers.clear();
       images.forEach(img => { img.onload = img.onerror = null; img.removeAttribute("src"); }); images.clear();
       contexts.forEach((objects, gl) => { objects.forEach(([type, object]) => gl[`delete${type}`](object)); gl.getExtension("WEBGL_lose_context")?.loseContext(); }); contexts.clear();
