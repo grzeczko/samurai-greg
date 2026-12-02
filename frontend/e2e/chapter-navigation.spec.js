@@ -33,7 +33,7 @@ test('Previous, Next, and rail stay synchronized through all chapters and the fi
     await expect(controls.nth(index)).toHaveAttribute('aria-current', 'step');
     const chapter = story(page).locator('.chapter').nth(index);
     await expect(chapter).toHaveClass(/\breading\b/);
-    await expect(chapter.locator('.chapter-story p').last()).toHaveCSS('opacity', '1');
+    await expect(chapter.getByRole('heading', { name: await controls.nth(index).getAttribute('aria-label') })).toBeVisible();
     if (index === 2) {
       await expect(story(page).locator('.skills li.lit')).toHaveCount(5);
       await expect(story(page).locator('.piece:has(img[src*="s3_label_5"])')).toHaveCSS('opacity', '1');
@@ -99,8 +99,8 @@ test('keyboard shortcuts, reduced motion, and native nested scrolling', async ({
   await expect(story(page)).toBeFocused();
   await rail(page).getByRole('button', { name: 'Mastery' }).click();
   await settled(page, 2);
-  await page.addStyleTag({ content: '.sg-parallax [data-sg-overflow] { max-height: 96px; }' });
-  await page.setViewportSize({ width: 800, height: 340 });
+  await page.addStyleTag({ content: '.sg-parallax [data-sg-overflow] { max-height: 64px; }' });
+  await page.setViewportSize({ width: 800, height: 440 });
   await story(page).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
   const content = story(page).getByRole('region', { name: 'Mastery' });
   await expect(content).toHaveAttribute('tabindex', '0');
@@ -146,6 +146,7 @@ test('Balanced mode jumps to the destination without requesting skipped chapter 
 test('Android profile captures real browser touch input and releases the page after the finale', async ({ page, isMobile, browserName }) => {
   test.skip(!isMobile || browserName !== 'chromium', 'Chromium touch input via CDP');
   await open(page);
+  await page.addStyleTag({ content: '.sg-parallax .chapter [data-sg-overflow] { max-height: 84px; }' });
   const cdp = await page.context().newCDPSession(page);
   async function swipe(x, y, dx, dy) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
@@ -179,11 +180,45 @@ test('Android profile captures real browser touch input and releases the page af
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
 });
 
+test('full story restores focus and preserves the settled chapter', async ({ page, isMobile }) => {
+  if (!isMobile) await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, isMobile ? '/' : '/intro-preview');
+  await rail(page).getByRole('button', { name: 'Darkness Falls' }).click();
+  await settled(page, 3);
+  const chapter = story(page).locator('.chapter[data-chapter=IV]');
+  await expect(chapter).toHaveClass(/\breading\b/);
+  await expect(chapter.getByText('But the demon had overlooked one truth.')).toBeHidden();
+  const trigger = chapter.getByRole('button', { name: 'Read full chapter' });
+  const before = await state(page);
+  const scrollY = await page.evaluate(() => window.scrollY);
+  await page.addStyleTag({ content: '.sg-parallax .story-dialog { max-height: 260px; }' });
+  await trigger.focus();
+  await (isMobile ? trigger.tap() : page.keyboard.press('Enter'));
+  const dialog = page.getByRole('dialog', { name: 'Darkness Falls' });
+  const close = dialog.getByRole('button', { name: 'Close chapter' });
+  await expect(close).toBeFocused();
+  await expect(dialog.getByText('But the demon had overlooked one truth.')).toBeVisible();
+  await expect(dialog.getByRole('list', { name: 'Themes' })).toBeVisible();
+  expect(await next(page).evaluate(button => { button.focus(); return document.activeElement === button; })).toBe(false);
+  if (!isMobile) {
+    const reader = dialog.getByRole('region', { name: 'Darkness Falls' });
+    await reader.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  }
+  if (isMobile) await close.tap();
+  else await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(await state(page)).toMatchObject({ progress: before.progress, target: before.target, sequence: before.sequence });
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+});
+
 test('hero opens Chapter I and an overflowing panel owns the entire scroll gesture', async ({ page, isMobile }) => {
   await open(page);
   await page.setViewportSize(isMobile ? { width: 320, height: 568 } : { width: 1024, height: 500 });
   // Force overflow even if the platform paints overlay scrollbars.
-  await page.addStyleTag({ content: '.sg-parallax [data-sg-overflow] { max-height: 105px; }' });
+  await page.addStyleTag({ content: '.sg-parallax [data-sg-overflow] { max-height: 76px; }' });
   const chapter = story(page).locator('.chapter').first();
   const reader = chapter.locator('[data-sg-overflow]');
   const begin = page.getByRole('button', { name: 'Begin the Journey', exact: true });

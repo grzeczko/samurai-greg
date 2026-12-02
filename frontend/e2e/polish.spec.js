@@ -17,7 +17,7 @@ test('portfolio and chapter content fit compact and zoomed viewports', async ({ 
     await page.evaluate(() => window.__testIntro.render(3.72, 0, 3000));
     await expect(page.getByRole('button', { name: 'Darkness Falls' })).toHaveAttribute('aria-current', 'step');
     await expect(page.getByRole('heading', { name: 'Darkness Falls' })).toBeVisible();
-    await expect(page.locator('.chapter.on .chapter-story p').first()).toBeInViewport();
+    await expect(page.locator('.chapter.on').getByRole('button', { name: 'Read full chapter' })).toBeInViewport();
     await expect(page.getByRole('heading', { name: 'The Journey' })).toHaveCount(0);
     await page.evaluate(() => window.__testIntro.render(0, 0, 3000));
   }

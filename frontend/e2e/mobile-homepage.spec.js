@@ -96,7 +96,7 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   });
   await mockGameApi(page);
   await page.goto('/');
-  const align = () => page.locator('.mobile-cinematic').evaluate(element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const align = () => page.locator('.sg-parallax').evaluate(element => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
   const story = page.locator('.sg-parallax');
   const opening = await page.evaluate(() => ({
@@ -144,13 +144,16 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
     if (index === 2) await expect(story.locator('img[src*="s3_beam_"]')).toHaveCount(5);
     if (index === 3) {
       await expect(story.locator('[data-sg=set-w1] .fx-shade')).toBeAttached();
-      expect(requests.some(url => /s4_03_storm_sky_lightning|s4_04_demon_samurai/.test(url))).toBe(false);
+      await expect(story.locator('img[src="/parallax/mobile/s4_04_demon_samurai.webp"]')).toBeVisible();
+      expect(requests.some(url => /s4_03_storm_sky_lightning/.test(url))).toBe(false);
     }
   }
   await expect(story.locator('img[src*="s6_08_golden_resume"]')).toBeVisible();
   await expect(story.locator('img[src*="s1_08_far_mountains"]')).toHaveCount(0);
+  await expect(story.locator('img[src*="s4_04_demon_samurai"]')).toHaveCount(0);
   await rail.nth(3).click();
   await expect(story.locator('.chapter').nth(3)).toHaveClass(/\bon\b/, { timeout: 10000 });
+  await expect(story.locator('img[src="/parallax/mobile/s4_04_demon_samurai.webp"]')).toBeVisible();
   await expect(story.locator('img[src*="s6_08_golden_resume"]')).toHaveCount(0);
   await rail.nth(6).click();
   await story.getByRole('button', { name: 'Draw your sword', exact: true }).tap();

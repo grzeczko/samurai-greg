@@ -18,7 +18,7 @@ const omittedLayers = new Set([
   'fog1', 'fog2', 'fog3', 'fog4', 'fog5', 'cloudshade',
   's5fogFar', 's5fogMid', 's5fogFront', 's6fogMtn', 's6fogLine', 's6fogTemple',
   'hills', 'tree', 'lantern',
-  'storm', 'demon', 'lanternGlow', 's6lanterns', 's6glow', 'slashGlow',
+  'storm', 'lanternGlow', 's6lanterns', 's6glow', 'slashGlow',
 ]);
 
 export function createMobileArtwork() {

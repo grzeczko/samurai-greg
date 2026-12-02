@@ -9,17 +9,9 @@ import {
   preloadGameAssets,
 } from '../assets.js';
 import { audioManager } from '../audio/AudioManager.js';
+import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from '../../components/gameHeaderCopy.js';
 
 const TITLE_COPY = {
-  title: 'SAMURAI GREG',
-  subtitle: 'and the Quest for the Golden Résumé',
-  identity: 'Gregory Rzeczko',
-  roles: [
-    'Senior Software Architect',
-    'Creative Director • Game Developer',
-    'Music Producer & Artist',
-    'Data Scientist • AI • Blockchain • Robotics',
-  ],
   progression: 'Education → Skills → Experience → Achievements',
   button: 'BEGIN THE QUEST',
 };
@@ -210,18 +202,19 @@ export class TitleScene extends Phaser.Scene {
 
   createTitleCard(width, height) {
     const panelWidth = 560;
-    const panelHeight = 420;
+    const panelHeight = 474;
     const panel = this.add.container(width * 0.36, height * 0.5).setDepth(20);
+    const buttonY = 199;
 
     const panelBg = this.add.rectangle(0, 0, panelWidth, panelHeight, 0x090b11, 0.58)
       .setStrokeStyle(1.5, 0xf3d38b, 0.22);
     const panelGlow = this.add.rectangle(0, 0, panelWidth, panelHeight, 0xf59e0b, 0.04)
       .setBlendMode(Phaser.BlendModes.SCREEN);
 
-    const topRule = this.add.rectangle(0, -166, 196, 1, 0xf3d38b, 0.42);
-    const bottomRule = this.add.rectangle(0, 166, 196, 1, 0xf3d38b, 0.22);
+    const topRule = this.add.rectangle(0, -214, 196, 1, 0xf3d38b, 0.42);
+    const bottomRule = this.add.rectangle(0, 128, 196, 1, 0xf3d38b, 0.22);
 
-    const title = this.add.text(0, -116, TITLE_COPY.title, {
+    const title = this.add.text(0, -163, GAME_HEADER_COPY.brandTitle, {
       fontFamily: 'Georgia, Times New Roman, serif',
       fontSize: '66px',
       fontStyle: '900',
@@ -232,7 +225,7 @@ export class TitleScene extends Phaser.Scene {
     }).setOrigin(0.5);
     fitTextToWidth(title, panelWidth - 76);
 
-    const subtitle = this.add.text(0, -44, TITLE_COPY.subtitle, {
+    const subtitle = this.add.text(0, -105, GAME_HEADER_COPY.questTitle, {
       fontFamily: 'Georgia, Times New Roman, serif',
       fontSize: '21px',
       fontStyle: 'italic',
@@ -243,9 +236,9 @@ export class TitleScene extends Phaser.Scene {
     }).setOrigin(0.5);
     fitTextToWidth(subtitle, panelWidth - 108);
 
-    const shimmer = this.add.rectangle(0, -14, 260, 1.5, 0xf6c66b, 0.42).setOrigin(0.5);
+    const shimmer = this.add.rectangle(0, -80, 260, 1.5, 0xf6c66b, 0.42);
 
-    const identity = this.add.text(0, 18, TITLE_COPY.identity, {
+    const identity = this.add.text(0, -57, GAME_HEADER_COPY.identity, {
       fontFamily: 'Georgia, Times New Roman, serif',
       fontSize: '22px',
       fontStyle: 'bold',
@@ -253,25 +246,42 @@ export class TitleScene extends Phaser.Scene {
       align: 'center',
     }).setOrigin(0.5);
 
-    const roles = this.add.text(0, 94, TITLE_COPY.roles.join('\n'), {
+    const role = this.add.text(0, -22, PROFESSIONAL_TITLE, {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '23px',
+      fontStyle: 'bold',
+      color: '#fff5e4',
+    }).setOrigin(0.5);
+    fitTextToWidth(role, panelWidth - 48);
+
+    const roles = this.add.text(0, 39, GAME_HEADER_COPY.roles.slice(1).join('\n'), {
       fontFamily: 'Arial, sans-serif',
       fontSize: '18px',
-      color: '#d7deea',
+      color: '#ddc097',
       align: 'center',
-      lineSpacing: 8,
+      lineSpacing: 5,
     }).setOrigin(0.5, 0.5);
+    fitTextToWidth(roles, panelWidth - 48);
 
-    const progression = this.add.text(0, 162, TITLE_COPY.progression, {
+    const tagline = this.add.text(0, 104, GAME_HEADER_COPY.tagline, {
+      fontFamily: 'Georgia, Times New Roman, serif',
+      fontSize: '18px',
+      fontStyle: 'italic',
+      color: '#f3e9d9',
+    }).setOrigin(0.5);
+    fitTextToWidth(tagline, panelWidth - 48);
+
+    const progression = this.add.text(0, 147, TITLE_COPY.progression, {
       fontFamily: 'Arial, sans-serif',
       fontSize: '15px',
       color: '#f3d38b',
       align: 'center',
     }).setOrigin(0.5);
 
-    const buttonShadow = this.add.rectangle(0, 232, 250, 60, 0x000000, 0.28);
-    const buttonBg = this.add.rectangle(0, 226, 250, 60, 0x150c08, 0.92)
+    const buttonShadow = this.add.rectangle(0, buttonY + 6, 250, 60, 0x000000, 0.28);
+    const buttonBg = this.add.rectangle(0, buttonY, 250, 60, 0x150c08, 0.92)
       .setStrokeStyle(2, 0xf3d38b, 0.52);
-    const buttonText = this.add.text(0, 226, TITLE_COPY.button, {
+    const buttonText = this.add.text(0, buttonY, TITLE_COPY.button, {
       fontFamily: 'Arial, sans-serif',
       fontSize: '20px',
       fontStyle: 'bold',
@@ -300,14 +310,16 @@ export class TitleScene extends Phaser.Scene {
       subtitle,
       shimmer,
       identity,
+      role,
       roles,
+      tagline,
       progression,
       buttonShadow,
       buttonBg,
       buttonText,
     ]);
 
-    const buttonZone = this.add.zone(panel.x, panel.y + 226, 250, 60)
+    const buttonZone = this.add.zone(panel.x, panel.y + buttonY, 250, 60)
       .setOrigin(0.5)
       .setDepth(21)
       .setInteractive({ useHandCursor: true });

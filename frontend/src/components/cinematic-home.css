@@ -48,11 +48,15 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   content: ""; display: block; width: 64px; height: 1px;
   margin-bottom: clamp(.55rem, 1.5vh, 1rem); background: linear-gradient(90deg, #b99664, transparent);
 }
-.portfolio-role { font: 650 clamp(1.05rem, 1.75vw, 1.55rem)/1.3 system-ui, sans-serif; color: #fff5e4; }
-.portfolio-tagline, .portfolio-description {
-  max-width: 43ch; margin-top: .35rem; font: 400 clamp(.8125rem, 1.1vw, 1rem)/1.5 system-ui, sans-serif; color: #e6dac9;
+.portfolio-role { font: 650 clamp(1.05rem, 1.75vw, 1.55rem)/1.3 system-ui, sans-serif; color: #fff5e4; text-wrap: balance; }
+.portfolio-discipline {
+  margin-top: .2rem; color: #ddc097; text-wrap: pretty;
+  font: 550 clamp(.76rem, 1.05vw, .95rem)/1.4 system-ui, sans-serif;
 }
-.portfolio-tagline { color: #f3e9d9; }
+.portfolio-tagline {
+  max-width: 43ch; margin-top: .4rem; color: #f3e9d9; text-wrap: pretty;
+  font: 400 clamp(.8125rem, 1.1vw, 1rem)/1.45 system-ui, sans-serif;
+}
 .portfolio-actions, .portfolio-links nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .875rem; }
 .portfolio-actions { margin-top: clamp(.65rem, 2.4vh, 1.4rem); gap: .5rem; }
 .portfolio-actions :is(button, a) {
@@ -168,6 +172,7 @@ dialog.quest-leave::backdrop { background: #030508db; }
 @media (max-height: 640px) {
   .portfolio-intro .portfolio-opening { padding-block-start: clamp(16px, 4vh, 32px); }
   .portfolio-intro .portfolio-title { font-size: clamp(1.875rem, 3.65vw, 3.5rem); }
+  .portfolio-intro .portfolio-identity { margin-top: .7rem; }
 }
 @media (width < 740px), (max-height: 425px), (aspect-ratio < 5/4), (width < 850px) and (max-height: 500px) {
   .portfolio-intro { height: auto; min-height: 0; }
@@ -205,9 +210,10 @@ dialog.quest-leave::backdrop { background: #030508db; }
 .mobile-intro-controls button { min-height: 44px; border: 1px solid #e2a45370; padding-inline: .75rem; }
 .mobile-cinematic {
   position: relative;
-  height: max(240px, 100dvh - var(--portfolio-header));
   scroll-margin-top: var(--portfolio-header);
 }
+.mobile-cinematic-stage { position: relative; height: max(220px, 100dvh - var(--portfolio-header)); }
+.mobile-cinematic .portfolio-opening[inert] { visibility: hidden; }
 .mobile-cinematic .sg-parallax { height: 100%; min-height: 0; scroll-margin-top: var(--portfolio-header); }
 .mobile-cinematic .sg-skip { display: none; }
 .mobile-cinematic .sg-parallax [data-sg="rail"] button { min-width: 44px; min-height: 44px; justify-content: center; }
@@ -218,19 +224,14 @@ dialog.quest-leave::backdrop { background: #030508db; }
 .mobile-cinematic .sg-parallax [data-sg="rail"] button span { display: none; }
 .mobile-cinematic--tablet .sg-parallax [data-sg="rail"] { gap: clamp(2px, 1cqw, 12px); }
 .mobile-cinematic .portfolio-opening {
-  padding: clamp(164px, 25vh, 260px) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  padding: clamp(108px, 21svh, 230px) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   background: linear-gradient(180deg, transparent 8%, #090c1026 20%, #090c10dd 36%, #090c10ed 57%, #090c1040 88%);
 }
 .mobile-cinematic .portfolio-opening--past { background: none; }
 .mobile-cinematic .portfolio-title { font-size: clamp(1.875rem, 8.6vw, 4.25rem); text-wrap: unset; }
-.mobile-cinematic .portfolio-description { max-width: 36ch; }
 @media (orientation: portrait) and (max-height: 740px) {
   .mobile-cinematic .portfolio-identity { margin-top: .65rem; }
   .mobile-cinematic .portfolio-links { margin-top: 0; }
-}
-@media (orientation: portrait) and (max-height: 620px) {
-  .mobile-cinematic .portfolio-opening { padding-top: max(94px, 20vh); }
-  .mobile-cinematic .portfolio-opening .portfolio-links { display: none; }
 }
 @media (orientation: landscape) {
   .mobile-cinematic .portfolio-opening {
@@ -243,8 +244,26 @@ dialog.quest-leave::backdrop { background: #030508db; }
   .mobile-cinematic .portfolio-identity::before { margin-bottom: .4rem; }
   .mobile-cinematic .portfolio-links { margin-top: 0; }
 }
-@media (orientation: landscape) and (max-height: 450px) {
-  .mobile-cinematic .portfolio-opening .portfolio-links { display: none; }
+@media (max-height: 620px) {
+  .mobile-cinematic .portfolio-opening {
+    position: static; padding: 16px max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left));
+    background: #090c10; pointer-events: auto;
+  }
+  .mobile-cinematic .portfolio-opening--past > :is(p, div) { display: revert; }
+  .mobile-cinematic .portfolio-opening--past > .portfolio-actions { display: flex; }
+  .mobile-cinematic .portfolio-links { display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
+  .mobile-cinematic .portfolio-opening--past > .portfolio-links { display: flex; }
+  .mobile-cinematic .portfolio-opening--past h1 {
+    position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal;
+  }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  .mobile-cinematic .portfolio-opening {
+    padding-inline-end: 34%;
+    background: linear-gradient(90deg, #090c10 45%, #090c10b0 65%, transparent 90%),
+      #090c10 url("/mobile-samurai-opening.webp") right center / auto 100% no-repeat;
+  }
+  .mobile-cinematic .portfolio-tagline { max-width: none; }
 }
 .mobile-cinematic-portfolio {
   position: absolute; left: max(12px, env(safe-area-inset-left));
@@ -253,7 +272,7 @@ dialog.quest-leave::backdrop { background: #030508db; }
   background: #090c10e8; border: 1px solid #e2a45370; color: #f1ce9c; font-size: .8125rem;
 }
 @media (orientation: landscape) {
-  .mobile-cinematic-portfolio { left: auto; right: max(124px, env(safe-area-inset-right) + 112px); }
+  .mobile-cinematic-portfolio { left: auto; right: max(148px, env(safe-area-inset-right) + 136px); }
 }
 
 .portfolio-recognition {

@@ -647,7 +647,7 @@ export function createParallaxEngine(root, options = {}) {
   // =====================================================================================================
   // Layout
   // =====================================================================================================
-  let vw, vh, artW, artH, maxShift, narrow, pixelRatio;
+  let vw, vh, artW, artH, maxShift, narrow, pixelRatio, mobileIconScale = 1;
   let viewportDirty = true;
   function layout() {
     const width = root.clientWidth, height = root.clientHeight;
@@ -658,6 +658,12 @@ export function createParallaxEngine(root, options = {}) {
     artW = CW * cover; artH = CH * cover;
     maxShift = Math.max(0, (artW - vw) / 2);
     narrow = clamp(1.8 - vw / vh);           // 0 on landscape desktop → 1 on portrait phones
+    if (mobileArtwork) {
+      const [left, right] = ICON_ROW;
+      mobileIconScale = clamp((vw / artW - .032) / (right - left), .1, 1);
+      L.icons.inner.style.transformOrigin = `${(left + right) * 50}% top`;
+      L.icons.inner.style.transform = `scale(${mobileIconScale})`;
+    }
     for (const w of [world, worldB]) if (w) { w.style.width = artW + "px"; w.style.height = artH + "px"; }
     if (mist) mist.resize(vw, vh);
     sizeParticles();
@@ -700,20 +706,62 @@ export function createParallaxEngine(root, options = {}) {
   // =====================================================================================================
   const chapters = [...root.querySelectorAll(".chapter")].map((el, i) => {
     const { numeral, title, start: a, end: b } = CHAPTERS[i];
-    return { el, content: el.firstElementChild, title, numeral, a, b, on: false, reading: false, enteredAt: 0 };
+    const content = el.firstElementChild;
+    content.querySelector("h2").id = `${gradientId}-chapter-${numeral}`;
+    return { el, content, trigger: el.querySelector('[data-sg="read-story"]'), title, numeral, a, b, on: false, reading: false, enteredAt: 0 };
   });
   // Match the opacity entrance in parallax.css. Keep the scrollport closed
   // until the panel is painted at its resting position.
   const panelEntranceMs = 260;
-  const updatePanelFocus = ({ content }) => {
-    if (content.scrollHeight > content.clientHeight + 1) content.tabIndex = 0;
+  const updatePanelFocus = ({ content }, enabled = true) => {
+    const overflows = enabled && content.scrollHeight > content.clientHeight + 1;
+    content.classList.toggle("scrollable", overflows);
+    if (overflows) content.tabIndex = 0;
     else content.removeAttribute("tabindex");
   };
   const refreshPanelFocus = () => {
-    if (!destroyed) chapters.filter(c => c.reading).forEach(updatePanelFocus);
+    if (!destroyed) chapters.filter(c => c.reading).forEach(c => updatePanelFocus(c));
   };
   document.fonts.ready.then(refreshPanelFocus);
   listen(document.fonts, "loadingdone", refreshPanelFocus);
+  const reader = $("story-dialog");
+  const closeReader = $("close-story");
+  let openChapter, restoreChapter, compactScroll = 0;
+  function closeStory(restoreFocus = true) {
+    if (!openChapter) return;
+    const chapter = openChapter;
+    openChapter = null;
+    restoreChapter = restoreFocus ? chapter : null;
+    // Release focus from the scrollport before moving it back into the card.
+    if (chapter.content.contains(document.activeElement)) closeReader.focus({ preventScroll: true });
+    chapter.el.classList.remove("story-open");
+    reader.close();
+    chapter.el.prepend(chapter.content);
+    updatePanelFocus(chapter, chapter.reading);
+    chapter.content.scrollTop = compactScroll;
+  }
+  chapters.forEach(chapter => listen(chapter.trigger, "click", () => {
+    if (openChapter || !chapter.reading) return;
+    openChapter = chapter;
+    compactScroll = chapter.content.scrollTop;
+    reader.append(chapter.content);
+    reader.setAttribute("aria-labelledby", chapter.content.querySelector("h2").id);
+    reader.showModal();
+    chapter.el.classList.add("story-open");
+    updatePanelFocus(chapter);
+    chapter.content.scrollTop = 0;
+  }));
+  listen(closeReader, "click", () => closeStory());
+  listen(reader, "cancel", event => { event.preventDefault(); closeStory(); });
+  listen(reader, "close", () => {
+    const chapter = restoreChapter;
+    restoreChapter = null;
+    if (chapter && !openChapter) {
+      const target = chapter.on && chapter.trigger.getClientRects().length ? chapter.trigger : root;
+      target.focus({ preventScroll: true });
+    }
+  });
+  cleanup.push(() => closeStory(false));
   const nav = createNavigation(root, {
     chapters,
     isActive: () => !destroyed && active && visible && intersecting,
@@ -922,19 +970,25 @@ export function createParallaxEngine(root, options = {}) {
     // narrow screens can't show the whole canvas: follow Greg, swing left to the Scene 3 icons, then the résumé
     const toIcons = er(t, 1.75, 2.1) * (1 - er(t, 2.85, 3.15));
     let focus = lerp(FOCUS_X, FOCUS_X_QUEST, er(t, 4.95, 5.6));
+    const portrait = clamp((1.1 - vw / vh) / .45);
+    const demonFocus = er(t, 2.98, 3.65) * (1 - er(t, 3.82, 4.44));
     if (options.integrated && !mobileArtwork && vw / vh < 1) {
       // Reframe the phone crop between focal subjects without changing the desktop camera.
       const opening = 1 - er(t, 0.08, 0.58);
       const waterfall = er(t, 0.14, 0.55) * (1 - er(t, 0.58, 1.32));
-      const demonFocus = er(t, 2.98, 3.65) * (1 - er(t, 3.82, 4.44));
       focus = lerp(focus, 0.51, opening);
       focus = lerp(focus, 0.35, waterfall);
       focus = lerp(focus, 0.33, demonFocus);
     }
+    if (mobileArtwork && portrait > 0) {
+      const crossroads = er(t, 3.95, 4.56) * (1 - er(t, 4.85, 5.32));
+      focus = lerp(focus, .49, demonFocus * portrait);
+      focus = lerp(focus, .51, crossroads * portrait);
+    }
     const cGreg = 0.5 - (0.5 - focus) * narrow;                  // centre of the frame, as a fraction of the art
     // the icon row spans ICON_ROW of the art: frame it whole if it fits, otherwise follow the icon being lit
     const vf = vw / artW, [r0, r1] = ICON_ROW;
-    const cIcons = vf >= (r1 - r0) + 0.04
+    const cIcons = mobileIconScale < 1 ? (r0 + r1) / 2 : vf >= (r1 - r0) + 0.04
       ? clamp(cGreg, r1 + 0.02 - vf / 2, r0 - 0.02 + vf / 2)
       : lerp(r0 + vf / 2 - 0.02, r1 - vf / 2 + 0.02, ease(range(t, 2.0, 2.72)));
     const baseX = clamp(artW * (0.5 - lerp(cGreg, cIcons, toIcons)), -maxShift, maxShift);
@@ -1009,9 +1063,12 @@ export function createParallaxEngine(root, options = {}) {
       // demon: dark silhouette in the storm, lightning reveals him, then the full figure
       const demonLight = 0.25 + 0.90 * demon + fl * 0.9 * storm;
       place("demon", camI, {
-        dx: (1 - demon) * -0.01, dy: (1 - demon) * .04, ds: (1 - demon) * .04,
+        // Bring the eyes into the portrait crop alongside Greg using the existing storm layer.
+        dx: (1 - demon) * -0.01 + (mobileArtwork ? .13 * portrait * demonFocus : 0),
+        dy: (1 - demon) * .04 + (mobileArtwork ? .07 * (1 - portrait) * demonFocus : 0),
+        ds: (1 - demon) * .04,
         o: clamp(storm * 1.2) * clamp(0.25 + demon + fl * .5),
-        f: storm > 0 ? `brightness(${demonLight.toFixed(2)}) blur(${((1 - demon) * 5).toFixed(1)}px)` : ""
+        f: storm > 0 && !mobileArtwork ? `brightness(${demonLight.toFixed(2)}) blur(${((1 - demon) * 5).toFixed(1)}px)` : ""
       });
       // storm darkens the land with one overlay (much cheaper than filtering every layer)
       place("shade1", camI, { o: storm * 0.32 * (1 - fl * 0.6) });
@@ -1075,12 +1132,12 @@ export function createParallaxEngine(root, options = {}) {
         if (on) {
           c.enteredAt = time;
           c.content.scrollTop = 0;
-        } else if (c.el.contains(document.activeElement)) {
-          root.focus({ preventScroll: true });
+        } else {
+          if (openChapter === c) closeStory();
+          if (c.el.contains(document.activeElement)) root.focus({ preventScroll: true });
         }
         c.on = on;
         c.el.classList.toggle("on", on);
-        c.el.classList.toggle("gone", !on && t >= c.b);
         c.el.setAttribute("aria-hidden", String(!on));
         c.el.inert = !on;
       }
@@ -1089,8 +1146,7 @@ export function createParallaxEngine(root, options = {}) {
       if (reading !== c.reading) {
         c.reading = reading;
         c.el.classList.toggle("reading", reading);
-        if (!reading) c.content.removeAttribute("tabindex");
-        else updatePanelFocus(c);
+        updatePanelFocus(c, reading);
       } else if (reading && layoutChanged) {
         updatePanelFocus(c);
       }
@@ -1256,7 +1312,7 @@ export function createParallaxEngine(root, options = {}) {
     const g = L.icons;
     const any = t > 1.85 && out < 1;
     // the icon row is painted at the very top of the canvas, inside the overscan crop; float it lower in the sky
-    place("icons", cam, { o: any ? 1 - out : 0, dy: 0.07 + 0.03 * narrow });
+    place("icons", cam, { o: any ? 1 - out : 0, dy: 0.07 + 0.03 * narrow + .13 * (1 - mobileIconScale) });
     if (!any) return;
     g.parts.forEach((p, i) => {
       const s0 = 2.0 + i * 0.14;
