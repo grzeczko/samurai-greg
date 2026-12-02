@@ -4,8 +4,8 @@ import { resumeLinks } from './data/resumeData.js';
 
 const SITE_URL = 'https://rzeczko.com';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/samurai-greg-og.png`;
-const DEFAULT_TITLE = 'Samurai Greg | Gregory Rzeczko, Senior Software Architect & Engineer';
-const DEFAULT_DESCRIPTION = 'Gregory Rzeczko, Senior Software Architect & Engineer. Explore his résumé, seven cinematic chapters, and the playable Quest for the Golden Résumé.';
+const DEFAULT_TITLE = `Samurai Greg | Gregory Rzeczko, ${PROFESSIONAL_TITLE}`;
+const DEFAULT_DESCRIPTION = `Gregory Rzeczko, ${PROFESSIONAL_TITLE}. Explore his résumé, seven cinematic chapters, and the playable Quest for the Golden Résumé.`;
 
 const routeMeta = {
   '/': {

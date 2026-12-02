@@ -3,6 +3,8 @@ export const CHAPTERS = [
     numeral: 'I',
     title: 'The Beginning',
     place: 'Connecticut',
+    accent: '#9ab9a3',
+    teaser: 'In the quiet lands of Connecticut, a young warrior discovered a power unlike any other…',
     quote: 'Every legend begins with a single line of code.',
     paragraphs: [
       'In the quiet lands of Connecticut, a young warrior discovered a power unlike any other — the ability to create something from nothing.',
@@ -20,6 +22,8 @@ export const CHAPTERS = [
     numeral: 'II',
     title: 'The Journey',
     place: 'New York City',
+    accent: '#9cb8cd',
+    teaser: 'A world where ambition never slept.',
     quote: 'Beyond the mountains awaited a kingdom of endless possibilities.',
     paragraphs: [
       'Drawn to the towering kingdom of New York City, Samurai Greg ventured into a world where ambition never slept.',
@@ -28,7 +32,7 @@ export const CHAPTERS = [
       'With every challenge, his arsenal grew.',
     ],
     themes: ['Ambition', 'Experience', 'Innovation'],
-    layout: { width: 396, height: 51, inset: 4, lift: 1, padding: 18, opacity: .91, inline: true,
+    layout: { width: 396, height: 51, inset: 4, lift: 1, padding: 18, opacity: .91,
       protectedArtwork: ['New York skyline and lit windows', 'Samurai'] },
     start: 1.05,
     end: 1.88,
@@ -37,6 +41,9 @@ export const CHAPTERS = [
     numeral: 'III',
     title: 'Mastery',
     place: 'The Art of Engineering',
+    accent: '#c3aa77',
+    teaser: 'Yet mastery was never his final destination.',
+    dramatic: 1,
     quote: 'A true master never stops being a student.',
     paragraphs: [
       'Through decades of discipline, Samurai Greg mastered many arts: the architecture of complex systems, the languages of machines, the foundations of the cloud, and the emerging power of artificial intelligence.',
@@ -55,6 +62,9 @@ export const CHAPTERS = [
     numeral: 'IV',
     title: 'Darkness Falls',
     place: 'The Shadow Rises',
+    accent: '#d2929d',
+    teaser: 'From the shadows emerged a formidable adversary — the Demon Samurai.',
+    dramatic: 3,
     quote: 'Even the brightest legacy casts a shadow.',
     paragraphs: [
       'From the shadows emerged a formidable adversary — the Demon Samurai.',
@@ -74,6 +84,8 @@ export const CHAPTERS = [
     numeral: 'V',
     title: 'The Crossroads',
     place: 'Nashville',
+    accent: '#daa66f',
+    teaser: 'At the crossroads, he faced a choice…',
     quote: 'Sometimes the path forward begins by leaving the familiar behind.',
     paragraphs: [
       'Leaving the kingdom of New York behind, Samurai Greg traveled south to the lands of Nashville.',
@@ -91,6 +103,8 @@ export const CHAPTERS = [
     numeral: 'VI',
     title: 'The Final Quest',
     place: 'The Lost Codex',
+    accent: '#b6a7cd',
+    teaser: 'To restore the Golden Résumé, the codices would have to be recovered…',
     quote: 'What was earned through decades cannot be reclaimed without a battle.',
     paragraphs: [
       'Guided by the wisdom of his past, Samurai Greg discovered the ancient temple where the Golden Résumé had been sealed away.',
@@ -108,6 +122,8 @@ export const CHAPTERS = [
     numeral: 'VII',
     title: 'Enter the Game',
     place: 'The Challenge',
+    accent: '#efcc83',
+    teaser: 'The blade is ready. The temple awaits.',
     quote: 'Every warrior has a story. Now become part of mine.',
     paragraphs: [
       'The blade is ready. The temple awaits. The Demon Samurai stands between the warrior and his legacy.',

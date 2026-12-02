@@ -188,7 +188,7 @@ test('full story restores focus and preserves the settled chapter', async ({ pag
   const chapter = story(page).locator('.chapter[data-chapter=IV]');
   await expect(chapter).toHaveClass(/\breading\b/);
   await expect(chapter.getByText('But the demon had overlooked one truth.')).toBeHidden();
-  const trigger = chapter.getByRole('button', { name: 'Read full chapter' });
+  const trigger = chapter.getByRole('button', { name: 'Read the Chapter' });
   const before = await state(page);
   const scrollY = await page.evaluate(() => window.scrollY);
   await page.addStyleTag({ content: '.sg-parallax .story-dialog { max-height: 260px; }' });
@@ -197,21 +197,60 @@ test('full story restores focus and preserves the settled chapter', async ({ pag
   const dialog = page.getByRole('dialog', { name: 'Darkness Falls' });
   const close = dialog.getByRole('button', { name: 'Close chapter' });
   await expect(close).toBeFocused();
+  const closeBox = await close.boundingBox();
+  expect(closeBox.width).toBeGreaterThanOrEqual(44);
+  expect(closeBox.height).toBeGreaterThanOrEqual(44);
   await expect(dialog.getByText('But the demon had overlooked one truth.')).toBeVisible();
   await expect(dialog.getByRole('list', { name: 'Themes' })).toBeVisible();
   expect(await next(page).evaluate(button => { button.focus(); return document.activeElement === button; })).toBe(false);
+  const reader = dialog.getByRole('region', { name: 'Darkness Falls' });
   if (!isMobile) {
-    const reader = dialog.getByRole('region', { name: 'Darkness Falls' });
     await reader.focus();
     await page.keyboard.press('End');
-    await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  } else {
+    await reader.evaluate(el => { el.scrollTop = el.scrollHeight; });
   }
+  await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  const readerScroll = await reader.evaluate(el => el.scrollTop);
   if (isMobile) await close.tap();
   else await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
   expect(await state(page)).toMatchObject({ progress: before.progress, target: before.target, sequence: before.sequence });
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  await (isMobile ? trigger.tap() : page.keyboard.press('Enter'));
+  await expect.poll(() => reader.evaluate(el => el.scrollTop)).toBe(readerScroll);
+});
+
+test('chronicle navigation updates the scene, resets the reader, and restores focus to the current chapter', async ({ page, isMobile }) => {
+  const press = button => isMobile ? button.tap() : button.press('Space');
+  await open(page);
+  await rail(page).getByRole('button', { name: 'Mastery' }).click();
+  await settled(page, 2);
+  const mastery = story(page).locator('.chapter[data-chapter=III]').getByRole('button', { name: 'Read the Chapter' });
+  await expect(story(page).locator('.chapter[data-chapter=III]')).toHaveClass(/\breading\b/);
+  await (isMobile ? mastery.tap() : mastery.click());
+  const dialog = page.getByRole('dialog');
+  const controls = dialog.getByRole('navigation', { name: 'Chronicle chapters' });
+  await expect(controls).toContainText('III of VII');
+  await press(controls.getByRole('button', { name: 'Next Darkness Falls' }));
+  await expect(dialog).toHaveAccessibleName('Darkness Falls');
+  await settled(page, 3);
+  await expect(story(page).locator('[data-sg=rail] button[aria-current=step]')).toHaveAccessibleName('Darkness Falls');
+  await expect(controls).toContainText('IV of VII');
+  await expect(dialog.getByRole('heading', { name: 'Darkness Falls' })).toBeFocused();
+  expect(await dialog.getByRole('region').evaluate(el => el.scrollTop)).toBe(0);
+  await press(dialog.getByRole('button', { name: 'Close chapter' }));
+  await expect(dialog).toBeHidden();
+  const darkness = story(page).locator('.chapter[data-chapter=IV]').getByRole('button', { name: 'Read the Chapter' });
+  await expect(darkness).toBeFocused();
+  await (isMobile ? darkness.tap() : darkness.click());
+  await press(controls.getByRole('button', { name: 'Previous Mastery' }));
+  await expect(dialog).toHaveAccessibleName('Mastery');
+  await settled(page, 2);
+  await press(dialog.getByRole('button', { name: 'Close chapter' }));
+  await expect(dialog).toBeHidden();
+  await expect(mastery).toBeFocused();
 });
 
 test('hero opens Chapter I and an overflowing panel owns the entire scroll gesture', async ({ page, isMobile }) => {
@@ -231,7 +270,7 @@ test('hero opens Chapter I and an overflowing panel owns the entire scroll gestu
   await expect(reader).toHaveCSS('overflow-y', 'auto');
   await expect(reader).toHaveAttribute('tabindex', '0');
   await expect(chapter.getByRole('heading', { name: 'The Beginning' })).toBeVisible();
-  await expect(chapter.getByText('And so, his journey began.')).toBeAttached();
+  await expect(chapter.getByText('And so, his journey began.')).toHaveCount(0);
 
   if (!isMobile) {
     await reader.focus();

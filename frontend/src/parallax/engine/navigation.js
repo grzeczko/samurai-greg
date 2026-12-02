@@ -16,8 +16,9 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const nearestStop = v => STOPS.reduce((n, x, i) => Math.abs(x - v) < Math.abs(STOPS[n] - v) ? i : n, 0);
 export const mapProgress = t => clamp(Number.isFinite(t) ? t : 0, 0, STOPS[lastStop]);
 const interactive = target => !!target.closest?.(
-  'a, button, input, textarea, select, summary, [contenteditable], [role=button], [role=slider], [role=menu], [data-game-controls], dialog, [role=dialog]'
+  'a, button, input, textarea, select, summary, [contenteditable], [role=button], [role=slider], [role=menu], [data-game-controls]'
 );
+const dialog = target => target.closest?.('dialog, [role=dialog]');
 const scrollRegion = target => target.closest?.('[data-sg-overflow]');
 const overflows = region => region && region.scrollHeight > region.clientHeight + 1;
 
@@ -148,7 +149,7 @@ export function createNavigation(root, config) {
   }
 
   listen(root, 'wheel', event => {
-    if (event.ctrlKey || event.metaKey || zoomed() || interactive(event.target) || !config.isActive()) return;
+    if (event.ctrlKey || event.metaKey || zoomed() || interactive(event.target) || dialog(event.target) || !config.isActive()) return;
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? root.clientHeight : 1);
     const direction = Math.sign(delta);
@@ -183,7 +184,7 @@ export function createNavigation(root, config) {
 
   listen(root, 'touchstart', event => {
     touch = null;
-    if (event.touches.length !== 1 || zoomed() || interactive(event.target) ||
+    if (event.touches.length !== 1 || zoomed() || interactive(event.target) || dialog(event.target) ||
         event.target.closest?.('[data-sg=scrollbar]') || overflows(scrollRegion(event.target))) return;
     const { clientX: x, clientY: y } = event.touches[0];
     if (x < NAVIGATION.browserEdge || x > window.innerWidth - NAVIGATION.browserEdge) return;
@@ -214,7 +215,8 @@ export function createNavigation(root, config) {
   listen(globalThis.document ?? root, 'keydown', event => {
     const region = scrollRegion(event.target);
     const inReader = region?.closest('[data-sg=story-dialog]');
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || (interactive(event.target) && !inReader)) return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || interactive(event.target) ||
+        (dialog(event.target) && !inReader)) return;
     if (event.target !== globalThis.document?.body && event.target !== globalThis.document?.documentElement && !root.contains(event.target)) return;
     if (event.key === 'Escape' && !inReader && root.contains(event.target) && config.isActive()) {
       n.release();

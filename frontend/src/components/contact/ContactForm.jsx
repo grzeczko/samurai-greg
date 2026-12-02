@@ -17,7 +17,7 @@ const initialFormState = {
 };
 
 const OPEN_TO_ITEMS = [
-  'Senior Software Architect roles',
+  'Principal Software Architect roles',
   'Creative direction / product work',
   'AI / cloud / full-stack projects',
   'Music and video collaborations',

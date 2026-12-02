@@ -1,4 +1,4 @@
-export const PROFESSIONAL_TITLE = 'Senior Software Architect & Engineer';
+export const PROFESSIONAL_TITLE = 'Principal Software Architect & Engineer';
 
 export const GAME_HEADER_COPY = {
   badge: '25+ Years of Experience',
