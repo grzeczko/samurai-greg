@@ -8,6 +8,9 @@ let nextGradientId = 0;
 export function createParallaxEngine(root, options = {}) {
   const mobileArtwork = options.mobileDom ? createMobileArtwork() : null;
   root.innerHTML = template;
+  if (mobileArtwork) {
+    for (const effect of ["flash", "burst", "cutGlow"]) root.querySelector(`[data-sg="${effect}"]`).remove();
+  }
   if (options.integrated) {
     if (!mobileArtwork) root.querySelector('[data-sg="hero"]').replaceChildren();
     root.querySelector('[data-sg="finale"] small').remove();
@@ -365,6 +368,8 @@ export function createParallaxEngine(root, options = {}) {
 
   function CloakFallback(parent, img) {
     const [x, y, w, h] = ASSETS[CLOAK_KEY].box;
+    const strips = mobileArtwork ? 12 : 24;
+    let lastPaint = -Infinity;
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     if (!ctx) {
@@ -377,8 +382,10 @@ export function createParallaxEngine(root, options = {}) {
     boxStyle(canvas, [x - CLOAK_PAD, y, canvas.width, h]);
     parent.appendChild(canvas);
     return {
-      render(phase, amp) {
+      render(phase, amp, time) {
+        if (mobileArtwork && time - lastPaint < 32) return;
         if (!img.complete || !img.naturalWidth) return;
+        if (mobileArtwork) lastPaint = time;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         const offset = v => {
@@ -387,8 +394,8 @@ export function createParallaxEngine(root, options = {}) {
           return weight * amp * (0.8 * Math.sin(phase - 2 * v) + 0.2 * Math.sin(phase * 1.6 - 4 * v));
         };
         // Adjacent strips share their edge offsets, keeping the cloth continuous as it bends.
-        for (let i = 0; i < 24; i++) {
-          const top = Math.round(i * h / 24), bottom = Math.round((i + 1) * h / 24), height = bottom - top;
+        for (let i = 0; i < strips; i++) {
+          const top = Math.round(i * h / strips), bottom = Math.round((i + 1) * h / strips), height = bottom - top;
           const left = offset(top / h), slope = (offset(bottom / h) - left) / height;
           ctx.setTransform(1, 0, slope, 1, CLOAK_PAD + left - slope * top, 0);
           ctx.drawImage(img, 0, top, w, height, 0, top, w, height);
@@ -567,25 +574,28 @@ export function createParallaxEngine(root, options = {}) {
     setEls[set] = s;
     const first = FIRST.has(set);
     for (const l of list) {
+      if (mobileArtwork && !mobileArtwork.includes(l.id ?? l.fx)) continue;
+      // Keep the CSS drift without creating mirrored wind copies on phones.
+      const wind = mobileArtwork && (l.id === "clouds" || l.id === "fogValley") ? null : l.wind;
       const d = document.createElement("div");
       d.className = "layer";
       const inner = document.createElement("div");
       inner.className = "anim";
       let windEl = null;
-      if (l.wind) {           // extra wrapper carries the scroll-driven travel; inner keeps the idle drift
+      if (wind) {           // extra wrapper carries the scroll-driven travel; inner keeps the idle drift
         windEl = document.createElement("div");
         windEl.className = "anim";
         windEl.appendChild(inner);
         d.appendChild(windEl);
       } else d.appendChild(inner);
       s.appendChild(d);
-      const rec = { el: d, inner, set, depth: l.depth, windEl, wind: l.wind };
+      const rec = { el: d, inner, set, depth: l.depth, windEl, wind };
       if (l.fx) { FX[l.fx](inner, l); }
       else if (l.group) { rec.parts = GROUPS[l.group](inner, first); }
       else {
         rec.img = makeImg(l.a, first);
         inner.appendChild(rec.img);
-        if (l.wind) {
+        if (wind) {
           // mirrored copies either side of the canvas: the layer can travel a full width without showing an edge
           const [x, y, w, h] = ASSETS[l.a].box;
           for (const mx of [-(x + w), 2 * CW - (x + w)]) {
@@ -599,7 +609,10 @@ export function createParallaxEngine(root, options = {}) {
         if (l.overlay === "shimmer") inner.appendChild(fxOverlay("fx-shimmer", l.a, false));
       }
       if (l.blend) d.style.mixBlendMode = l.blend;
-      if (l.soft) { rec.o = l.soft; inner.classList.add("soft"); }
+      if (l.soft) {
+        rec.o = l.soft;
+        if (!mobileArtwork) inner.classList.add("soft");
+      }
       if (l.drift) {
         const [dx, dy, dur, o0] = l.drift;
         inner.classList.add("drift");
@@ -616,9 +629,11 @@ export function createParallaxEngine(root, options = {}) {
   const mist = mobileArtwork ? null : Mist($("mist"));
   if (mobileArtwork) $("mist").remove();
   // golden résumé light sits inside the temple set so it inherits that set's camera
-  const resumeLight = document.createElement("div");
-  resumeLight.dataset.sg = "resumeLight";
-  setEls.w6.appendChild(resumeLight);
+  const resumeLight = mobileArtwork ? null : document.createElement("div");
+  if (resumeLight) {
+    resumeLight.dataset.sg = "resumeLight";
+    setEls.w6.appendChild(resumeLight);
+  }
 
   function finishLoading() {
     if (destroyed || readyDone) return; readyDone = true;
@@ -906,7 +921,7 @@ export function createParallaxEngine(root, options = {}) {
     }
 
     // ---- lightning ----
-    if (toW5 < 1 && !reduceMotion && time - lastStrike >= 400) {
+    if (flash && toW5 < 1 && !reduceMotion && time - lastStrike >= 400) {
       const crossed = SCROLL_STRIKES.some(s => (lastT < s && t >= s) || (lastT > s && t <= s));
       if (crossed || (storm > 0.6 && time > nextIdleFlash)) {
         flashT = crossed ? 1 : 0.5 + random() * 0.5;
@@ -954,7 +969,7 @@ export function createParallaxEngine(root, options = {}) {
       if (r.artwork) r.artwork.wind = Number((off * 100).toFixed(3)) / 100;
       S(r.windEl, "transform", `translate3d(${(off * 100).toFixed(3)}%, 0, 0)`);
     }
-    S(flash, "opacity", (fl * storm).toFixed(3));
+    if (flash) S(flash, "opacity", (fl * storm).toFixed(3));
     lastT = t;
 
     // fog banks roll in over the S4 → S5 change ("the darkness begins to lift") and again into the temple,
@@ -974,8 +989,10 @@ export function createParallaxEngine(root, options = {}) {
       const pulse = reduceMotion ? 1 : 0.9 + 0.1 * Math.sin(time / 700);
       place("s6resume", camI, { f: `brightness(${(0.85 + glow * 0.35).toFixed(3)})` });
       place("s6glow", camI, { o: (0.35 + 0.65 * glow) * pulse });
-      S(resumeLight, "opacity", ((0.15 + 0.75 * glow) * pulse * (1 - drawP * 0.4)).toFixed(3));
-      S(resumeLight, "transform", `translate(-50%, -50%) scale(${(0.7 + 0.5 * glow).toFixed(3)})`);
+      if (resumeLight) {
+        S(resumeLight, "opacity", ((0.15 + 0.75 * glow) * pulse * (1 - drawP * 0.4)).toFixed(3));
+        S(resumeLight, "transform", `translate(-50%, -50%) scale(${(0.7 + 0.5 * glow).toFixed(3)})`);
+      }
       // the temple falls slightly darker so the résumé reads as the main light source
       place("shade6", camI, { o: glow * 0.16 + ready * 0.12 });
     }
@@ -1048,7 +1065,7 @@ export function createParallaxEngine(root, options = {}) {
           syncPairs = [];
           imgPairs = [];
         } else if (worldB) S(worldB, "display", "none");
-        S(cutGlow, "opacity", "0");
+        if (cutGlow) S(cutGlow, "opacity", "0");
       } else {
         if (!worldB) buildWorldB();
         S(worldB, "display", "block");
@@ -1071,10 +1088,12 @@ export function createParallaxEngine(root, options = {}) {
         S(world, "transform", `${base} translate(${(-n[0] * gap).toFixed(1)}px, ${(-n[1] * gap).toFixed(1)}px) rotate(${(-p * 2.5).toFixed(2)}deg)`);
         S(worldB, "transform", `${base} translate(${(n[0] * gap).toFixed(1)}px, ${(n[1] * gap).toFixed(1)}px) rotate(${(p * 2.5).toFixed(2)}deg)`);
         // glowing seam along the cut, in screen space
-        const cx = vw / 2 + baseX - artW / 2, cy = vh / 2 + baseY - artH / 2;
-        const ang = Math.atan2(u[1], u[0]);
-        S(cutGlow, "transform", `translate(${(cx + P0[0] - u[0] * vw * 1.5).toFixed(1)}px, ${(cy + P0[1] - u[1] * vw * 1.5).toFixed(1)}px) rotate(${ang.toFixed(4)}rad) scaleY(${(1 + p * 6).toFixed(2)})`);
-        S(cutGlow, "opacity", clamp(1 - range(p, 0.15, 0.6)).toFixed(3));
+        if (cutGlow) {
+          const cx = vw / 2 + baseX - artW / 2, cy = vh / 2 + baseY - artH / 2;
+          const ang = Math.atan2(u[1], u[0]);
+          S(cutGlow, "transform", `translate(${(cx + P0[0] - u[0] * vw * 1.5).toFixed(1)}px, ${(cy + P0[1] - u[1] * vw * 1.5).toFixed(1)}px) rotate(${ang.toFixed(4)}rad) scaleY(${(1 + p * 6).toFixed(2)})`);
+          S(cutGlow, "opacity", clamp(1 - range(p, 0.15, 0.6)).toFixed(3));
+        }
         const fade = (1 - range(p, 0.75, 1)).toFixed(3);
         S(world, "opacity", fade); S(worldB, "opacity", fade);
       }
@@ -1182,7 +1201,7 @@ export function createParallaxEngine(root, options = {}) {
       cloakWind = lerp(cloakWind, wind, 1 - Math.exp(-k.dt * 2));
       if (!reduceMotion) cloakPhase = (cloakPhase + k.dt * (2.1 + cloakWind * 1.4)) % (20 * Math.PI);
       const amp = reduceMotion ? 0 : (28 + 24 * cloakWind) * (0.85 + 0.15 * Math.sin(cloakPhase * 0.7));
-      if (g.fallback.style.display !== "none" && g.cloth) g.cloth.render(cloakPhase, amp);
+      if (g.fallback.style.display !== "none" && g.cloth) g.cloth.render(cloakPhase, amp, time);
       if (g.gl) {
         g.gl.resize(artW / CW * (1 + cam.z));
         g.gl.render(cloakPhase, amp);
@@ -1249,7 +1268,7 @@ export function createParallaxEngine(root, options = {}) {
     place("slash", cam, { dx: (1 - slashP) * 0.03, o: slashP > 0 ? 1 : 0 });
     S(L.slash.el, "clipPath", slashP >= 1 ? "none" : `polygon(100% 0, 100% ${(slashP * 220).toFixed(1)}%, ${(100 - slashP * 140).toFixed(1)}% 100%, ${(100 - slashP * 140).toFixed(1)}% 0)`);
     // white-gold burst on the draw and on the strike
-    S(burst, "opacity", clamp(bump(range(drawP, 0, 0.8)) * 0.55 + bump(range(slashP, 0.3, 1)) * 0.8 + glintP * 0.15).toFixed(3));
+    if (burst) S(burst, "opacity", clamp(bump(range(drawP, 0, 0.8)) * 0.55 + bump(range(slashP, 0.3, 1)) * 0.8 + glintP * 0.15).toFixed(3));
   }
 
   // =====================================================================================================

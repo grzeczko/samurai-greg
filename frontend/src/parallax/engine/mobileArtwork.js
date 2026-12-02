@@ -13,9 +13,20 @@ const ranges = {
 };
 const contains = ([start, end], position) => position >= start && position <= end;
 
+// Filter the balanced phone layers before their elements or sources enter the loader.
+const omittedLayers = new Set([
+  'fog1', 'fog2', 'fog3', 'fog4', 'fog5', 'cloudshade',
+  's5fogFar', 's5fogMid', 's5fogFront', 's6fogMtn', 's6fogLine', 's6fogTemple',
+  'hills', 'tree', 'lantern',
+  'storm', 'demon', 'lanternGlow', 's6lanterns', 's6glow', 'slashGlow',
+]);
+
 export function createMobileArtwork() {
   const groups = new Map();
   return {
+    includes(layerId) {
+      return !omittedLayers.has(layerId);
+    },
     add(img, src, [, , width, height]) {
       const name = src.split('/').at(-1);
       const phase = name === 's5_01_sunset_sky.webp' ? 'sunset' : name.split('_')[0];

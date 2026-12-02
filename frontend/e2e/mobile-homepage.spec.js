@@ -110,6 +110,8 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   await expect.poll(() => page.evaluate(() => window.__cloakDraws)).toBeGreaterThan(cloakDraws);
   await expect(story.locator('.drift').first()).toHaveCSS('animation-play-state', 'running');
   await expect(story.locator('.fx-flow .fx-band').first()).toHaveCSS('animation-play-state', 'running');
+  await expect(story.locator('img[src*="s1_02_clouds_dark"]')).toHaveCount(1);
+  await expect(story.locator('canvas.nyc-lights, canvas.cloak-fallback, canvas[data-sg=particles]')).toHaveCount(3);
   expect(requests.some(url => /s[567]_(?:0|1)/.test(url))).toBe(false);
 
   // WebKit lacks a native swipe driver. Verify the engine consumes only an
@@ -135,7 +137,11 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   for (const index of [1, 2, 3, 4, 5]) {
     await rail.nth(index).click();
     await expect(story.locator('.chapter').nth(index)).toHaveClass(/\bon\b/, { timeout: 8000 });
-    if (index === 3) await expect(story.locator('img[src*="s4_03_storm_sky_lightning"]')).toHaveCount(3);
+    if (index === 2) await expect(story.locator('img[src*="s3_beam_"]')).toHaveCount(5);
+    if (index === 3) {
+      await expect(story.locator('[data-sg=set-w1] .fx-shade')).toBeAttached();
+      expect(requests.some(url => /s4_03_storm_sky_lightning|s4_04_demon_samurai/.test(url))).toBe(false);
+    }
   }
   await expect(story.locator('img[src*="s6_08_golden_resume"]')).toBeVisible();
   await expect(story.locator('img[src*="s1_08_far_mountains"]')).toHaveCount(0);
@@ -149,6 +155,7 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   expect(await page.evaluate(() => window.__introContexts)).toEqual(expect.arrayContaining(['2d']));
   expect(await page.evaluate(() => window.__introContexts.some(kind => kind.includes('webgl')))).toBe(false);
   await expect(story.locator('canvas[data-sg-artwork], [data-sg=mist], .cloak-gl')).toHaveCount(0);
+  expect(requests.some(url => url.endsWith('/s2_nyc_windows.webp'))).toBe(true);
   expect(requests.some(url => gameRequest.test(url))).toBe(false);
 
   await enter.click();
