@@ -1,0 +1,242 @@
+import { expect, test, devices } from '@playwright/test';
+import { hidden, mockGameApi, observeExperiences } from './helpers/experience.js';
+
+const play = page => page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Play Game', exact: true });
+const live = page => page.waitForFunction(() => {
+  const game = window.__testGame;
+  return game?.loop.running && game.scene.keys.Level1?.isGameActive;
+});
+const checkpoint = page => page.evaluate(() => {
+  const game = window.__testGame;
+  const scene = game.scene.keys.Level1;
+  const textures = Object.values(game.textures.list).flatMap(texture => texture.source);
+  return {
+    renderer: game.renderer.gl ? 'WebGL' : 'Canvas',
+    framebuffer: [game.canvas.width, game.canvas.height],
+    textures: textures.length,
+    rgbaBytes: Math.round(textures.reduce((bytes, source) => bytes + 4 * source.width * source.height, 0)),
+    glTextures: game.renderer.glTextureWrappers?.length,
+    glFramebuffers: game.renderer.glFramebufferWrappers?.length,
+    objects: scene.children.length,
+    bodies: scene.physics.world.bodies.size + scene.physics.world.staticBodies.size,
+    introCanvases: document.querySelectorAll('.sg-parallax canvas').length,
+    introImages: document.querySelectorAll('.sg-parallax img[src]').length,
+    bossTimers: scene.boss.timers.size,
+    sounds: game.sound.getAll().length,
+  };
+});
+
+async function fight(page, mobile, { retry = false } = {}) {
+  for (let collected = 1; collected <= 18; collected++) {
+    await live(page);
+    await page.evaluate(() => {
+      const scene = window.__testGame.scene.keys.Level1;
+      const { x, y } = scene.collectibles[0].getSprite();
+      scene.player.getSprite().body.reset(x, y);
+    });
+    const continueButton = page.getByRole('button', { name: 'Continue Journey' });
+    await expect(continueButton).toBeVisible();
+    await expect(page.locator('.game-stage-progress')).toHaveText(`Skills collected: ${collected} / 18`);
+    await page.evaluate(() => {
+      const player = window.__testGame.scene.keys.Level1.player.getSprite();
+      player.body.reset(player.x, player.y - 80);
+    });
+    await continueButton.click();
+  }
+  await live(page);
+  await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    scene.player.getSprite().body.reset(scene.bossTrigger.x - 120, scene.boss.spawnY);
+  });
+  await page.waitForFunction(() => window.questDiagnostics.read().current.some(event => event.checkpoint === 'boss-approach'));
+  const before = await checkpoint(page);
+  await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    scene.player.getSprite().body.reset(scene.bossTrigger.x, scene.boss.spawnY);
+  });
+  await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isBossIntroPlaying);
+  await live(page);
+  // Let the boss act on its own first. Verify time and simulation both continue.
+  await page.waitForFunction(() => {
+    const { boss } = window.__testGame.scene.keys.Level1;
+    return ['slash', 'dash', 'jumpSlam'].includes(boss.state);
+  });
+  await hidden(page, true);
+  await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
+  await hidden(page, false);
+  await live(page);
+  const combat = await checkpoint(page);
+  if (mobile) {
+    const landscape = page.viewportSize();
+    await page.setViewportSize({ width: landscape.height, height: landscape.width });
+    await page.setViewportSize(landscape);
+    await live(page);
+  }
+  const attackCycle = await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    scene.isPlayerInvulnerable = true;
+    return scene.time.now;
+  });
+  await page.waitForFunction(start => window.__testGame.scene.keys.Level1.time.now - start >= 5500, attackCycle);
+  const sustained = await checkpoint(page);
+  expect(sustained.bossTimers).toBeLessThanOrEqual(3);
+  if (retry) {
+    if (mobile) await page.getByRole('button', { name: 'Pause quest' }).click();
+    else await page.keyboard.press('Escape', { delay: 80 });
+    await page.getByRole('button', { name: 'Restart from Checkpoint' }).click();
+    await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isBossIntroPlaying);
+    await live(page);
+  }
+  for (let hp = 12; hp > 0; hp--) {
+    await page.waitForFunction(hp => {
+      const scene = window.__testGame.scene.keys.Level1;
+      return scene?.isGameActive && scene.boss?.hp === hp && scene.boss.getSprite().body.blocked.down
+        && scene.time.now >= Math.max(scene.boss.nextDamageAt, scene.player.nextAttackAt);
+    }, hp);
+    await page.evaluate(() => {
+      const scene = window.__testGame.scene.keys.Level1;
+      const player = scene.player;
+      const boss = scene.boss.getSprite();
+      const facing = boss.x - scene.boss.leftBound >= 66 ? 1 : -1;
+      player.getSprite().body.reset(boss.x - facing * 58, boss.y);
+      player.facingDirection = facing;
+      // Test fixture only. Keep scripted positioning from consuming lives.
+      scene.isPlayerInvulnerable = true;
+    });
+    if (mobile) {
+      const strike = page.getByRole('button', { name: 'Attack', exact: true });
+      await strike.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 1 });
+      await strike.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 1 });
+    } else {
+      await page.locator('#quest-game').focus();
+      await page.keyboard.press('x', { delay: 160 });
+    }
+    await page.waitForFunction(hp => window.__testGame.scene.keys.Level1?.boss?.hp === hp - 1, hp, { timeout: 5000 });
+  }
+  await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isPortalOpen);
+  await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    scene.player.getSprite().body.reset(scene.portal.x, scene.portal.y);
+  });
+  await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toBeVisible();
+  return { before, combat, sustained, complete: await checkpoint(page) };
+}
+
+for (const path of ['direct', 'cinematic', 'tablet']) {
+  test(`boss endurance through ${path} entry`, async ({ browser, page: defaultPage, isMobile }, testInfo) => {
+    test.skip(path === 'tablet' && testInfo.project.name !== 'mobile-webkit', 'Tablet profile uses WebKit');
+    test.setTimeout(240000);
+    const context = path === 'tablet' ? await browser.newContext({
+      ...devices['iPad (gen 7)'], baseURL: testInfo.project.use.baseURL,
+    }) : null;
+    const page = context ? await context.newPage() : defaultPage;
+    const mobile = isMobile || !!context;
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => {
+      Element.prototype.requestFullscreen = undefined;
+      Element.prototype.webkitRequestFullscreen = undefined;
+    });
+    if (path === 'tablet') {
+      await page.addInitScript(() => {
+        localStorage.setItem('samurai-greg-audio-settings', JSON.stringify({ muted: true, musicEnabled: false }));
+      });
+    }
+    try {
+      await observeExperiences(page);
+      await mockGameApi(page);
+      await page.goto('/?questDiagnostics=1');
+      if (path === 'cinematic') {
+        const next = page.getByRole('button', { name: 'Next chapter' });
+        await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+        for (let chapter = 0; chapter < 7; chapter++) {
+          await next.click();
+          await page.waitForFunction(chapter => {
+            const state = window.__testIntro.getState();
+            return state.chapter === chapter && !state.transitioning;
+          }, chapter);
+        }
+        await page.getByRole('button', { name: 'Draw Your Sword', exact: true }).click();
+        await page.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
+      } else await play(page).click();
+      if (mobile) {
+        await expect(page.getByRole('heading', { name: /Rotate your device/ })).toBeVisible();
+        const size = page.viewportSize();
+        await page.setViewportSize({ width: size.height, height: size.width });
+      }
+      const begin = page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true });
+      await begin.click();
+      const runs = [await fight(page, mobile, { retry: path === 'direct' && mobile })];
+      if (mobile) {
+        expect(runs[0].before).toMatchObject({ introImages: 0, introCanvases: 0 });
+      }
+      if (path === 'direct') {
+        await page.getByRole('button', { name: 'Play Again', exact: true }).click();
+        await page.locator('#quest-game').focus();
+        await page.keyboard.press('Enter', { delay: 100 });
+        await begin.click();
+        runs.push(await fight(page, mobile));
+        expect(runs[1].before).toMatchObject({
+          textures: runs[0].before.textures,
+          bodies: runs[0].before.bodies,
+        });
+      }
+      await page.locator('.portfolio-mark').click();
+      // In short landscape layouts the opening precedes the lazy cinematic stage.
+      await page.locator('.sg-parallax').scrollIntoViewIfNeeded();
+      await expect(page.locator('[data-sg=loader]')).toHaveClass('done', { timeout: 15000 });
+      await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
+      const events = await page.evaluate(() => window.questDiagnostics.read().current.map(event => event.checkpoint));
+      expect(events).toEqual(expect.arrayContaining(['return-to-cinematic', 'boss-combat', 'boss-defeated', 'game-complete']));
+      if (path === 'cinematic' && mobile) {
+        expect(events).toContain('cinematic-disposed');
+      }
+      if (path === 'direct' && testInfo.project.name === 'mobile-webkit') {
+        await page.reload();
+        await play(page).click();
+        await begin.click();
+        runs.push(await fight(page, mobile));
+        const recovered = await page.evaluate(() => window.questDiagnostics.read().previous);
+        expect(recovered.some(event => event.checkpoint === 'game-complete')).toBe(true);
+      }
+      await testInfo.attach('resources', { body: JSON.stringify(runs, null, 2), contentType: 'application/json' });
+      console.log(testInfo.project.name, path, JSON.stringify(runs));
+      expect(errors).toEqual([]);
+    } finally {
+      if (!page.isClosed()) {
+        const diagnostics = await page.evaluate(() => window.questDiagnostics?.read()).catch(() => undefined);
+        if (diagnostics) await testInfo.attach('diagnostics', { body: JSON.stringify(diagnostics, null, 2), contentType: 'application/json' });
+      }
+      if (context) await context.close();
+    }
+  });
+}
+
+test('Phaser context loss pauses simulation and resumes only after rendering is restored', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-webgl', 'Requires the WebGL test backend');
+  test.setTimeout(90000);
+  await observeExperiences(page);
+  await mockGameApi(page);
+  await page.goto('/?questDiagnostics=1');
+  await play(page).click();
+  await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
+  await live(page);
+  await page.evaluate(() => {
+    const game = window.__testGame;
+    window.__contextLoss = game.renderer.gl.getExtension('WEBGL_lose_context');
+    window.__contextLoss.loseContext();
+  });
+  await expect(page.getByText('Game graphics interrupted')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
+  const elapsed = () => page.evaluate(() => window.__testGame.scene.keys.Level1.runTimer.getElapsedMs());
+  const frozenAt = await elapsed();
+  await hidden(page, true);
+  await page.evaluate(() => window.__contextLoss.restoreContext());
+  await expect(page.getByText('Game graphics interrupted')).toHaveCount(0);
+  expect(await elapsed()).toBe(frozenAt);
+  await hidden(page, false);
+  await live(page);
+  await expect.poll(elapsed).toBeGreaterThan(frozenAt);
+  const events = await page.evaluate(() => window.questDiagnostics.read().current.map(event => event.checkpoint));
+  expect(events).toEqual(expect.arrayContaining(['webgl-lost', 'webgl-restored']));
+});

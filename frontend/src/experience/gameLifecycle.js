@@ -12,11 +12,18 @@ export function destroyGame(game, audioContext) {
 // Phaser is deliberately not imported here. Use only its public Game/TimeStep,
 // scene, sound, keyboard and input APIs; the host owns focus and visibility.
 export function createGameLifecycle(game, { captureKeys, resetControls, audioContext, onAudioBlocked = () => {} }) {
-  let active = false, focused = false, manualPause = false, codexOpen = false, running = null, destroyed = false;
+  let active = false, focused = false, manualPause = false, codexOpen = false;
+  let rendererAvailable = !game.renderer?.contextLost;
+  let running = null, destroyed = false;
   let pausedSounds = [], contextWasRunning = false;
   const scenes = () => game.scene.getScenes(false);
   const context = game.sound.context;
-  const hasCodexAudio = () => active && codexOpen;
+  const hasCodexAudio = () => active && codexOpen && rendererAvailable;
+  const discardSoundEffects = () => {
+    game.sound.getAll().forEach(sound => {
+      if (!sound.pendingRemove && sound.loop === false) game.sound.remove(sound);
+    });
+  };
   const guardContext = () => {
     if (destroyed || running !== false || !context) return;
     // Keep reward cues audible during reading and suspend them when the game loses ownership.
@@ -28,7 +35,7 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
   context?.addEventListener('statechange', guardContext);
   function keyboard() {
     if (destroyed) return;
-    const enabled = active && focused && !manualPause;
+    const enabled = active && focused && !manualPause && rendererAvailable;
     if (!game.input?.keyboard) return;
     game.input.keyboard.enabled = enabled;
     if (enabled) game.input.keyboard.addCapture(captureKeys);
@@ -43,17 +50,22 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
   }
   function sync() {
     if (destroyed) return;
-    const shouldRun = active && !manualPause;
+    const shouldRun = active && !manualPause && rendererAvailable;
     keyboard();
     game.input.enabled = shouldRun;
     if (running === shouldRun) {
+      if (!shouldRun && !hasCodexAudio()) discardSoundEffects();
       guardContext();
       return;
     }
     running = shouldRun;
     if (!shouldRun) {
       scenes().forEach(scene => scene.runTimer?.pauseRun('experience-inactive'));
-      pausedSounds = game.sound.getAll().filter(sound => sound.isPlaying);
+      if (!hasCodexAudio()) discardSoundEffects();
+      // A one-shot may finish while the simulation is asleep. Resuming its
+      // buffer after repeated pauses can leave Web Audio waiting for an end
+      // event that never arrives. Only looping tracks need to keep their place.
+      pausedSounds = game.sound.getAll().filter(sound => sound.isPlaying && sound.loop);
       pausedSounds.forEach(sound => sound.pause());
       contextWasRunning = context?.state === 'running';
       guardContext();
@@ -71,6 +83,7 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
   return {
     setActive(value) { active = value; sync(); },
     setFocused(value) { focused = value; keyboard(); },
+    setRendererAvailable(value) { rendererAvailable = value; sync(); },
     setManualPause(value, { withCodexAudio = false } = {}) {
       manualPause = value;
       codexOpen = withCodexAudio;

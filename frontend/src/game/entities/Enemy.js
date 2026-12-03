@@ -202,7 +202,7 @@ export class Enemy {
   }
 
   clearProjectiles() {
-    this.projectiles.getChildren().forEach(projectile => this.destroyProjectile(projectile));
+    this.projectiles.clear(true, true);
   }
 
   resumePatrol() {

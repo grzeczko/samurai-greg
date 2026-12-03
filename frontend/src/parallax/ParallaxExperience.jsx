@@ -3,6 +3,7 @@ import { createParallaxEngine } from './engine/engine.js';
 import { createBackgroundAudio } from './audio/controller.js';
 import { DRAW_SWORD_SAMPLE } from './audio/config.js';
 import AudioSign from './audio/AudioSign.jsx';
+import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint } from '../experience/questDiagnostics.js';
 import './fonts.css';
 import './parallax.css';
 
@@ -14,6 +15,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
   const [audioState, setAudioState] = useState({ visible: false, enabled: false });
   useEffect(() => { callbacks.current = { onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onExit, onAssetError, onRendererError, reducedMotion }; });
   useEffect(() => {
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-initializing', { mobileDom });
     const soundtrack = createBackgroundAudio(setAudioState, { allowPreload: !mobileDom });
     let engine;
     try {
@@ -27,10 +29,12 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
         onKatanaStrike: () => soundtrack.playEffect('swordSlash'),
         onResumeReveal: () => soundtrack.playEffect('resumeReveal'),
         onReady() {
+          if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-ready', { mobileDom });
           soundtrack.setReady();
           callbacks.current.onReady?.();
         },
         onChapterChange(chapter) {
+          if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-chapter', { chapter });
           soundtrack.setChapter(chapter);
           callbacks.current.onChapterChange?.(chapter);
         },
@@ -44,6 +48,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
     return () => {
       soundtrack.destroy();
       engine.destroy();
+      if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-disposed', { mobileDom });
       audio.current = null;
       instance.current = null;
     };

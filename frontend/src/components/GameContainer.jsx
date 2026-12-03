@@ -9,6 +9,7 @@ import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
 import GameHeader from './GameHeader.jsx';
 import { focusQuestGame } from '../experience/focus.js';
 import { createGameLifecycle, destroyGame } from '../experience/gameLifecycle.js';
+import { QUEST_DIAGNOSTICS_BUILD, observeQuestGame, questCheckpoint } from '../experience/questDiagnostics.js';
 import { createQuestAudioContext, authorizeQuestAudio } from '../experience/audioContext.js';
 import { gameControls } from '../game/input/controlsState.js';
 import MobileRotatePrompt from './MobileRotatePrompt.jsx';
@@ -192,6 +193,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   const landscapeRef = useRef(true);
   const [gamePhase, setGamePhase] = useState(integrated ? 'loading' : 'title');
   const [gameBootError, setGameBootError] = useState(null);
+  const [rendererLost, setRendererLost] = useState(false);
   const [isGameAudioPanelOpen, setIsGameAudioPanelOpen] = useState(false);
   const [isPauseMenuOpen, setIsPauseMenuOpen] = useState(false);
   const [isHallOfFameOpen, setIsHallOfFameOpen] = useState(false);
@@ -383,7 +385,11 @@ export default function GameContainer({ integrated = false, active = true, onRep
     };
   }, [integrated]);
 
-  useEffect(() => { callbacks.current.onPhaseChange?.(gamePhase, isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate'); }, [gamePhase, isPauseMenuOpen, isHallOfFameOpen, currentPowerup]);
+  useEffect(() => {
+    const paused = rendererLost || isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate';
+    callbacks.current.onPhaseChange?.(gamePhase, paused);
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('game-phase', { phase: gamePhase, paused, codex: currentPowerup?.id });
+  }, [gamePhase, isPauseMenuOpen, isHallOfFameOpen, currentPowerup, rendererLost]);
 
   const focusGameArea = useCallback((realign = false) => {
     if (integrated && !realign && !activeRef.current) return;
@@ -486,6 +492,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
 
   useEffect(() => {
     let disposed = false, bootReady = false, bootTimer = null, ownedAudioContext;
+    let stopDiagnostics, stopObservingRenderer;
     // Only initialize if not already done
     if (gameInstanceRef.current) {
       return;
@@ -618,6 +625,36 @@ export default function GameContainer({ integrated = false, active = true, onRep
         ownedAudioContext = integrated ? createQuestAudioContext() : undefined;
         const game = new Phaser.Game({ ...gameConfig, ...(ownedAudioContext ? { audio: { ...gameConfig.audio, context: ownedAudioContext } } : {}), scene: [TitleScene, Level1] });
         gameInstanceRef.current = game;
+        game.events.once(Phaser.Core.Events.READY, () => {
+          if (disposed) return;
+          if (QUEST_DIAGNOSTICS_BUILD) stopDiagnostics = observeQuestGame(game, eventBridge);
+          const renderer = game.renderer;
+          if (renderer?.type !== Phaser.WEBGL) return;
+          const setRendererAvailable = available => {
+            setRendererLost(!available);
+            if (lifecycleRef.current) lifecycleRef.current.setRendererAvailable(available);
+            else if (!integrated) {
+              const timer = game.scene.getScene('Level1')?.runTimer;
+              if (available) {
+                timer?.resumeRun('webgl-context-lost');
+                game.resume();
+              } else {
+                timer?.pauseRun('webgl-context-lost');
+                gameControls.resetAll();
+                game.pause();
+              }
+            }
+            if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint(available ? 'webgl-restored' : 'webgl-lost');
+          };
+          const onLost = () => setRendererAvailable(false);
+          const onRestored = () => setRendererAvailable(true);
+          renderer.on(Phaser.Renderer.Events.LOSE_WEBGL, onLost);
+          renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, onRestored);
+          stopObservingRenderer = () => {
+            renderer.off(Phaser.Renderer.Events.LOSE_WEBGL, onLost);
+            renderer.off(Phaser.Renderer.Events.RESTORE_WEBGL, onRestored);
+          };
+        });
         if (integrated) {
           game.events.once(Phaser.Core.Events.READY, () => queueMicrotask(() => {
             if (disposed) { game.loop.tick(); return; }
@@ -659,6 +696,8 @@ export default function GameContainer({ integrated = false, active = true, onRep
       eventBridge.off('game:pause-change', handlePauseChange);
       eventBridge.off('hall-of-fame:open', handleHallOfFameOpen);
 
+      stopObservingRenderer?.();
+      stopDiagnostics?.();
       if (gameInstanceRef.current) {
         if (lifecycleRef.current) lifecycleRef.current.destroy();
         else {
@@ -997,7 +1036,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
               )}
               {!gameBootError && (
                 <MobileTouchControls
-                  visible={mobileTouchControlsVisible}
+                  visible={mobileTouchControlsVisible && !rendererLost}
                   onPause={handlePauseRequest}
                 />
               )}
@@ -1020,6 +1059,11 @@ export default function GameContainer({ integrated = false, active = true, onRep
                   onRefresh={loadHallOfFameScores}
                 />
               )}
+              {rendererLost && <div className="quest-loading quest-loading--overlay" role="status">
+                <h2>Game graphics interrupted</h2>
+                <p>The quest will resume when your browser restores graphics.</p>
+                <button onClick={() => window.location.reload()}>Reload game</button>
+              </div>}
             </div>
 
             <aside

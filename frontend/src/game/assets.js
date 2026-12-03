@@ -158,6 +158,20 @@ export function preloadGameAssets(scene) {
   });
 }
 
+export function createBackgroundTile(scene, x, y, width, height, key) {
+  const sprite = scene.add.tileSprite(x, y, width, height, key);
+  // Phaser 4 returns the Canvas backing surface to its pool on destroy but
+  // leaves this private texture registered in the game-wide Texture Manager.
+  const backingTexture = sprite.displayTexture;
+  if (backingTexture) {
+    const textures = scene.textures;
+    sprite.once('destroy', () => {
+      if (backingTexture.manager === textures) textures.remove(backingTexture);
+    });
+  }
+  return sprite;
+}
+
 export function createGameAnimations(scene) {
   const createAnimation = ({ key, texture, start, end, frameRate, repeat = -1 }) => {
     if (scene.anims.exists(key)) {
