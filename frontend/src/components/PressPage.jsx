@@ -18,10 +18,10 @@ export default function PressPage() {
         <p>{pressPage.description}</p>
       </header>
       <ul className="press-entries">
-        {recognitionByDate.map(entry => (
+        {recognitionByDate.map((entry, index) => (
           <li key={entry.url}>
             <article className="press-entry">
-              {entry.image && <img src={entry.image.src} alt={entry.image.alt} width={entry.image.width} height={entry.image.height} decoding="async" />}
+              {entry.image && <img src={entry.image.src} alt={entry.image.alt} width={entry.image.width} height={entry.image.height} decoding="async" fetchPriority={index === 0 ? 'high' : undefined} loading={index === 0 ? undefined : 'lazy'} />}
               <div className="press-entry-copy">
                 <div className="press-byline">
                   <span>{entry.publication}</span>

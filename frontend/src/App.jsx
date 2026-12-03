@@ -44,8 +44,8 @@ const router = createBrowserRouter([{
     { element: <PortfolioLayout />, children: [
       { path: '/home', element: <Home /> },
       { path: '/resume', element: <ResumePage /> },
-      { path: '/press', element: <Suspense fallback={<p role="status">Loading press coverage…</p>}><PressPage /></Suspense> },
-      { path: '/hall-of-fame', element: <Suspense fallback={<p role="status">Opening the chronicle…</p>}><HallOfFamePage /></Suspense> },
+      { path: '/press', element: <Suspense fallback={<p className="portfolio-route-loading" role="status">Loading press coverage…</p>}><PressPage /></Suspense> },
+      { path: '/hall-of-fame', element: <Suspense fallback={<p className="portfolio-route-loading" role="status">Opening the chronicle…</p>}><HallOfFamePage /></Suspense> },
       { path: '/contact', element: <ContactPage /> },
     ] },
   ],

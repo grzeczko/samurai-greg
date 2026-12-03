@@ -1,5 +1,5 @@
-@font-face { font-family: "SG Cinzel"; src: url("./fonts/cinzel.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "SG Cormorant Garamond"; src: url("./fonts/cormorantgaramond-italic.ttf") format("truetype"); font-weight: 100 900; font-style: italic; font-display: swap; }
-@font-face { font-family: "SG Cormorant Garamond"; src: url("./fonts/cormorantgaramond.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "SG Inter"; src: url("./fonts/inter-italic.ttf") format("truetype"); font-weight: 100 900; font-style: italic; font-display: swap; }
-@font-face { font-family: "SG Inter"; src: url("./fonts/inter.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "SG Cinzel"; src: url("./fonts/cinzel.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "SG Cormorant Garamond"; src: url("./fonts/cormorantgaramond-italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "SG Cormorant Garamond"; src: url("./fonts/cormorantgaramond.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "SG Inter"; src: url("./fonts/inter-italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "SG Inter"; src: url("./fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }

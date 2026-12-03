@@ -110,6 +110,7 @@ export function buildStructuredData(meta) {
     name: resumeData.name,
     alternateName: [GAME_HEADER_COPY.identity, 'Samurai Greg'],
     jobTitle: PROFESSIONAL_TITLE,
+    description: resumeData.summary,
     url: canonicalUrl('/resume'),
     sameAs: [resumeLinks.github, resumeLinks.linkedIn, resumeLinks.stackOverflow],
     homeLocation: { '@type': 'Place', name: 'Nashville, Tennessee' },
