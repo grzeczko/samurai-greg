@@ -1,4 +1,4 @@
-import { CHAPTERS, QUEST_EPILOGUE } from '../../data/cinematicStory.js';
+import { CHAPTERS, CINEMATIC_FINALE } from '../../data/cinematicStory.js';
 
 const list = items => items.map(item => `<li>${item}</li>`).join('');
 
@@ -95,11 +95,11 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
 
     <section data-sg="finale" aria-hidden="true" inert>
       <div class="finale-inner">
-        <div class="kicker">${QUEST_EPILOGUE.eyebrow}</div>
-        <h2>${QUEST_EPILOGUE.heading}</h2>
-        <p class="tag">${QUEST_EPILOGUE.description}</p>
+        <div class="kicker">${CINEMATIC_FINALE.eyebrow}</div>
+        <h2>${CINEMATIC_FINALE.heading}</h2>
+        <p class="tag">${CINEMATIC_FINALE.description}</p>
         <div class="finale-actions">
-          <button data-sg="enter" type="button">${QUEST_EPILOGUE.action}</button>
+          <button data-sg="enter" type="button">${CINEMATIC_FINALE.action}</button>
         </div>
         <div class="finale-secondary">
           <button data-sg="full-story" type="button">Read the Full Story</button>
@@ -125,7 +125,7 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
     <div data-sg="progress" aria-hidden="true"><i></i></div>
 
     <header data-sg="hero">
-      <div class="kicker">${QUEST_EPILOGUE.eyebrow}</div>
+      <div class="kicker">The Quest for the Golden Résumé</div>
       <h1>SAMURAI GREG</h1>
       <div class="sub">Every legend begins with a single step.</div>
     </header>

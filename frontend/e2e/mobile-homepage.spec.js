@@ -195,10 +195,16 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   await expect(story.locator('.chapter').nth(3)).toHaveClass(/\bon\b/, { timeout: 10000 });
   await expect(story.locator('img[src="/parallax/mobile-balanced/s4_04_demon_samurai.webp"]')).toBeVisible();
   await expect(story.locator('img[src*="s6_08_golden_resume"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 750, height: 342 });
+  await align();
   await rail.nth(6).click();
   await story.getByRole('button', { name: 'Draw Your Sword', exact: true }).tap();
   await expect(story.locator('[data-sg=worldB]')).toBeAttached({ timeout: 12000 });
-  const enter = page.locator('.sg-parallax').getByRole('button', { name: 'Begin the Quest', exact: true });
+  const finale = story.locator('[data-sg=finale]');
+  await expect(finale.getByRole('heading', { name: 'Your Journey Begins', exact: true })).toBeVisible();
+  await expect(finale.locator('.tag')).toBeInViewport({ ratio: 1 });
+  await finale.getByRole('button', { name: 'Read the Full Story', exact: true }).tap({ trial: true });
+  const enter = finale.getByRole('button', { name: 'Begin the Quest', exact: true });
   await expect(enter).toBeVisible();
   expect(await page.evaluate(() => window.__introContexts)).toEqual(expect.arrayContaining(['2d']));
   expect(await page.evaluate(() => window.__introContexts.some(kind => kind.includes('webgl')))).toBe(false);
@@ -206,6 +212,8 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   expect(requests.some(url => url.endsWith('/s2_nyc_windows.webp'))).toBe(true);
   expect(requests.some(url => gameRequest.test(url))).toBe(false);
 
+  await page.setViewportSize({ width: 844, height: 390 });
+  await align();
   const quest = page.locator('#quest-section');
   const questOffset = await quest.evaluate(element => element.offsetTop);
   await enter.click();

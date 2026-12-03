@@ -896,6 +896,12 @@ html:has(.sg-parallax .story-dialog[open]) { overflow: hidden; scrollbar-gutter:
   .sg-parallax [data-sg="finale"] { padding-block: 38px 62px; }
   .sg-parallax .finale-actions { margin-top: 6px; }
 }
+@container (max-height: 340px) and (orientation: landscape) {
+  .sg-parallax--mobile-dom [data-sg="finale"] { padding-block-start: 34px; }
+  .sg-parallax--mobile-dom [data-sg="finale"] h2 { margin-block: 4px; }
+  .sg-parallax--mobile-dom [data-sg="finale"] .tag { max-width: 76ch; }
+  .sg-parallax--mobile-dom :is(.finale-actions, .finale-secondary) { margin-top: 0; }
+}
 @container (max-width: 360px) {
   .sg-parallax .chapter { --panel-top: var(--chapter-space-2); }
   .sg-parallax .chapter-heading .chapter-title { font-size: 22px; }

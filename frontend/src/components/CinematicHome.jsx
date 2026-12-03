@@ -10,7 +10,7 @@ import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint } from '../experience/questDia
 import { GAME_HEADER_COPY as copy, PROFESSIONAL_TITLE } from './gameHeaderCopy.js';
 import { resumeLinks } from '../data/resumeData.js';
 import { RESUME_FILES } from '../data/resumeFiles.js';
-import { CHAPTERS, QUEST_EPILOGUE } from '../data/cinematicStory.js';
+import { CHAPTERS, GAME_INVITATION } from '../data/cinematicStory.js';
 import { createMobileCinematicRecovery } from '../experience/mobileCinematicRecovery.js';
 import { mobileIntroPreference, reducedMotionQuery } from '../experience/renderingProfile.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
@@ -329,11 +329,11 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
         <GameSlot requested={state.requested} active={gameActive} ownsPage={gameOwnsPage} invitation={
           <div className="epilogue-invitation">
             <div className="epilogue-ornament" aria-hidden="true"><span /></div>
-            <p className="portfolio-experience">{QUEST_EPILOGUE.eyebrow}</p>
-            <h2>{QUEST_EPILOGUE.heading}</h2>
-            <p>{QUEST_EPILOGUE.description}</p>
+            <p className="portfolio-experience">{GAME_INVITATION.eyebrow}</p>
+            <h2>{GAME_INVITATION.heading}</h2>
+            <p>{GAME_INVITATION.description}</p>
             <div className="portfolio-actions">
-              <button type="button" onClick={enterGame}>{QUEST_EPILOGUE.action} <ArrowRight size={17} aria-hidden="true" /></button>
+              <button type="button" onClick={enterGame}>{GAME_INVITATION.action} <ArrowRight size={17} aria-hidden="true" /></button>
             </div>
           </div>}
           onReplayIntro={replay} returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
