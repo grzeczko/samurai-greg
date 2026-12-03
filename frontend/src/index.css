@@ -1655,6 +1655,15 @@ body.game-mobile-viewport-lock {
     width: min(96%, 41rem);
   }
 
+  .game-shell--mobile.game-shell--integrated.game-phase-objective {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .game-shell--mobile.game-shell--integrated.game-phase-objective > .quest-entry {
+    order: 1;
+  }
+
   .game-shell--mobile.game-shell--integrated .objective-screen__briefing {
     display: block;
     min-height: 0;
