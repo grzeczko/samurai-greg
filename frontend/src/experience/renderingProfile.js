@@ -1,3 +1,6 @@
+export const mobileIntroPreference = 'samurai-greg-mobile-intro';
+export const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+
 export function selectRenderingProfile(device) {
   const { navigator, screen } = device;
   const { userAgent, platform, maxTouchPoints } = navigator;

@@ -15,11 +15,16 @@
 .chronicle h2 { font-size: clamp(1.45rem, 3.2vw, 2.2rem); font-weight: 600; line-height: 1.2; }
 
 .chronicle-hero {
+  --chronicle-art: url('/parallax/mobile/s6_06_temple_gate_stairs.webp');
   padding: clamp(1rem, 3.5vw, 2.5rem);
   background:
     linear-gradient(180deg, #160f1399, #110d119e 50%, #100e10 99%),
-    url('/parallax/mobile/s6_06_temple_gate_stairs.webp') center 53% / cover no-repeat,
+    var(--chronicle-art) center 53% / cover no-repeat,
     radial-gradient(ellipse at 50% 0%, #3c2625, #100e10 78%);
+}
+
+@media (width <= 767px) {
+  .chronicle-hero { --chronicle-art: url('/chronicle/temple-900.webp'); }
 }
 
 .chronicle-hero__frame {

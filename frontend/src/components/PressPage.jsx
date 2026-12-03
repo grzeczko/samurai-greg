@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import '../parallax/fonts.css';
 import { pressPage } from '../data/pressPage.js';
 import { recognitionByDate, formatPublicationDate } from '../data/recognition.js';
 

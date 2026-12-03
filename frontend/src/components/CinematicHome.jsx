@@ -11,11 +11,10 @@ import { GAME_HEADER_COPY as copy, PROFESSIONAL_TITLE } from './gameHeaderCopy.j
 import { resumeLinks } from '../data/resumeData.js';
 import { RESUME_FILES } from '../data/resumeFiles.js';
 import { CHAPTERS, QUEST_EPILOGUE } from '../data/cinematicStory.js';
+import { mobileIntroPreference, reducedMotionQuery } from '../experience/renderingProfile.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
 const ParallaxExperience = import.meta.env.VITE_PARALLAX_INTRO === 'true' ? lazy(() => import('../parallax/ParallaxExperience.jsx')) : null;
-const mobilePreference = 'samurai-greg-mobile-intro';
-const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 
 class MobileIntroBoundary extends Component {
   state = { failed: false };
@@ -106,7 +105,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const navigate = useNavigate();
   const [staticIntro, setStaticIntro] = useState(() => {
     if (!lightweight) return false;
-    try { return localStorage.getItem(mobilePreference) === 'static'; } catch { return false; }
+    try { return localStorage.getItem(mobileIntroPreference) === 'static'; } catch { return false; }
   });
   const [reducedMotion, setReducedMotion] = useState(() => lightweight && matchMedia(reducedMotionQuery).matches);
   const [introFailed, setIntroFailed] = useState(false);
@@ -120,7 +119,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   }, [lightweight]);
   const setMobileStatic = useCallback(value => {
     setStaticIntro(value);
-    try { localStorage.setItem(mobilePreference, value ? 'static' : 'animated'); } catch { /* Keep the current session usable. */ }
+    try { localStorage.setItem(mobileIntroPreference, value ? 'static' : 'animated'); } catch { /* Keep the current session usable. */ }
   }, []);
   const mobileIntroFailure = useCallback(() => {
     setIntroFailed(true);

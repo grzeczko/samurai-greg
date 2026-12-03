@@ -4,17 +4,21 @@ import { canonicalUrl, getRouteMeta, getSeoTags, buildStructuredData, routes } f
 import { resumeData } from '../src/data/resumeData.js';
 import { recognitionByDate, formatPublicationDate } from '../src/data/recognition.js';
 
+import { mobileOpeningUrls } from '../src/parallax/engine/mobileOpening.js';
+import { selectRenderingProfile, mobileIntroPreference, reducedMotionQuery } from '../src/experience/renderingProfile.js';
+
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const seoBlock = /<!-- route-seo:start -->[\s\S]*?<!-- route-seo:end -->/;
 const link = (href, text) => `<a href="${escape(href)}">${escape(text)}</a>`;
+const preload = (file, type, extra = '') =>
+  `<link rel="preload" as="${type}" href="${escape(file)}"${extra} />`;
 const list = items => `<ul>${items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`;
 
-function withRouteSeo(html, path) {
+function withRouteSeo(html, path, routeAssets = []) {
   const meta = getRouteMeta(path);
   const data = buildStructuredData(meta);
   const hero = {
     '/press': recognitionByDate[0]?.image?.src,
-    '/hall-of-fame': '/parallax/mobile/s6_06_temple_gate_stairs.webp',
   }[path];
   const lines = [
     '<!-- route-seo:start -->',
@@ -22,7 +26,12 @@ function withRouteSeo(html, path) {
     `<link rel="canonical" href="${canonicalUrl(meta.path)}" />`,
     ...getSeoTags(meta).map(([attribute, name, content]) =>
       `<meta ${attribute}="${name}" content="${escape(content)}" />`),
-    hero && `<link rel="preload" as="image" href="${escape(hero)}" fetchpriority="high" />`,
+    hero && preload(hero, 'image', ' fetchpriority="high"'),
+    ...(path === '/hall-of-fame' ? [
+      preload('/chronicle/temple-900.webp', 'image', ' fetchpriority="high" media="(width <= 767px)"'),
+      preload('/parallax/mobile/s6_06_temple_gate_stairs.webp', 'image', ' fetchpriority="high" media="(width > 767px)"'),
+    ] : []),
+    ...routeAssets,
     data && `<script type="application/ld+json" data-seo="structured-data">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`,
     '<!-- route-seo:end -->',
   ];
@@ -77,6 +86,51 @@ function withFallbackBody(html, path, downloads) {
     </noscript>`);
 }
 
+function routeDependencies(bundle, name) {
+  const chunks = Object.values(bundle);
+  const chunk = chunks.find(item => item.type === 'chunk' && item.name === name);
+  if (!chunk) return [];
+  const modules = [chunk, ...chunk.imports.map(file => bundle[file]).filter(item => item && !item.isEntry)];
+  const css = new Set(modules.flatMap(module => [...(module.viteMetadata?.importedCss ?? [])]));
+  return [
+    ...modules.map(module => `<link rel="modulepreload" href="/${module.fileName}" />`),
+    ...[...css].map(file => preload('/' + file, 'style')),
+  ];
+}
+
+function withOpeningPreloads(html, bundle) {
+  const dependencies = routeDependencies(bundle, 'ParallaxExperience');
+  const cinematic = routeDependencies(bundle, 'CinematicHome');
+  if (!dependencies.length) return html;
+  const script = `<script>
+    {
+      const selectProfile = ${selectRenderingProfile.toString()};
+      const profile = selectProfile(window);
+      let animated = profile === 'desktop' || !matchMedia(${JSON.stringify(reducedMotionQuery)}).matches;
+      if (profile !== 'desktop') {
+        try { animated &&= localStorage.getItem(${JSON.stringify(mobileIntroPreference)}) !== 'static'; } catch {}
+      }
+      const template = document.createElement('template');
+      template.innerHTML = ${JSON.stringify(cinematic.join(''))} + (animated ? ${JSON.stringify(dependencies.join(''))} : '');
+      document.head.append(template.content);
+      if (animated) {
+        if (profile !== 'desktop') {
+          for (const url of ${JSON.stringify(mobileOpeningUrls)}) {
+            const link = document.createElement('link');
+            link.rel = 'preload';
+            link.as = 'image';
+            link.fetchPriority = 'low';
+            link.href = url;
+            document.head.append(link);
+          }
+        }
+      }
+    }
+    </script>`;
+  return html.replace('<!-- route-seo:start -->', () => `${script}
+    <!-- route-seo:start -->`);
+}
+
 export function routeHtml() {
   return {
     name: 'route-html',
@@ -85,6 +139,7 @@ export function routeHtml() {
       order: 'post',
       handler({ dir }, bundle) {
         const source = readFileSync(resolve(dir, 'index.html'), 'utf8');
+        writeFileSync(resolve(dir, 'index.html'), withOpeningPreloads(source, bundle));
         const files = Object.keys(bundle);
         const downloads = ['pdf', 'docx'].map(extension => {
           const filename = files.find(file => file.startsWith('assets/Gregory_Rzeczko_Resume_') && file.endsWith(`.${extension}`));
@@ -92,7 +147,9 @@ export function routeHtml() {
           return { href: `/${filename}`, label: `Download ${extension.toUpperCase()} résumé` };
         });
         for (const path of Object.keys(routes).filter(path => path !== '/')) {
-          writeFileSync(resolve(dir, `${path.slice(1)}.html`), withFallbackBody(withRouteSeo(source, path), path, downloads));
+          const chunkName = { '/press': 'PressPage', '/hall-of-fame': 'HallOfFamePage' }[path];
+          const routeAssets = chunkName ? routeDependencies(bundle, chunkName) : [];
+          writeFileSync(resolve(dir, `${path.slice(1)}.html`), withFallbackBody(withRouteSeo(source, path, routeAssets), path, downloads));
         }
 
         const urls = Object.entries(routes).filter(([, meta]) => !meta.noindex)

@@ -21,6 +21,7 @@
   background: var(--ink); transition: opacity 1.1s ease, visibility 1.1s;
 }
 .sg-parallax [data-sg="loader"].done { opacity: 0; visibility: hidden; }
+.sg-parallax--mobile-dom [data-sg="loader"] { transition-duration: .18s; }
 .sg-parallax .loader-inner { text-align: center; width: min(320px, 80cqw); }
 .sg-parallax .loader-mark { font-size: 34px; color: var(--amber); opacity: .8; margin-bottom: 14px; animation: sg-breathe 2.4s ease-in-out infinite; }
 .sg-parallax .loader-inner h2 { font-family: var(--display); font-weight: 500; letter-spacing: .3em; font-size: 13px; color: var(--ivory-dim); }
