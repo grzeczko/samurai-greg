@@ -97,32 +97,31 @@ async function fight(page, mobile, { retry = false } = {}) {
     const scene = window.__testGame.scene.keys.Level1;
     const player = scene.player;
     const handleAttackInput = player.handleAttackInput;
-    // Place the player in range in the frame that consumes the real attack input.
+    // Allow one swing per scripted input, even when automation holds a key across slow frames.
     player.handleAttackInput = function (controls) {
-      if ((controls.attack || controls.justPressed.attack) && scene.time.now >= this.nextAttackAt) {
-        const boss = scene.boss.getSprite();
-        const facing = boss.x - scene.boss.leftBound >= 66 ? 1 : -1;
-        this.getSprite().body.reset(boss.x - facing * 58, boss.y);
-        this.facingDirection = facing;
-        scene.isPlayerInvulnerable = true;
-      }
+      const boss = scene.boss.getSprite();
+      if (!this.testStrikePending || !(controls.attack || controls.justPressed.attack)
+        || !boss.body.blocked.down || scene.time.now < Math.max(this.nextAttackAt, scene.boss.nextDamageAt)) return;
+      this.testStrikePending = false;
+      const facing = boss.x - scene.boss.leftBound >= 66 ? 1 : -1;
+      this.getSprite().body.reset(boss.x - facing * 58, boss.y);
+      this.facingDirection = facing;
+      scene.isPlayerInvulnerable = true;
       handleAttackInput.call(this, controls);
     };
   });
+  const strike = mobile ? page.getByRole('button', { name: 'Attack', exact: true }) : null;
+  const touch = { pointerType: 'touch', pointerId: 1 };
   for (let hp = 12; hp > 0; hp--) {
-    await page.waitForFunction(hp => {
-      const scene = window.__testGame.scene.keys.Level1;
-      return scene?.isGameActive && scene.boss?.hp === hp && scene.boss.getSprite().body.blocked.down
-        && scene.time.now >= Math.max(scene.boss.nextDamageAt, scene.player.nextAttackAt);
-    }, hp);
-    if (mobile) {
-      const strike = page.getByRole('button', { name: 'Attack', exact: true });
-      await strike.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 1 });
-      await strike.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 1 });
-    } else {
-      await page.keyboard.press('x', { delay: 160 });
+    await page.evaluate(() => { window.__testGame.scene.keys.Level1.player.testStrikePending = true; });
+    if (strike) await strike.dispatchEvent('pointerdown', touch);
+    else await page.keyboard.down('x');
+    try {
+      await page.waitForFunction(hp => window.__testGame.scene.keys.Level1?.boss?.hp === hp - 1, hp, { timeout: 10000 });
+    } finally {
+      if (strike) await strike.dispatchEvent('pointerup', touch);
+      else await page.keyboard.up('x');
     }
-    await page.waitForFunction(hp => window.__testGame.scene.keys.Level1?.boss?.hp === hp - 1, hp, { timeout: 5000 });
   }
   await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isPortalOpen);
   const postBossCheckpoints = ['gate:first-post-render', 'gate:first-next-game-step', 'gate:first-next-physics-step'];
