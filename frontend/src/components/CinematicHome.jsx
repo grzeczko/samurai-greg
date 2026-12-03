@@ -135,7 +135,8 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     if (questInProgress) { event.preventDefault(); event.returnValue = ''; }
   }, [questInProgress]));
   useEffect(() => () => { owner.current = 'route-departure'; engine.current?.pause(); if (entryFocus.current !== null) cancelAnimationFrame(entryFocus.current); }, []);
-  const gameActive = state.owner === 'game' && state.foreground && state.gameVisible && blocker.state !== 'blocked';
+  const gameOwnsPage = state.owner === 'game' && state.foreground && blocker.state !== 'blocked';
+  const gameActive = gameOwnsPage && state.gameVisible;
   useEffect(() => { owner.current = state.owner; }, [state.owner]);
   const attach = useCallback(value => {
     engine.current = value;
@@ -285,7 +286,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
         </section>
       )}
       <div className="portfolio-epilogue">
-        <GameSlot requested={state.requested} active={gameActive} invitation={
+        <GameSlot requested={state.requested} active={gameActive} ownsPage={gameOwnsPage} invitation={
           <div className="epilogue-invitation">
             <div className="epilogue-ornament" aria-hidden="true"><span /></div>
             <p className="portfolio-experience">{QUEST_EPILOGUE.eyebrow}</p>

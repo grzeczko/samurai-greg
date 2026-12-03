@@ -38,6 +38,14 @@ export async function beginQuest(page) {
   await page.waitForFunction(() => window.__testGame?.scene.keys.Level1?.isGameActive);
   await page.locator('#quest-game').focus();
 }
+export async function exitFullscreenQuest(page) {
+  const exit = page.getByRole('button', { name: 'Exit fullscreen', exact: true });
+  if (await exit.isVisible()) {
+    await exit.click();
+    await expect(exit).toHaveCount(0);
+    await expect(page.locator('#quest-game')).toBeFocused();
+  }
+}
 export async function hidden(page, value) {
   await page.evaluate(value => {
     Object.defineProperty(document, 'hidden', { configurable: true, value });

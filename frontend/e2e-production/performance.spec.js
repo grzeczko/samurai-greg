@@ -4,6 +4,29 @@ import { devices, expect, test } from '@playwright/test';
 
 const routes = ['/resume', '/press', '/hall-of-fame', '/contact'];
 
+test('Hall of Fame rankings stay anchored when the initial archive is empty', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 823 });
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route(/\/api\/high-scores\?.*view=chronicle/, async route => {
+    await promise;
+    await route.fulfill({ json: { success: true, scores: [], next_page: null, statistics: {} } });
+  });
+
+  const body = page.locator('.chronicle-body');
+  const top = () => body.evaluate(element => element.getBoundingClientRect().top);
+  try {
+    await page.goto('/hall-of-fame');
+    await expect(body).toHaveClass(/chronicle-body--loading/);
+    await page.evaluate(() => document.fonts.ready);
+    const loadingTop = await top();
+    resolve();
+    await expect(page.getByRole('heading', { name: 'Quest Rankings' })).toBeVisible();
+    expect(await top()).toBe(loadingTop);
+  } finally {
+    resolve();
+  }
+});
+
 test('standalone pages stay within their first-party bundle budgets', async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   const origin = new URL(baseURL).origin;

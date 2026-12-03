@@ -1,5 +1,5 @@
 import { expect, test, devices } from '@playwright/test';
-import { hidden, mockGameApi, observeExperiences } from './helpers/experience.js';
+import { exitFullscreenQuest, hidden, mockGameApi, observeExperiences } from './helpers/experience.js';
 
 const play = page => page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Play Game', exact: true });
 const live = page => page.waitForFunction(() => {
@@ -27,6 +27,11 @@ const checkpoint = page => page.evaluate(() => {
 });
 
 async function fight(page, mobile, { retry = false } = {}) {
+  await live(page);
+  const startingPosition = await page.evaluate(() => {
+    const { x, y } = window.__testGame.scene.keys.Level1.currentCheckpoint;
+    return { x, y };
+  });
   for (let collected = 1; collected <= 18; collected++) {
     await live(page);
     await page.evaluate(() => {
@@ -37,10 +42,10 @@ async function fight(page, mobile, { retry = false } = {}) {
     const continueButton = page.getByRole('button', { name: 'Continue Journey' });
     await expect(continueButton).toBeVisible();
     await expect(page.locator('.game-stage-progress')).toHaveText(`Skills collected: ${collected} / 18`);
-    await page.evaluate(() => {
+    await page.evaluate(({ x, y }) => {
       const player = window.__testGame.scene.keys.Level1.player.getSprite();
-      player.body.reset(player.x, player.y - 80);
-    });
+      player.body.reset(x, y);
+    }, startingPosition);
     await continueButton.click();
   }
   await live(page);
@@ -87,31 +92,36 @@ async function fight(page, mobile, { retry = false } = {}) {
     await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isBossIntroPlaying);
     await live(page);
   }
-  for (let hp = 12; hp > 0; hp--) {
-    await page.waitForFunction(hp => {
-      const scene = window.__testGame.scene.keys.Level1;
-      return scene?.isGameActive && scene.boss?.hp === hp && scene.boss.getSprite().body.blocked.down
-        && scene.time.now >= Math.max(scene.boss.nextDamageAt, scene.player.nextAttackAt);
-    }, hp);
-    await page.evaluate(() => {
-      const scene = window.__testGame.scene.keys.Level1;
-      const player = scene.player;
+  if (!mobile) await page.locator('#quest-game').focus();
+  await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    const player = scene.player;
+    const handleAttackInput = player.handleAttackInput;
+    // Allow one swing per scripted input, even when automation holds a key across slow frames.
+    player.handleAttackInput = function (controls) {
       const boss = scene.boss.getSprite();
+      if (!this.testStrikePending || !(controls.attack || controls.justPressed.attack)
+        || !boss.body.blocked.down || scene.time.now < Math.max(this.nextAttackAt, scene.boss.nextDamageAt)) return;
+      this.testStrikePending = false;
       const facing = boss.x - scene.boss.leftBound >= 66 ? 1 : -1;
-      player.getSprite().body.reset(boss.x - facing * 58, boss.y);
-      player.facingDirection = facing;
-      // Test fixture only. Keep scripted positioning from consuming lives.
+      this.getSprite().body.reset(boss.x - facing * 58, boss.y);
+      this.facingDirection = facing;
       scene.isPlayerInvulnerable = true;
-    });
-    if (mobile) {
-      const strike = page.getByRole('button', { name: 'Attack', exact: true });
-      await strike.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 1 });
-      await strike.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 1 });
-    } else {
-      await page.locator('#quest-game').focus();
-      await page.keyboard.press('x', { delay: 160 });
+      handleAttackInput.call(this, controls);
+    };
+  });
+  const strike = mobile ? page.getByRole('button', { name: 'Attack', exact: true }) : null;
+  const touch = { pointerType: 'touch', pointerId: 1 };
+  for (let hp = 12; hp > 0; hp--) {
+    await page.evaluate(() => { window.__testGame.scene.keys.Level1.player.testStrikePending = true; });
+    if (strike) await strike.dispatchEvent('pointerdown', touch);
+    else await page.keyboard.down('x');
+    try {
+      await page.waitForFunction(hp => window.__testGame.scene.keys.Level1?.boss?.hp === hp - 1, hp, { timeout: 10000 });
+    } finally {
+      if (strike) await strike.dispatchEvent('pointerup', touch);
+      else await page.keyboard.up('x');
     }
-    await page.waitForFunction(hp => window.__testGame.scene.keys.Level1?.boss?.hp === hp - 1, hp, { timeout: 5000 });
   }
   await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isPortalOpen);
   const postBossCheckpoints = ['gate:first-post-render', 'gate:first-next-game-step', 'gate:first-next-physics-step'];
@@ -199,16 +209,41 @@ for (const path of ['direct', 'cinematic', 'tablet']) {
         expect(runs[0].before).toMatchObject({ introImages: 0, introCanvases: 0 });
       }
       if (path === 'direct') {
+        await page.evaluate(() => {
+          const game = window.__testGame;
+          const { player, boss, runTimer } = game.scene.keys.Level1;
+          window.__completedQuest = { game, player, boss, elapsed: runTimer.getElapsedMs() };
+        });
         await page.getByRole('button', { name: 'Play Again', exact: true }).click();
         await page.locator('#quest-game').focus();
         await page.keyboard.press('Enter', { delay: 100 });
         await begin.click();
+        await live(page);
+        expect(await page.evaluate(() => {
+          const game = window.__testGame;
+          const scene = game.scene.keys.Level1;
+          const completed = window.__completedQuest;
+          return {
+            sameGame: game === completed?.game,
+            newPlayer: scene.player !== completed?.player,
+            newBoss: scene.boss !== completed?.boss,
+            timerReset: scene.runTimer.getElapsedMs() < completed?.elapsed,
+            codices: scene.collectibles.length,
+            bossHealth: scene.boss.hp,
+            gateOpen: scene.isPortalOpen,
+            counts: Object.values(scene.gateCounts),
+          };
+        })).toEqual({
+          sameGame: true, newPlayer: true, newBoss: true, timerReset: true,
+          codices: 18, bossHealth: 12, gateOpen: false, counts: [0, 0, 0, 0, 0, 0],
+        });
         runs.push(await fight(page, mobile));
         expect(runs[1].before).toMatchObject({
           textures: runs[0].before.textures,
           bodies: runs[0].before.bodies,
         });
       }
+      await exitFullscreenQuest(page);
       await page.locator('.portfolio-mark').click();
       // In short landscape layouts the opening precedes the lazy cinematic stage.
       await page.locator('.sg-parallax').scrollIntoViewIfNeeded();
@@ -246,8 +281,9 @@ test('Phaser context loss pauses simulation and resumes only after rendering is 
   await observeExperiences(page);
   await mockGameApi(page);
   await page.goto('/?questDiagnostics=1');
-  await play(page).click();
-  await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
+  // The software backend can delay animation frames used by pointer actionability checks.
+  await play(page).evaluate(button => button.click());
+  await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).evaluate(button => button.click());
   await live(page);
   await page.evaluate(() => {
     const game = window.__testGame;
@@ -256,15 +292,20 @@ test('Phaser context loss pauses simulation and resumes only after rendering is 
   });
   await expect(page.getByText('Game graphics interrupted')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
-  const elapsed = () => page.evaluate(() => window.__testGame.scene.keys.Level1.runTimer.getElapsedMs());
-  const frozenAt = await elapsed();
+  const scoreState = () => page.evaluate(() => {
+    const { score, runTimer } = window.__testGame.scene.keys.Level1;
+    return { score, elapsed: runTimer.getElapsedMs() };
+  });
+  const frozenAt = await scoreState();
   await hidden(page, true);
+  await page.waitForTimeout(250);
+  expect(await scoreState()).toEqual(frozenAt);
   await page.evaluate(() => window.__contextLoss.restoreContext());
   await expect(page.getByText('Game graphics interrupted')).toHaveCount(0);
-  expect(await elapsed()).toBe(frozenAt);
+  expect(await scoreState()).toEqual(frozenAt);
   await hidden(page, false);
   await live(page);
-  await expect.poll(elapsed).toBeGreaterThan(frozenAt);
+  await expect.poll(async () => (await scoreState()).elapsed).toBeGreaterThan(frozenAt.elapsed);
   const events = await page.evaluate(() => window.questDiagnostics.read().current.map(event => event.checkpoint));
   expect(events).toEqual(expect.arrayContaining(['webgl-lost', 'webgl-restored']));
 });

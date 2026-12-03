@@ -141,27 +141,40 @@ test('Chapter VII fits the blade, reflection and slash after changing stage dime
       const select = selector => document.querySelector(selector);
       const stage = select('[data-sg=stage]');
       const world = '[data-sg=world]';
-      const fits = rect => {
+      const fits = element => {
+        const rect = element.getBoundingClientRect();
         const crop = stage.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0 &&
+        const style = getComputedStyle(element);
+        const layer = element.closest('.layer');
+        return style.visibility === 'visible' && Number(style.opacity) > 0 &&
+          (!layer || Number(getComputedStyle(layer).opacity) > 0) &&
+          rect.width > 0 && rect.height > 0 &&
           rect.left >= crop.left + 4 && rect.right <= crop.right - 4 &&
           rect.top >= crop.top + 4 && rect.bottom <= crop.bottom - 4;
       };
+      const painted = asset => {
+        const image = select(`${world} img[src*="${asset}"]`);
+        // The desktop compositor covers these stills with a bitmap canvas and hides its source image.
+        const bitmap = image.previousElementSibling;
+        return getComputedStyle(image).display === 'none' && bitmap?.matches('canvas[data-sg-artwork]')
+          ? bitmap : image;
+      };
       const render = sequence => (window.__testIntro ?? window.__intro).render(6.4, sequence);
-      const blade = select(`${world} img[src*="s7_04_katana_blade"]`);
       const gleam = select(`${world} .fx-glint + .fx-glint`);
       const arc = select(`${world} .arc-core`);
-      const slash = select(`${world} img[src*="s7_03_sword_slash"]`);
       render(.27);
-      const drawn = fits(blade.getBoundingClientRect());
+      const samurai = fits(painted('s7_14_slash_frame_04'));
+      const drawn = fits(painted('s7_04_katana_blade'));
       render(.4);
-      const tip = fits(gleam.getBoundingClientRect()) && parseFloat(gleam.style.left) > 54;
+      const tip = fits(gleam) && parseFloat(gleam.style.left) > 54;
       render(.534);
-      const trail = fits(arc.getBoundingClientRect());
+      const trail = fits(arc) && Number(getComputedStyle(arc.parentElement).opacity) > 0;
       render(.61);
-      return { drawn, tip, trail, ink: fits(slash.getBoundingClientRect()) };
+      const slash = painted('s7_03_sword_slash');
+      const ink = fits(slash) && getComputedStyle(slash.closest('.layer')).clipPath === 'none';
+      return { samurai, drawn, tip, trail, ink };
     });
-    expect(checkpoints, `${width} × ${height}`).toEqual({ drawn: true, tip: true, trail: true, ink: true });
+    expect(checkpoints, `${width} × ${height}`).toEqual({ samurai: true, drawn: true, tip: true, trail: true, ink: true });
   }
 });
 

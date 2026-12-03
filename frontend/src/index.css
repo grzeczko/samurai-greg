@@ -430,6 +430,10 @@ body.game-mobile-viewport-lock {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
+.objective-screen__briefing {
+  display: contents;
+}
+
 .objective-screen__panel::before,
 .objective-screen__panel::after {
   content: '';
@@ -849,6 +853,15 @@ body.game-mobile-viewport-lock {
   color: #fff4cf;
   outline: none;
   transform: scale(0.96);
+}
+
+@media (orientation: landscape) {
+  .game-shell--mobile .mobile-touch-controls__pause {
+    left: 33%;
+    right: auto;
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .hall-of-fame-modal,
@@ -1612,6 +1625,8 @@ body.game-mobile-viewport-lock {
 
   .game-shell--mobile .mobile-touch-controls {
     padding: 0.45rem 0.65rem;
+    padding-inline: max(0.65rem, env(safe-area-inset-left)) max(0.65rem, env(safe-area-inset-right));
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
   }
 
   .game-shell--mobile .mobile-touch-controls__movement {
@@ -1649,6 +1664,22 @@ body.game-mobile-viewport-lock {
 
   .game-shell--mobile .objective-screen__panel {
     width: min(96%, 41rem);
+  }
+
+  .game-shell--mobile.game-shell--integrated .objective-screen__briefing {
+    display: block;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .game-shell--mobile.game-shell--integrated .objective-screen__story {
+    min-height: 0;
+    overflow-y: visible;
+  }
+
+  .game-shell--mobile.game-shell--integrated .objective-screen__button {
+    min-height: 44px;
   }
 
   .game-shell--mobile .objective-screen__header {

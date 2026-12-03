@@ -257,6 +257,60 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   .cinematic-home[data-experience="game-active"] .quest-entry, .cinematic-home[data-experience="game-paused"] .quest-entry { display: none; }
   .cinematic-home .game-shell--integrated .game-stage-shell__frame { max-height: none; }
 }
+
+html:has([data-game-fullscreen]), body:has([data-game-fullscreen]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.cinematic-home:has([data-game-fullscreen]) > :is(.portfolio-nav, .portfolio-footer),
+.cinematic-home:has([data-game-fullscreen]) > main > section,
+.portfolio-epilogue:has([data-game-fullscreen]) > :not(.quest-slot) {
+  visibility: hidden;
+}
+
+.quest-slot:has([data-game-fullscreen]) { min-height: var(--game-visible-height, 100dvh); }
+.cinematic-home .game-shell--integrated[data-game-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  width: var(--game-visible-width, 100dvw);
+  height: var(--game-visible-height, 100dvh);
+  background: #050607;
+}
+
+.cinematic-home .game-shell--integrated[data-game-fullscreen] :is(
+  .game-shell__main, .game-stage-section, .game-stage-shell, .game-stage-shell__frame
+) {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  aspect-ratio: auto;
+}
+
+.game-shell--integrated[data-game-fullscreen] :is(.quest-entry, .game-hud-strip) { display: none; }
+.quest-fullscreen-close, .quest-fullscreen-open {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #f5d38d70;
+  border-radius: 5px;
+  background: #090b11e8;
+  color: #fff4cf;
+  cursor: pointer;
+}
+.quest-fullscreen-close {
+  position: absolute;
+  z-index: 100;
+  top: max(0.65rem, env(safe-area-inset-top));
+  right: max(3.75rem, calc(env(safe-area-inset-right) + 3.75rem));
+}
+.quest-fullscreen-open { margin: 0.75rem auto 0; padding-inline: 0.75rem; }
+.quest-fullscreen-close:focus-visible, .quest-fullscreen-open:focus-visible { outline: 2px solid #ffc479; }
+
 .quest-audio-gesture { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; padding: 4px 12px; background: #090c10f5; border: 1px solid #e2a45370; font-size: 12px; }
 .quest-audio-gesture button { min-height: 44px; margin-left: 8px; text-decoration: underline; color: #e2a453; cursor: pointer; }
 

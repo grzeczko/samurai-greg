@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { observeExperiences, mockGameApi, beginQuest, enterQuest, hidden, portfolioHero, primaryDestination } from './helpers/experience.js';
+import { observeExperiences, mockGameApi, beginQuest, enterQuest, exitFullscreenQuest, hidden, portfolioHero, primaryDestination } from './helpers/experience.js';
 
 async function open(page) {
   await observeExperiences(page); await mockGameApi(page); await page.goto('/');
@@ -97,6 +97,7 @@ test('title, Hall of Fame, gesture audio preferences and route-abandon confirmat
   await page.addInitScript(() => localStorage.setItem('samurai-greg-audio-settings', JSON.stringify({ muted: true, musicEnabled: false, musicVolume: .2 })));
   await open(page); if (isMobile) await page.setViewportSize({ width: 844, height: 390 });
   await enterQuest(page);
+  await exitFullscreenQuest(page);
   await page.getByRole('button', { name: 'View Title Screen', exact: true }).click();
   await expect(page.locator('.game-phase-title')).toHaveCount(1);
   await expect(page.locator('#quest-game')).toBeFocused();
@@ -259,6 +260,7 @@ test('route cycles dispose game loops, canvases, audio and bridge listeners', as
     await page.evaluate(() => { window.__lastContext = window.__testGame.sound.context; });
     await expect.poll(() => page.evaluate(async () => (await import('/src/game/events.js')).eventBridge.listenerCount('ui:press-start'))).toBe(1);
     await hidden(page, true); await hidden(page, false);
+    await exitFullscreenQuest(page);
     await (await primaryDestination(page, 'Résumé')).click();
     if (i === 1) await page.getByRole('button', { name: 'Leave quest', exact: true }).click();
     await expect(page).toHaveURL(/\/resume$/);

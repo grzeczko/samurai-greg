@@ -54,41 +54,43 @@ export default function ObjectiveScreen({ onBeginJourney, onBeginJourneyGesture 
       <div className="objective-screen__embers" aria-hidden="true" />
 
       <div className="objective-screen__panel">
-        <header className="objective-screen__header">
-          <p className="objective-screen__chapter">CHAPTER I</p>
-          <h2 id="objective-heading" className="objective-screen__title">
-            The Quest Begins
-          </h2>
-        </header>
+        <div className="objective-screen__briefing">
+          <header className="objective-screen__header">
+            <p className="objective-screen__chapter">CHAPTER I</p>
+            <h2 id="objective-heading" className="objective-screen__title">
+              The Quest Begins
+            </h2>
+          </header>
 
-        <div id="objective-story" className="objective-screen__story" tabIndex={0}>
-          {STORY_PARAGRAPHS.map((paragraph, index) => (
-            <p
-              key={paragraph}
-              className="objective-screen__paragraph"
-              style={{ '--objective-delay': `${180 + (index * 58)}ms` }}
-            >
-              {paragraph}
-            </p>
-          ))}
-        </div>
-
-        <section className="objective-screen__objectives" aria-labelledby="objective-list-heading">
-          <h3 id="objective-list-heading" className="objective-screen__objectives-title">
-            OBJECTIVES
-          </h3>
-          <ul className="objective-screen__objective-list">
-            {OBJECTIVES.map((objective, index) => (
-              <li
-                key={objective}
-                className="objective-screen__objective-item"
-                style={{ '--objective-delay': `${720 + (index * 54)}ms` }}
+          <div id="objective-story" className="objective-screen__story" tabIndex={0}>
+            {STORY_PARAGRAPHS.map((paragraph, index) => (
+              <p
+                key={paragraph}
+                className="objective-screen__paragraph"
+                style={{ '--objective-delay': `${180 + (index * 58)}ms` }}
               >
-                {objective}
-              </li>
+                {paragraph}
+              </p>
             ))}
-          </ul>
-        </section>
+          </div>
+
+          <section className="objective-screen__objectives" aria-labelledby="objective-list-heading">
+            <h3 id="objective-list-heading" className="objective-screen__objectives-title">
+              OBJECTIVES
+            </h3>
+            <ul className="objective-screen__objective-list">
+              {OBJECTIVES.map((objective, index) => (
+                <li
+                  key={objective}
+                  className="objective-screen__objective-item"
+                  style={{ '--objective-delay': `${720 + (index * 54)}ms` }}
+                >
+                  {objective}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
 
         <button
           type="button"

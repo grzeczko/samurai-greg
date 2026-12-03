@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
 import Phaser from 'phaser';
 import gameConfig, { GAMEPLAY_CAPTURE_KEYS } from '../game/config.js';
 import { LEVEL_POWERUP_IDS, Level1 } from '../game/scenes/Level1.js';
@@ -173,7 +174,7 @@ const EMPTY_RECORD_STATE = {
   error: '',
 };
 
-export default function GameContainer({ integrated = false, active = true, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
+export default function GameContainer({ integrated = false, active = true, ownsPage = active, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
   const navigate = useNavigate();
   const [unranked] = useState(() => GATE_PROBE_BUILD || questDiagnosticsRequested());
   const gameInstanceRef = useRef(null);
@@ -198,6 +199,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   const mobileDeviceRef = useRef(false);
   const landscapeRef = useRef(true);
   const [gamePhase, setGamePhase] = useState(integrated ? 'loading' : 'title');
+  const [fullscreenDismissed, setFullscreenDismissed] = useState(false);
   const [gameBootError, setGameBootError] = useState(null);
   const [rendererLost, setRendererLost] = useState(false);
   const [isGameAudioPanelOpen, setIsGameAudioPanelOpen] = useState(false);
@@ -214,6 +216,9 @@ export default function GameContainer({ integrated = false, active = true, onRep
   const [completionLeaderboard, setCompletionLeaderboard] = useState(EMPTY_COMPLETION_LEADERBOARD);
   const [recordState, setRecordState] = useState(EMPTY_RECORD_STATE);
   const { isMobileGameDevice, isLandscape } = useMobileGameDevice();
+  const canFillViewport = integrated && isMobileGameDevice && isLandscape
+    && ['objective', 'playing', 'portal', 'complete'].includes(gamePhase);
+  const mobileFullscreen = canFillViewport && ownsPage && !fullscreenDismissed;
 
   const loadHallOfFameScores = useCallback(async () => {
     setHallOfFameLoading(true);
@@ -419,7 +424,11 @@ export default function GameContainer({ integrated = false, active = true, onRep
       }
       if (integrated) {
         if (document.hidden || (!realign && !activeRef.current)) return;
-        focusQuestGame();
+        if (gameAreaRef.current?.closest('[data-game-fullscreen="true"]')) {
+          gameAreaRef.current.focus({ preventScroll: true });
+        } else {
+          focusQuestGame();
+        }
         return;
       }
       gameAreaRef.current?.focus({ preventScroll: true });
@@ -433,8 +442,14 @@ export default function GameContainer({ integrated = false, active = true, onRep
   }, [integrated]);
 
   useEffect(() => {
-    if (integrated && gamePhase === 'playing') focusGameArea();
-  }, [integrated, gamePhase, focusGameArea]);
+    if (mobileFullscreen) focusGameArea(true);
+    else if (integrated && gamePhase === 'playing') focusGameArea();
+  }, [integrated, mobileFullscreen, gamePhase, focusGameArea]);
+
+  useEffect(() => {
+    if (!integrated) return;
+    gameInstanceRef.current?.scale.refresh();
+  }, [integrated, mobileFullscreen]);
 
   const getLevelScene = useCallback(() => {
     const levelScene = gameInstanceRef.current?.scene.getScene('Level1');
@@ -486,7 +501,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   }, [reportRunProgress]);
 
   const requestMobileFullscreen = useCallback(() => {
-    if (!mobileDeviceRef.current || (GATE_PROBE_BUILD && gateProbeIsUnranked())) {
+    if (integrated || !mobileDeviceRef.current || (GATE_PROBE_BUILD && gateProbeIsUnranked())) {
       return;
     }
 
@@ -505,7 +520,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
 
     fullscreenRequest.call(target)
       .catch?.(() => {});
-  }, []);
+  }, [integrated]);
 
   useEffect(() => {
     let disposed = false, bootReady = false, bootTimer = null, ownedAudioContext;
@@ -838,6 +853,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
 
   const handlePlayAgain = useCallback(() => {
     setGamePhase('title');
+    setFullscreenDismissed(false);
     setCurrentPowerup(null);
     setIsPauseMenuOpen(false);
     setIsGameAudioPanelOpen(false);
@@ -963,6 +979,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
 
   return (
     <div className={shellClasses} data-game-active={integrated ? active && !isPauseMenuOpen && !isHallOfFameOpen : undefined}
+      data-game-fullscreen={mobileFullscreen || undefined}
       onPointerDownCapture={event => {
         if (integrated && activeRef.current && event.isTrusted) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
       }}
@@ -973,6 +990,12 @@ export default function GameContainer({ integrated = false, active = true, onRep
         if (!integrated || !active || event.key !== 'Escape') return;
         if (isHallOfFameOpen) { event.preventDefault(); event.stopPropagation(); closeHallOfFame(); }
         else if (isPauseMenuOpen) { event.preventDefault(); event.stopPropagation(); handlePauseResume(); }
+        else if (mobileFullscreen && gamePhase === 'objective') {
+          event.preventDefault();
+          event.stopPropagation();
+          setFullscreenDismissed(true);
+          focusGameArea(true);
+        }
       }}>
       {!integrated && <GameHeader
         onActionHover={handleHeroActionHover}
@@ -1026,6 +1049,13 @@ export default function GameContainer({ integrated = false, active = true, onRep
               aria-label="Samurai Greg game stage"
             >
               {!gameBootError && <div id="phaser-container" className="h-full w-full bg-black" aria-hidden="true" />}
+              {mobileFullscreen && <button type="button" className="quest-fullscreen-close" aria-label="Exit fullscreen"
+                onClick={() => {
+                  setFullscreenDismissed(true);
+                  focusGameArea(true);
+                }}>
+                <X size={21} aria-hidden="true" />
+              </button>}
               {gameBootError && (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#050607] px-6 text-center text-white">
                   <p className="text-xs font-semibold uppercase tracking-[0.28em] text-amber-200/70">Game Unavailable</p>
@@ -1099,6 +1129,11 @@ export default function GameContainer({ integrated = false, active = true, onRep
                 <button onClick={() => window.location.reload()}>Reload game</button>
               </div>}
             </div>
+
+            {canFillViewport && fullscreenDismissed && <button type="button" className="quest-fullscreen-open"
+              onClick={() => setFullscreenDismissed(false)}>
+              Fullscreen
+            </button>}
 
             <aside
               aria-labelledby="quest-controls-heading"

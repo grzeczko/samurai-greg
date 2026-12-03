@@ -141,8 +141,13 @@ test('context loss recovers and no-WebGL uses the canvas cloak fallback', async 
   await page.evaluate(() => {
     const canvas = document.querySelector('.cloak-gl');
     const gl = canvas.getContext('webgl'); const extension = gl.getExtension('WEBGL_lose_context');
-    extension.loseContext(); setTimeout(() => extension.restoreContext(), 100);
+    canvas.addEventListener('webglcontextlost', () => {
+      setTimeout(() => extension.restoreContext(), 250);
+    }, { once: true });
+    canvas.addEventListener('webglcontextrestored', () => { window.__cloakRestored = true; }, { once: true });
+    extension.loseContext();
   });
+  await page.waitForFunction(() => window.__cloakRestored);
   await expect.poll(() => page.locator('.sg-skip').count(), { timeout: 20000 }).toBe(1);
   await expect.poll(async () => (await state(page)).destroyed).toBe(false);
   await page.waitForFunction(() => window.__intro.getState().ready && document.querySelector('.cloak-gl')?.style.visibility !== 'hidden');
@@ -155,7 +160,7 @@ test('context loss recovers and no-WebGL uses the canvas cloak fallback', async 
     HTMLCanvasElement.prototype.getContext = function (type, ...args) { return type.includes('webgl') ? null : original.call(this, type, ...args); };
   });
   await page.reload(); await page.waitForFunction(() => window.__intro?.getState().ready);
-  await page.locator('.sg-parallax').scrollIntoViewIfNeeded();
+  await page.locator('.sg-parallax').evaluate(stage => stage.scrollIntoView({ behavior: 'instant' }));
   await expect(page.locator('.cloak-gl')).toHaveCount(0);
   await expect(page.locator('.cloak-fallback')).toHaveCSS('visibility', 'visible');
 });
