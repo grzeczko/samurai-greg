@@ -430,6 +430,12 @@ dialog.quest-leave::backdrop { background: #030508db; }
 @media (orientation: landscape) {
   .mobile-cinematic-portfolio { left: auto; right: max(148px, env(safe-area-inset-right) + 136px); }
 }
+@media (orientation: landscape) and (max-height: 400px) {
+  .sg-parallax:has([data-sg="finale"].live) ~ .mobile-cinematic-portfolio {
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+  }
+}
 
 .portfolio-pages {
   min-height: 100svh;

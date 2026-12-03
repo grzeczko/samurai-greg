@@ -140,9 +140,18 @@ export const CHAPTERS = [
   },
 ];
 
-export const QUEST_EPILOGUE = {
-  eyebrow: 'The Quest for the Golden Résumé',
-  heading: 'Your Journey Awaits',
-  description: 'Recover the lost codices. Defeat the Demon Samurai. Reclaim the Golden Résumé.',
+const QUEST_EYEBROW = 'THE QUEST FOR THE GOLDEN RÉSUMÉ';
+
+export const CINEMATIC_FINALE = {
+  eyebrow: QUEST_EYEBROW,
+  heading: 'Your Journey Begins',
+  description: 'The codices await. The Golden Résumé must be reclaimed. Step into the world of Samurai Greg and discover the experience, knowledge, and creativity behind the warrior.',
   action: 'Begin the Quest',
+};
+
+export const GAME_INVITATION = {
+  eyebrow: QUEST_EYEBROW,
+  heading: 'Begin the Quest',
+  description: 'Explore the interactive résumé, recover the lost codices and reclaim the Golden Résumé.',
+  action: 'Play Game',
 };

@@ -64,8 +64,10 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
   await rail.nth(2).click(); await expect(page.locator('.chapter').nth(2)).toHaveClass(/on/);
   await rail.nth(6).click();
   await page.getByRole('button', { name: 'Draw Your Sword', exact: true }).click();
-  await expect(page.locator('.sg-parallax').getByRole('button', { name: 'Begin the Quest', exact: true })).toBeVisible();
-  await page.locator('.sg-parallax').getByRole('button', { name: 'Begin the Quest', exact: true }).click();
+  const finale = page.locator('[data-sg=finale]');
+  await expect(finale.getByRole('heading', { name: 'Your Journey Begins', exact: true })).toBeVisible();
+  await expect(finale.locator('.tag')).toHaveText('The codices await. The Golden Résumé must be reclaimed. Step into the world of Samurai Greg and discover the experience, knowledge, and creativity behind the warrior.');
+  await finale.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
   await expect(page.locator('#quest-game')).toBeFocused();
   await expect(page.locator('.objective-screen')).toBeVisible();
   await page.getByRole('button', { name: 'Hall of Fame', exact: true }).click();

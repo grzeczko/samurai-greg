@@ -106,7 +106,9 @@ test('epilogue shares the homepage and opens the existing story and quest', asyn
   await observeExperiences(page);
   await page.goto('/');
   const epilogue = page.locator('.portfolio-epilogue');
-  await expect(epilogue.getByRole('heading', { name: 'Your Journey Awaits' })).toBeVisible();
+  const invitation = epilogue.locator('.epilogue-invitation');
+  await expect(invitation.getByRole('heading', { name: 'Begin the Quest', exact: true })).toBeVisible();
+  await expect(invitation.getByText('Explore the interactive résumé, recover the lost codices and reclaim the Golden Résumé.', { exact: true })).toBeVisible();
   const sharing = epilogue.getByRole('region', { name: 'Pass the Story Onward' });
   await expect(sharing.getByRole('radio', { name: 'Interactive experience' })).toBeChecked();
   const story = epilogue.getByText('Read the Full Story', { exact: true });
@@ -119,7 +121,7 @@ test('epilogue shares the homepage and opens the existing story and quest', asyn
   await expect(epilogue.getByRole('link', { name: 'Hall of Fame' })).toHaveAttribute('href', '/hall-of-fame');
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Phaser 4' })).toHaveAttribute('href', 'https://phaser.io');
   expect(await page.evaluate(() => window.__gameBoots)).toBeUndefined();
-  await epilogue.getByRole('button', { name: 'Begin the Quest' }).click();
+  await invitation.getByRole('button', { name: 'Play Game', exact: true }).click();
   await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible({ timeout: 20000 });
 });
 
