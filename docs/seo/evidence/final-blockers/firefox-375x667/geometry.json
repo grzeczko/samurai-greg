@@ -1,0 +1,439 @@
+{
+  "viewport": [
+    375,
+    667
+  ],
+  "bounds_order": [
+    "x",
+    "y",
+    "width",
+    "height"
+  ],
+  "captures": [
+    {
+      "frame": "samurai",
+      "sequence": 0,
+      "stage_bounds": [
+        0,
+        60,
+        375,
+        620
+      ],
+      "artwork": {
+        "samurai": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            139.5,
+            127.1,
+            306.1,
+            580.5
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "visible"
+        },
+        "blade": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            -113.5,
+            91.6,
+            340.4,
+            123.2
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        },
+        "tip": {
+          "dom_bounds": [
+            -126.3,
+            179.5,
+            34.8,
+            34.8
+          ],
+          "dom_display": "block",
+          "layer_visibility": "visible",
+          "dom_opacity": "0"
+        },
+        "trail": {
+          "dom_bounds": [
+            -555.6,
+            -44.1,
+            890.1,
+            712.5
+          ],
+          "dom_display": "inline",
+          "layer_visibility": "hidden",
+          "dom_opacity": "0.85"
+        },
+        "slash": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            -33.4,
+            9.1,
+            1091.2,
+            732.1
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        }
+      }
+    },
+    {
+      "frame": "blade",
+      "sequence": 0.27,
+      "stage_bounds": [
+        0,
+        60,
+        375,
+        620
+      ],
+      "artwork": {
+        "samurai": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            163.8,
+            326.9,
+            114.6,
+            217.4
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        },
+        "blade": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            69,
+            313.5,
+            127.5,
+            46.1
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "visible"
+        },
+        "tip": {
+          "dom_bounds": [
+            174.5,
+            290.1,
+            33,
+            33
+          ],
+          "dom_display": "block",
+          "layer_visibility": "visible",
+          "dom_opacity": "0.798"
+        },
+        "trail": {
+          "dom_bounds": [
+            -101.3,
+            258,
+            343,
+            276.4
+          ],
+          "dom_display": "inline",
+          "layer_visibility": "hidden",
+          "dom_opacity": "0.85"
+        },
+        "slash": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            100.7,
+            283.3,
+            406.3,
+            272.6
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        }
+      }
+    },
+    {
+      "frame": "reflection-tip",
+      "sequence": 0.4,
+      "stage_bounds": [
+        0,
+        60,
+        375,
+        620
+      ],
+      "artwork": {
+        "samurai": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            163.8,
+            326.9,
+            114.6,
+            217.4
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        },
+        "blade": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            69,
+            313.6,
+            127.5,
+            46.1
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "visible"
+        },
+        "tip": {
+          "dom_bounds": [
+            186.7,
+            289,
+            28.7,
+            28.7
+          ],
+          "dom_display": "block",
+          "layer_visibility": "visible",
+          "dom_opacity": "0.585"
+        },
+        "trail": {
+          "dom_bounds": [
+            -101.3,
+            258,
+            342.9,
+            276.4
+          ],
+          "dom_display": "inline",
+          "layer_visibility": "hidden",
+          "dom_opacity": "0.85"
+        },
+        "slash": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            100.7,
+            283.3,
+            406.3,
+            272.6
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        }
+      }
+    },
+    {
+      "frame": "slash-trail",
+      "sequence": 0.534,
+      "stage_bounds": [
+        0,
+        60,
+        375,
+        620
+      ],
+      "artwork": {
+        "samurai": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            163.9,
+            367.9,
+            65.3,
+            123.8
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        },
+        "blade": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            109.9,
+            360.3,
+            72.6,
+            26.3
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        },
+        "tip": {
+          "dom_bounds": [
+            180.2,
+            349.5,
+            10,
+            10
+          ],
+          "dom_display": "block",
+          "layer_visibility": "visible",
+          "dom_opacity": "0"
+        },
+        "trail": {
+          "dom_bounds": [
+            12.3,
+            328,
+            196.7,
+            158.8
+          ],
+          "dom_display": "inline",
+          "layer_visibility": "visible",
+          "dom_opacity": "0.85"
+        },
+        "slash": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            121.1,
+            343.1,
+            231.4,
+            155.3
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "visible"
+        }
+      }
+    },
+    {
+      "frame": "ink-slash",
+      "sequence": 0.61,
+      "stage_bounds": [
+        0,
+        60,
+        375,
+        620
+      ],
+      "artwork": {
+        "samurai": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            164.5,
+            367.7,
+            65.3,
+            123.8
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        },
+        "blade": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            109.1,
+            360.1,
+            72.6,
+            26.3
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "hidden"
+        },
+        "tip": {
+          "dom_bounds": [
+            180.8,
+            349.3,
+            10,
+            10
+          ],
+          "dom_display": "block",
+          "layer_visibility": "visible",
+          "dom_opacity": "0"
+        },
+        "trail": {
+          "dom_bounds": [
+            12.9,
+            327.8,
+            196.7,
+            158.8
+          ],
+          "dom_display": "inline",
+          "layer_visibility": "visible",
+          "dom_opacity": "0.85"
+        },
+        "slash": {
+          "dom_bounds": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "dom_display": "none",
+          "bitmap_bounds": [
+            117.8,
+            342.9,
+            231.4,
+            155.3
+          ],
+          "bitmap_display": "block",
+          "layer_visibility": "visible"
+        }
+      }
+    }
+  ]
+}
