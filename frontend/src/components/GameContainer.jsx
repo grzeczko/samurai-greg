@@ -9,7 +9,8 @@ import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
 import GameHeader from './GameHeader.jsx';
 import { focusQuestGame } from '../experience/focus.js';
 import { createGameLifecycle, destroyGame } from '../experience/gameLifecycle.js';
-import { QUEST_DIAGNOSTICS_BUILD, observeQuestGame, questCheckpoint } from '../experience/questDiagnostics.js';
+import { GATE_PROBE_BUILD, gateProbeIsUnranked } from '../experience/gateProbe.js';
+import { QUEST_DIAGNOSTICS_BUILD, QUEST_DIAGNOSTICS_BUILD as GATE_TRACE_BUILD, observeQuestGame, questCheckpoint } from '../experience/questDiagnostics.js';
 import { createQuestAudioContext, authorizeQuestAudio } from '../experience/audioContext.js';
 import { gameControls } from '../game/input/controlsState.js';
 import MobileRotatePrompt from './MobileRotatePrompt.jsx';
@@ -340,6 +341,9 @@ export default function GameContainer({ integrated = false, active = true, onRep
     lifecycleRef.current?.setManualPause(isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate', {
       withCodexAudio: !!currentPowerup,
     });
+    if (GATE_TRACE_BUILD && gamePhase === 'portal') {
+      questCheckpoint('gate:ui-ownership', { active, inView, hidden: document.hidden, effectiveActive: activeRef.current });
+    }
   }, [active, inView, isPauseMenuOpen, isHallOfFameOpen, currentPowerup, gamePhase]);
 
   useEffect(() => {
@@ -469,7 +473,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   }, []);
 
   const requestMobileFullscreen = useCallback(() => {
-    if (!mobileDeviceRef.current) {
+    if (!mobileDeviceRef.current || (GATE_PROBE_BUILD && gateProbeIsUnranked())) {
       return;
     }
 
@@ -567,6 +571,10 @@ export default function GameContainer({ integrated = false, active = true, onRep
       }
 
       pendingStartRef.current = false;
+      if (GATE_PROBE_BUILD && gateProbeIsUnranked()) {
+        runSessionRef.current = null;
+        return;
+      }
 
       try {
         const payload = await createHighScoreSession();

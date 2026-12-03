@@ -1,4 +1,5 @@
 import { ANIM_KEYS, SFX_KEYS, TEXTURE_KEYS, playSfx } from '../assets.js';
+import { QUEST_DIAGNOSTICS_BUILD as GATE_TRACE_BUILD, questCheckpoint, questDiagnosticsEnabled } from '../../experience/questDiagnostics.js';
 
 const BOSS_TUNING = {
   MAX_HP: 12,
@@ -382,17 +383,28 @@ export class DemonSamuraiBoss {
   }
 
   die(fromX) {
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:boss-death:before');
     this.defeated = true;
     this.active = false;
     this.state = 'dying';
     this.clearTimers();
     this.clearAttackHitbox();
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:combat-cleanup', {
+      timers: this.timers.size, hitboxEnabled: this.attackHitbox.body.enable, bossProjectiles: 0,
+    });
     this.faceDirection(fromX < this.sprite.x ? -1 : 1);
     this.sprite.body.setVelocity(0, 0);
     this.sprite.body.enable = false;
+    if (GATE_TRACE_BUILD && questDiagnosticsEnabled()) {
+      questCheckpoint('gate:boss-body-disabled');
+      this.sprite.once(`animationcomplete-${ANIM_KEYS.BOSS_DEATH}`, () => questCheckpoint('gate:boss-death-animation:complete'));
+      questCheckpoint('gate:boss-death-animation:before');
+    }
     this.sprite.play(ANIM_KEYS.BOSS_DEATH, true);
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:boss-death-animation:started');
     this.flash(0xffd166, 180);
     playSfx(this.scene, SFX_KEYS.PLAYER_HURT, { volume: 0.34, rate: 0.7, detune: -260 });
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:boss-death:after');
   }
 
   resetForRetry() {

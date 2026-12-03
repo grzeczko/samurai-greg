@@ -399,6 +399,9 @@ class AudioManager {
     }
 
     if (existing && !existing.pendingRemove) {
+      // Phaser sound destruction disconnects the Web Audio gain node. A live
+      // volume tween must release its target before that node is disconnected.
+      scene.tweens.killTweensOf(existing);
       existing.stop();
       existing.destroy();
       scene.__audioTracks[slot] = null;
@@ -471,11 +474,12 @@ class AudioManager {
   }
 
   fadeOutAndStop(scene, track, duration = 350, onComplete) {
-    if (!track || !track.isPlaying) {
+    if (!track || track.pendingRemove || !track.isPlaying) {
       onComplete?.();
       return;
     }
 
+    scene.tweens.killTweensOf(track);
     scene.tweens.add({
       targets: track,
       volume: 0,

@@ -18,7 +18,8 @@ import {
 import { createSectionSign } from '../ui/worldVisuals.js';
 import { audioManager } from '../audio/AudioManager.js';
 import { RunTimer } from '../timing/RunTimer.js';
-import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint, questDiagnosticsEnabled } from '../../experience/questDiagnostics.js';
+import { GATE_PROBE_BUILD, gateProbeConfig, queueGateProbeReveal, traceGateProgress } from '../../experience/gateProbe.js';
+import { QUEST_DIAGNOSTICS_BUILD, QUEST_DIAGNOSTICS_BUILD as GATE_TRACE_BUILD, questCheckpoint, questDiagnosticsEnabled } from '../../experience/questDiagnostics.js';
 
 const TILE_SIZE = 32;
 const WALL_FACE_VISUAL_EXTENSION = 4;
@@ -259,6 +260,10 @@ export class Level1 extends Phaser.Scene {
 
   create() {
     createGameAnimations(this);
+    if (GATE_PROBE_BUILD) this.gateProbe = gateProbeConfig();
+    if (GATE_TRACE_BUILD && questDiagnosticsEnabled()) {
+      this.gateCounts = { defeatCalls: 0, defeats: 0, portalCalls: 0, portals: 0, overlaps: 0, completions: 0 };
+    }
     if (QUEST_DIAGNOSTICS_BUILD) {
       this.diagnosticsEnabled = questDiagnosticsEnabled();
       this.diagnosticZone = null;
@@ -790,6 +795,7 @@ export class Level1 extends Phaser.Scene {
       .setDepth(29)
       .setAlpha(0);
 
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:prepare:before', { kind: 'geometry and text' });
     this.portal = this.add.circle(BOSS_ARENA.portalX, BOSS_ARENA.portalY, 42, 0xfacc15, 0.08).setDepth(13);
     this.portalCore = this.add.circle(BOSS_ARENA.portalX, BOSS_ARENA.portalY, 18, 0xfef3c7, 0.12).setDepth(14);
     this.portalLabel = this.add.text(BOSS_ARENA.portalX, BOSS_ARENA.portalY - 62, 'GOLDEN RESUME', {
@@ -800,6 +806,10 @@ export class Level1 extends Phaser.Scene {
       stroke: '#3f2602',
       strokeThickness: 4,
     }).setOrigin(0.5).setDepth(32).setAlpha(0);
+
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:prepare:after', {
+      kind: 'two arcs and one pre-created text object', texture: this.portalLabel.texture.key,
+    });
 
     this.boss = new DemonSamuraiBoss(this, BOSS_ARENA.bossX, BOSS_ARENA.bossY, {
       leftBound: BOSS_ARENA.leftBound,
@@ -845,6 +855,11 @@ export class Level1 extends Phaser.Scene {
     this.runTimer.startRun();
     this.runTimer.resumeRun('objective_screen');
     this.updateHud('Collect the career powerups.');
+    if (GATE_PROBE_BUILD && this.gateProbe?.checkpoint && this.currentCheckpoint.id === 'start') {
+      this.isBossArenaReady = true;
+      this.player.resetToPosition(BOSS_ARENA.checkpointX, BOSS_ARENA.checkpointY);
+      this.onBossArenaEntered();
+    }
   }
 
   pauseForPowerupCard() {
@@ -1869,6 +1884,7 @@ export class Level1 extends Phaser.Scene {
     }
 
     if (cachedTrack && !cachedTrack.pendingRemove) {
+      this.tweens.killTweensOf(cachedTrack);
       cachedTrack.stop(); cachedTrack.destroy();
     }
     this.sound.stopByKey(SFX_KEYS.GAME_BGM);
@@ -1989,6 +2005,17 @@ export class Level1 extends Phaser.Scene {
       }
       this.cameras.main.startFollow(this.player.getSprite());
       this.updateHud(retry ? 'Face the Gatekeeper again.' : 'Defeat the Gatekeeper.');
+      if (GATE_PROBE_BUILD && this.gateProbe?.checkpoint) {
+        const boss = this.boss.getSprite();
+        const playerX = boss.x - 52;
+        this.player.resetToPosition(playerX, boss.y);
+        this.player.facingDirection = 1;
+        this.boss.hp = 1;
+        this.isPlayerInvulnerable = true;
+        this.updateBossHealthBar();
+        this.updateHud('Diagnostic checkpoint. Strike once.');
+        questCheckpoint('gate:probe-final-hit-ready', { checkpoint: this.gateProbe.checkpoint, variant: this.gateProbe.variant });
+      }
       if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('boss-combat', { retry });
     });
   }
@@ -2225,6 +2252,10 @@ export class Level1 extends Phaser.Scene {
   }
 
   onBossDefeated() {
+    if (GATE_TRACE_BUILD && this.gateCounts) {
+      this.gateCounts.defeatCalls++;
+      questCheckpoint('gate:defeat-handler:before', { alreadyDefeated: this.isBossDefeated });
+    }
     if (this.isBossDefeated) {
       return;
     }
@@ -2233,6 +2264,7 @@ export class Level1 extends Phaser.Scene {
 
     gameControls.resetTouch();
     this.isBossDefeated = true;
+    if (GATE_TRACE_BUILD && this.gateCounts) this.gateCounts.defeats++;
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('boss-defeated');
     this.isBossEncounterStarted = false;
     this.isBossIntroPlaying = false;
@@ -2248,11 +2280,15 @@ export class Level1 extends Phaser.Scene {
       this.cameras.main.shake(520, 0.008);
     }
 
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:boss-music-fade:before');
     if (this.gameMusic) {
-      audioManager.fadeOutAndStop(this, this.gameMusic, 900, () => {
-        this.gameMusic = null;
+      const track = this.gameMusic;
+      audioManager.fadeOutAndStop(this, track, 900, () => {
+        if (this.gameMusic === track) this.gameMusic = null;
+        if (GATE_TRACE_BUILD) questCheckpoint('gate:boss-music-fade:complete');
       });
     }
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:boss-music-fade:after');
 
     eventBridge.emit('quest:boss-defeated', {
       completion_time_ms: this.completionTimeMs,
@@ -2263,20 +2299,30 @@ export class Level1 extends Phaser.Scene {
       score: this.score,
     });
 
-    if (mobileGameplayDevice) {
-      playSfx(this, SFX_KEYS.PORTAL, { volume: 0.55, rate: 0.7, detune: -260 });
+    const reveal = () => {
+      if (GATE_TRACE_BUILD) questCheckpoint('gate:victory-cue:before');
+      if (!GATE_PROBE_BUILD || this.gateProbe?.variant !== 'no-victory-audio') {
+        playSfx(this, SFX_KEYS.PORTAL, { volume: 0.55, rate: 0.7, detune: -260 });
+      }
+      if (GATE_TRACE_BUILD) questCheckpoint('gate:victory-cue:after');
       this.openPortal();
-      return;
+    };
+    if (GATE_PROBE_BUILD && this.gateProbe?.checkpoint === 'before-gate') {
+      queueGateProbeReveal(() => {
+        if (this.sys.isActive() && this.isBossDefeated && !this.isPortalOpen) reveal();
+      });
+    } else if (mobileGameplayDevice) {
+      reveal();
+    } else {
+      this.time.delayedCall(1000, () => this.createGoldenResumeGlow(BOSS_ARENA.bossX, BOSS_ARENA.bossY));
+      this.time.delayedCall(1600, reveal);
     }
-
-    this.time.delayedCall(1000, () => this.createGoldenResumeGlow(BOSS_ARENA.bossX, BOSS_ARENA.bossY));
-    this.time.delayedCall(1600, () => {
-      playSfx(this, SFX_KEYS.PORTAL, { volume: 0.55, rate: 0.7, detune: -260 });
-      this.openPortal();
-    });
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:defeat-handler:after');
   }
 
   createGoldenResumeGlow(x, y) {
+    if (GATE_PROBE_BUILD && ['quiet-effects', 'minimal'].includes(this.gateProbe?.variant)) return;
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:desktop-glow:before');
     const glow = this.add.circle(x, y - 42, 20, 0xfacc15, 0.64).setDepth(34);
     const ring = this.add.circle(x, y - 42, 42, 0xfef3c7, 0.18).setDepth(33);
 
@@ -2306,24 +2352,34 @@ export class Level1 extends Phaser.Scene {
         onComplete: () => spark.destroy(),
       });
     }
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:desktop-glow:after', { transientShapes: 20, emittersCreated: 0 });
   }
 
   openPortal() {
+    if (GATE_TRACE_BUILD && this.gateCounts) {
+      this.gateCounts.portalCalls++;
+      questCheckpoint('gate:activate:before', { alreadyOpen: this.isPortalOpen });
+    }
     if (this.isPortalOpen) {
       return;
     }
 
     gameControls.resetTouch();
     this.isPortalOpen = true;
+    if (GATE_TRACE_BUILD && this.gateCounts) this.gateCounts.portals++;
 
     const portalX = BOSS_ARENA.portalX;
     const portalY = BOSS_ARENA.portalY;
 
+    const variant = GATE_PROBE_BUILD ? this.gateProbe?.variant : null;
+    const minimal = variant === 'minimal';
+    const staticEffects = variant === 'quiet-effects' || minimal;
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:style:before', { variant });
     this.portal
       .setPosition(portalX, portalY)
       .setDepth(30)
       .setFillStyle(0xfacc15, 0.72)
-      .setStrokeStyle(5, 0xfef3c7, 0.95)
+      .setStrokeStyle(minimal ? 0 : 5, 0xfef3c7, 0.95)
       .setScale(1);
     this.portalCore
       .setPosition(portalX, portalY)
@@ -2332,36 +2388,51 @@ export class Level1 extends Phaser.Scene {
       .setScale(1);
     this.portalLabel
       .setPosition(portalX, portalY - 62)
-      .setAlpha(0);
-
+      .setAlpha(staticEffects ? 1 : 0);
+    if (minimal) {
+      this.portalCore.setVisible(false);
+      this.portalLabel.setVisible(false);
+    }
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:style:after', { runtimeTextureGeneration: false, emittersCreated: 0 });
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:static-body:before');
     this.physics.add.existing(this.portal, true);
     this.portal.body.setCircle(42);
 
-    this.tweens.add({
-      targets: this.portal,
-      scale: 1.12,
-      alpha: 0.85,
-      duration: 650,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.inOut',
-    });
-    this.tweens.add({
-      targets: this.portalCore,
-      scale: 1.22,
-      alpha: 0.96,
-      duration: 520,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.inOut',
-    });
-    this.tweens.add({
-      targets: this.portalLabel,
-      alpha: 1,
-      y: portalY - 68,
-      duration: 420,
-      ease: 'Cubic.out',
-    });
+    if (GATE_TRACE_BUILD) {
+      questCheckpoint('gate:static-body:after');
+      questCheckpoint('gate:animation:before');
+    }
+    if (!staticEffects) {
+      this.tweens.add({
+        targets: this.portal,
+        scale: 1.12,
+        alpha: 0.85,
+        duration: 650,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.inOut',
+      });
+      this.tweens.add({
+        targets: this.portalCore,
+        scale: 1.22,
+        alpha: 0.96,
+        duration: 520,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.inOut',
+      });
+      this.tweens.add({
+        targets: this.portalLabel,
+        alpha: 1,
+        y: portalY - 68,
+        duration: 420,
+        ease: 'Cubic.out',
+      });
+    }
+    if (GATE_TRACE_BUILD) {
+      questCheckpoint('gate:animation:after', { tweenCount: staticEffects ? 0 : 3 });
+      questCheckpoint('gate:overlap:before');
+    }
 
     this.physics.add.overlap(
       this.player.getSprite(),
@@ -2371,9 +2442,17 @@ export class Level1 extends Phaser.Scene {
       this
     );
 
-    playSfx(this, SFX_KEYS.PORTAL, { volume: 0.42 });
+    if (GATE_TRACE_BUILD && this.gateCounts) {
+      this.gateCounts.overlaps++;
+      questCheckpoint('gate:overlap:after');
+      traceGateProgress(this);
+    }
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:activation-cue:before');
+    if (!GATE_PROBE_BUILD || variant !== 'no-victory-audio') playSfx(this, SFX_KEYS.PORTAL, { volume: 0.42 });
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:activation-cue:after');
     this.updateHud('Enter the Golden Resume portal.');
     eventBridge.emit('quest:portal-open');
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:activate:after');
   }
 
   onPortalEntered() {
@@ -2381,6 +2460,7 @@ export class Level1 extends Phaser.Scene {
       return;
     }
 
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:portal-entered');
     this.completeQuest();
   }
 
@@ -2391,12 +2471,14 @@ export class Level1 extends Phaser.Scene {
 
     gameControls.resetTouch();
     this.isQuestComplete = true;
+    if (GATE_TRACE_BUILD && this.gateCounts) this.gateCounts.completions++;
     this.isGameActive = false;
     this.runTimer.pauseRun('completion_screen');
     this.player.getSprite().body.setVelocity(0, 0);
     this.physics.pause();
     playSfx(this, SFX_KEYS.PORTAL, { volume: 0.5 });
     this.updateHud('Resume Quest Complete!');
+    if (GATE_TRACE_BUILD) questCheckpoint('gate:completion');
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('game-complete');
 
     eventBridge.emit('quest:complete', {

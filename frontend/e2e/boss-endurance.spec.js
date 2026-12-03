@@ -114,12 +114,40 @@ async function fight(page, mobile, { retry = false } = {}) {
     await page.waitForFunction(hp => window.__testGame.scene.keys.Level1?.boss?.hp === hp - 1, hp, { timeout: 5000 });
   }
   await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isPortalOpen);
-  await page.evaluate(() => {
+  const postBossCheckpoints = ['gate:first-post-render', 'gate:first-next-game-step', 'gate:first-next-physics-step'];
+  await page.waitForFunction(names => {
+    const entries = window.questDiagnostics.read().current;
+    const reveal = entries.findLast(entry => entry.checkpoint === 'gate:activate:before');
+    return reveal && names.every(name => entries.some(entry => entry.sequence > reveal.sequence && entry.checkpoint === name));
+  }, postBossCheckpoints);
+  const gate = await checkpoint(page);
+  const approachX = await page.evaluate(() => {
     const scene = window.__testGame.scene.keys.Level1;
-    scene.player.getSprite().body.reset(scene.portal.x, scene.portal.y);
+    const x = scene.portal.x - 130;
+    scene.player.getSprite().body.reset(x, scene.portal.y);
+    return x;
   });
-  await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toBeVisible();
-  return { before, combat, sustained, complete: await checkpoint(page) };
+  const completed = page.getByRole('heading', { name: 'Resume Quest Complete' });
+  if (mobile) {
+    const move = page.getByRole('button', { name: 'Move right', exact: true });
+    await move.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 1 });
+    await expect(completed).toBeVisible();
+  } else {
+    await page.locator('#quest-game').focus();
+    await page.keyboard.down('ArrowRight');
+    try {
+      await expect(completed).toBeVisible();
+    } finally {
+      await page.keyboard.up('ArrowRight');
+    }
+  }
+  const finish = await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    return { counts: scene.gateCounts, x: scene.player.getSprite().x };
+  });
+  expect(finish.x).toBeGreaterThan(approachX + 20);
+  expect(finish.counts).toEqual({ defeatCalls: 1, defeats: 1, portalCalls: 1, portals: 1, overlaps: 1, completions: 1 });
+  return { before, combat, sustained, gate, complete: await checkpoint(page) };
 }
 
 for (const path of ['direct', 'cinematic', 'tablet']) {
