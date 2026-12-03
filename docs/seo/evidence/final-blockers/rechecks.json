@@ -1,0 +1,297 @@
+{
+  "reviewed_candidate": "5a20326de9e8324e0597dd8ca873f2b426b1c3a3",
+  "runtime": "e8353abfe7e913d6f7e521b6175be97fb95671ad",
+  "previous_branch_tip": "45e1ace46f19b53705e4f2624b591b703c2b6de5",
+  "production_artifact_comparison": "Byte-for-byte identical to the approved fullscreen build.",
+  "production_build_checks": {
+    "passed": 13
+  },
+  "unit_checks": {
+    "vitest_passed": 63,
+    "laravel_passed": 19,
+    "laravel_assertions": 184
+  },
+  "targeted_browser_checks": {
+    "sword-tests": [
+      {
+        "test": "Chapter VII draw can be cancelled and restores the sword action and chapter controls",
+        "project": "chromium",
+        "status": "passed",
+        "duration_ms": 5458
+      },
+      {
+        "test": "Chapter VII fits the blade, reflection and slash after changing stage dimensions",
+        "project": "chromium",
+        "status": "passed",
+        "duration_ms": 4846
+      },
+      {
+        "test": "Chapter VII draw can be cancelled and restores the sword action and chapter controls",
+        "project": "webkit",
+        "status": "passed",
+        "duration_ms": 6054
+      },
+      {
+        "test": "Chapter VII fits the blade, reflection and slash after changing stage dimensions",
+        "project": "webkit",
+        "status": "passed",
+        "duration_ms": 5056
+      },
+      {
+        "test": "Chapter VII draw can be cancelled and restores the sword action and chapter controls",
+        "project": "firefox",
+        "status": "passed",
+        "duration_ms": 6595
+      },
+      {
+        "test": "Chapter VII fits the blade, reflection and slash after changing stage dimensions",
+        "project": "firefox",
+        "status": "passed",
+        "duration_ms": 9701
+      },
+      {
+        "test": "Chapter VII draw can be cancelled and restores the sword action and chapter controls",
+        "project": "mobile-webkit",
+        "status": "passed",
+        "duration_ms": 3220
+      },
+      {
+        "test": "Chapter VII fits the blade, reflection and slash after changing stage dimensions",
+        "project": "mobile-webkit",
+        "status": "passed",
+        "duration_ms": 3459
+      },
+      {
+        "test": "Chapter VII draw can be cancelled and restores the sword action and chapter controls",
+        "project": "mobile-chromium",
+        "status": "passed",
+        "duration_ms": 4088
+      },
+      {
+        "test": "Chapter VII fits the blade, reflection and slash after changing stage dimensions",
+        "project": "mobile-chromium",
+        "status": "passed",
+        "duration_ms": 3888
+      }
+    ],
+    "audio": [
+      {
+        "test": "the katana sound plays on the forward strike and stays silent while muted or rewinding",
+        "project": "firefox",
+        "status": "passed",
+        "duration_ms": 13426
+      },
+      {
+        "test": "the draw ends at the final tip pass, ducks the music, and stops on interruption",
+        "project": "firefox",
+        "status": "passed",
+        "duration_ms": 15057
+      },
+      {
+        "test": "the katana sound plays on the forward strike and stays silent while muted or rewinding",
+        "project": "mobile-webkit",
+        "status": "passed",
+        "duration_ms": 12266
+      },
+      {
+        "test": "the draw ends at the final tip pass, ducks the music, and stops on interruption",
+        "project": "mobile-webkit",
+        "status": "passed",
+        "duration_ms": 13820
+      }
+    ],
+    "safe-area": [
+      {
+        "test": "desktop opening copy stays clear of the Samurai at effective desktop sizes and DPRs",
+        "project": "chromium",
+        "status": "passed",
+        "duration_ms": 45618
+      },
+      {
+        "test": "desktop opening copy stays clear of the Samurai at effective desktop sizes and DPRs",
+        "project": "webkit",
+        "status": "passed",
+        "duration_ms": 33712
+      }
+    ],
+    "fallback": [
+      {
+        "test": "artwork context loss restores DOM and resumes textured drawing after recovery",
+        "project": "chromium",
+        "status": "passed",
+        "duration_ms": 1232,
+        "environment": [
+          {
+            "type": "environment",
+            "description": "Offscreen WebGL unavailable; verified automatic DOM fallback"
+          }
+        ]
+      },
+      {
+        "test": "DOM artwork renders when the offscreen WebGL context is unavailable",
+        "project": "chromium",
+        "status": "passed",
+        "duration_ms": 932
+      }
+    ],
+    "hardware": [
+      {
+        "test": "artwork context loss restores DOM and resumes textured drawing after recovery",
+        "project": "chromium-webgl",
+        "status": "passed",
+        "duration_ms": 2994
+      },
+      {
+        "test": "Phaser context loss pauses simulation and resumes only after rendering is restored",
+        "project": "chromium-webgl",
+        "status": "passed",
+        "duration_ms": 4156
+      },
+      {
+        "test": "context loss recovers and no-WebGL uses the canvas cloak fallback",
+        "project": "chromium-webgl",
+        "status": "passed",
+        "duration_ms": 3272
+      }
+    ],
+    "software-compact": [
+      {
+        "test": "artwork context loss restores DOM and resumes textured drawing after recovery",
+        "project": "chromium-webgl",
+        "status": "passed",
+        "duration_ms": 29984
+      },
+      {
+        "test": "Phaser context loss pauses simulation and resumes only after rendering is restored",
+        "project": "chromium-webgl",
+        "status": "passed",
+        "duration_ms": 11057
+      },
+      {
+        "test": "context loss recovers and no-WebGL uses the canvas cloak fallback",
+        "project": "chromium-webgl",
+        "status": "passed",
+        "duration_ms": 14577
+      }
+    ],
+    "software-full": [
+      {
+        "test": "artwork context loss restores DOM and resumes textured drawing after recovery",
+        "project": "chromium-webgl",
+        "status": "failed",
+        "duration_ms": 43680,
+        "error": "Error: page.waitForFunction: Target crashed ",
+        "location": {
+          "file": "frontend/e2e/artwork.spec.js",
+          "column": 14,
+          "line": 49
+        }
+      },
+      {
+        "test": "Phaser context loss pauses simulation and resumes only after rendering is restored",
+        "project": "chromium-webgl",
+        "status": "passed",
+        "duration_ms": 16435
+      },
+      {
+        "test": "context loss recovers and no-WebGL uses the canvas cloak fallback",
+        "project": "chromium-webgl",
+        "status": "passed",
+        "duration_ms": 37809
+      }
+    ],
+    "software-full-artwork-confirmation": [
+      {
+        "test": "artwork context loss restores DOM and resumes textured drawing after recovery",
+        "project": "chromium-webgl",
+        "status": "failed",
+        "duration_ms": 37919,
+        "error": "Error: page.waitForFunction: Target crashed ",
+        "location": {
+          "file": "frontend/e2e/artwork.spec.js",
+          "column": 14,
+          "line": 49
+        }
+      }
+    ]
+  },
+  "lighthouse": {
+    "contact-1": {
+      "version": "13.7.0",
+      "seo": 100,
+      "lcp_ms": 901,
+      "cls": 0.0007
+    },
+    "hall-of-fame-1": {
+      "version": "13.7.0",
+      "seo": 100,
+      "lcp_ms": 1953,
+      "cls": 0
+    },
+    "hall-of-fame-2": {
+      "version": "13.7.0",
+      "seo": 100,
+      "lcp_ms": 1952,
+      "cls": 0
+    },
+    "hall-of-fame-3": {
+      "version": "13.7.0",
+      "seo": 100,
+      "lcp_ms": 1953,
+      "cls": 0
+    },
+    "press-1": {
+      "version": "13.7.0",
+      "seo": 100,
+      "lcp_ms": 1909,
+      "cls": 0
+    },
+    "resume-1": {
+      "version": "13.7.0",
+      "seo": 100,
+      "lcp_ms": 902,
+      "cls": 0.075
+    },
+    "root-1": {
+      "version": "13.7.0",
+      "seo": 100,
+      "lcp_ms": 3588,
+      "cls": 0.0009
+    }
+  },
+  "redirects": {
+    "paths_checked": [
+      "/",
+      "/resume?qa=release%20check&keep=1"
+    ],
+    "http://rzeczko.com": {
+      "first_status": 200,
+      "final_status": 200,
+      "redirect_count": 0
+    },
+    "http://www.rzeczko.com": {
+      "first_status": 301,
+      "final_status": 200,
+      "redirect_count": 1,
+      "location_origin": "https://rzeczko.com"
+    },
+    "https://www.rzeczko.com": {
+      "first_status": 301,
+      "final_status": 200,
+      "redirect_count": 1,
+      "location_origin": "https://rzeczko.com"
+    },
+    "https://rzeczko.com": {
+      "first_status": 200,
+      "final_status": 200,
+      "redirect_count": 0
+    }
+  },
+  "private_ranked_candidate": {
+    "index_sha256": "3957981a01d5bee94f7cfcfc5b49875d84a99ec5e37352cc21354417667bcf7b",
+    "isolated_migrations": 7,
+    "ranked_rows": 0,
+    "run_sessions": 0,
+    "physical_ranked_run": "Deferred by founder"
+  }
+}
