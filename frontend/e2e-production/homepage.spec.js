@@ -51,9 +51,10 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   await expect(page).toHaveURL(/\/resume$/);
   await page.reload();
   await expect(page).toHaveTitle(`Gregory Rzeczko Résumé | ${professionalTitle}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('GREGORY W. RZECZKO');
-  await expect(page.locator('.resume-summary')).toContainText(professionalTitle);
-  await expect(page.locator('.resume-action-bar').getByRole('link', { name: 'Contact Me', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gregory W. Rzeczko');
+  await expect(page.getByRole('region', { name: 'Professional Summary' })).toContainText(professionalTitle);
+  await expect(page.getByRole('main').getByRole('link', { name: /Back to Resume Quest|Contact Me/ })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Résumé downloads' }).getByRole('link')).toHaveCount(2);
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com/resume');
   await page.goto('/contact');
   await expect(page.getByRole('heading', { name: 'Contact Gregory', level: 1 })).toBeVisible();

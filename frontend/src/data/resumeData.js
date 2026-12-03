@@ -8,7 +8,7 @@ export const resumeLinks = {
 };
 
 export const resumeData = {
-  name: 'GREGORY W. RZECZKO',
+  name: 'Gregory W. Rzeczko',
   contactRows: [
     [
       { text: 'East Nashville, Nashville, TN' },
@@ -24,28 +24,29 @@ export const resumeData = {
   coreTechnologies: [
     {
       label: 'Cloud & Architecture',
-      value: 'AWS, Azure, GCP, Docker, CI/CD, Distributed Systems, Microservices',
+      technologies: ['AWS', 'Azure', 'GCP', 'Docker', 'CI/CD', 'Distributed Systems', 'Microservices'],
     },
     {
       label: 'Frontend',
-      value: 'React, Next.js, JavaScript (ES6+), TypeScript, Angular, Vue, HTML5, CSS3, SASS, Tailwind',
+      technologies: ['React', 'Next.js', 'JavaScript (ES6+)', 'TypeScript', 'Angular', 'Vue', 'HTML5', 'CSS3', 'SASS', 'Tailwind'],
     },
     {
       label: 'Backend, Data & AI',
-      value: 'Python, PHP (Laravel, Symfony), Ruby on Rails, Node.js, C#, Java, OpenAI, Machine Learning, Data Science, Tableau',
+      technologies: ['Python', 'PHP (Laravel, Symfony)', 'Ruby on Rails', 'Node.js', 'C#', 'Java', 'OpenAI', 'Machine Learning', 'Data Science', 'Tableau'],
     },
     {
       label: 'CMS & Web Platforms',
-      value: 'WordPress, Adobe Experience Manager (AEM), Custom CMS Development, REST APIs, Ecommerce Platforms',
+      technologies: ['WordPress', 'Adobe Experience Manager (AEM)', 'Custom CMS Development', 'REST APIs', 'Ecommerce Platforms'],
     },
     {
       label: 'Security, Databases & Testing',
-      value: 'OAuth 2.0, OIDC, Azure AD, AWS Cognito, Secure API Design, MySQL, PostgreSQL, SQL Server, MongoDB, Doctrine, Eloquent, Git, Docker, PHPUnit, Jest',
+      technologies: ['OAuth 2.0', 'OIDC', 'Azure AD', 'AWS Cognito', 'Secure API Design', 'MySQL', 'PostgreSQL', 'SQL Server', 'MongoDB', 'Doctrine', 'Eloquent', 'Git', 'Docker', 'PHPUnit', 'Jest'],
     },
   ],
   professionalExperience: [
     {
-      company: 'DELOITTE – Nashville, TN',
+      company: 'Deloitte',
+      location: 'Nashville, TN',
       title: 'Senior Software Architect',
       website: 'www.deloitte.com',
       dates: 'Apr 2023 – Present',
@@ -63,7 +64,8 @@ export const resumeData = {
       ],
     },
     {
-      company: 'MUSIC BATTLE X (MBX) / THE MUSIC HUTCH - Nashville, TN',
+      company: 'Music Battle X (MBX) / The Music Hutch',
+      location: 'Nashville, TN',
       title: 'Senior Software Architect / Founder / Creative Director',
       website: 'www.musicbattlex.com • www.themusichutch.com',
       dates: 'Aug 2025 - Present',
@@ -82,7 +84,8 @@ export const resumeData = {
       ],
     },
     {
-      company: 'THE MADISON SQUARE GARDEN COMPANY – New York, NY',
+      company: 'The Madison Square Garden Company',
+      location: 'New York, NY',
       title: 'Lead Engineer',
       website: 'www.msg.com',
       dates: 'Apr 2019 – Apr 2022',
@@ -100,7 +103,8 @@ export const resumeData = {
   ],
   earlierExperience: [
     {
-      company: 'WEST ELM – Brooklyn, NY',
+      company: 'West Elm',
+      location: 'Brooklyn, NY',
       title: 'Senior Software Engineer',
       website: 'www.westelm.com',
       dates: 'Jun 2018 – Mar 2019',
@@ -114,7 +118,8 @@ export const resumeData = {
       ],
     },
     {
-      company: 'DDB HEALTH – New York, NY',
+      company: 'DDB Health',
+      location: 'New York, NY',
       title: 'Front-End Developer',
       website: 'www.ddbhealth.com',
       dates: 'Sep 2017 – Mar 2018',
@@ -125,7 +130,8 @@ export const resumeData = {
       ],
     },
     {
-      company: 'HIGH 5 GAMES – New York, NY',
+      company: 'High 5 Games',
+      location: 'New York, NY',
       title: 'Senior PHP Developer (Full Stack)',
       website: 'www.high5games.com',
       dates: 'Aug 2016 – Feb 2017',
@@ -156,11 +162,15 @@ export const resumeData = {
   ],
   education: [
     {
-      title: 'General Assembly (NYC) – Data Science / Machine Learning   |   Dec 2019 – Mar 2020',
+      institution: 'General Assembly (NYC)',
+      program: 'Data Science / Machine Learning',
+      dates: 'Dec 2019 – Mar 2020',
       detail: 'Python, K-means, Regression Models, Decision Trees, Random Forests, Neural Networks',
     },
     {
-      title: 'Central Connecticut State University   |   Computer Science Major, Math Minor (2000–2005)',
+      institution: 'Central Connecticut State University',
+      program: 'Computer Science Major, Math Minor',
+      dates: '2000–2005',
     },
   ],
   selectedAchievements: [

@@ -18,10 +18,8 @@ const variants = {
     contact: `${baseButtonClasses} min-h-12 w-full min-w-[11.5rem] border border-amber-200/32 bg-[#0d1118]/78 text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_12px_28px_rgba(0,0,0,0.22)] hover:-translate-y-0.5 hover:border-amber-200/62 hover:bg-[#171a24]/90 hover:text-white focus-visible:outline-amber-300 sm:w-auto`,
   },
   resume: {
-    wrap: 'flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end',
-    link: `${baseButtonClasses} min-h-10 border border-amber-200/20 bg-[linear-gradient(180deg,rgba(20,18,16,0.82),rgba(12,14,20,0.9))] text-stone-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_10px_24px_rgba(0,0,0,0.22)] hover:border-amber-200/45 hover:bg-[linear-gradient(180deg,rgba(34,28,20,0.9),rgba(18,20,28,0.94))] hover:text-white focus-visible:outline-amber-300`,
-    view: `${baseButtonClasses} min-h-10 border border-amber-200/28 bg-[linear-gradient(135deg,rgba(255,226,154,0.96),rgba(245,158,11,0.9)_52%,rgba(180,83,9,0.84))] text-[#1d1109] shadow-[0_12px_28px_rgba(180,83,9,0.2),0_0_22px_rgba(251,191,36,0.12)] hover:brightness-105 focus-visible:outline-amber-300`,
-    contact: `${baseButtonClasses} min-h-10 border border-amber-200/24 bg-[linear-gradient(180deg,rgba(19,19,21,0.78),rgba(10,12,18,0.9))] text-amber-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_10px_24px_rgba(0,0,0,0.22)] hover:border-amber-200/55 hover:bg-[linear-gradient(180deg,rgba(29,25,21,0.88),rgba(14,16,22,0.94))] hover:text-white focus-visible:outline-amber-300`,
+    wrap: 'folio-downloads',
+    link: 'folio-download',
   },
 };
 
@@ -55,28 +53,20 @@ export default function ResumeDownloadButtons({
           Contact Me
         </Link>
       )}
-      <a
-        href={RESUME_FILES.pdf.href}
-        download={RESUME_FILES.pdf.filename}
-        className={styles.link}
-        onPointerEnter={onActionHover}
-        onFocus={onActionHover}
-        onClick={onActionPress}
-      >
-        <Download size={17} aria-hidden="true" />
-        {RESUME_FILES.pdf.label}
-      </a>
-      <a
-        href={RESUME_FILES.docx.href}
-        download={RESUME_FILES.docx.filename}
-        className={styles.link}
-        onPointerEnter={onActionHover}
-        onFocus={onActionHover}
-        onClick={onActionPress}
-      >
-        <Download size={17} aria-hidden="true" />
-        {RESUME_FILES.docx.label}
-      </a>
+      {Object.entries(RESUME_FILES).map(([format, file]) => (
+        <a
+          key={format}
+          href={file.href}
+          download={file.filename}
+          className={styles.link}
+          onPointerEnter={onActionHover}
+          onFocus={onActionHover}
+          onClick={onActionPress}
+        >
+          <Download size={17} aria-hidden="true" />
+          {variant === 'resume' ? `Download ${format.toUpperCase()} Résumé` : file.label}
+        </a>
+      ))}
     </div>
   );
 }
