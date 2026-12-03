@@ -38,8 +38,8 @@ async function instrument(page) {
 
 async function open(page) {
   await page.goto('/');
-  await expect(audioButton(page)).toBeVisible();
   await page.waitForFunction(() => window.__testIntro?.getState().ready);
+  await expect(audioButton(page)).toBeVisible();
 }
 
 test('starts silent, crossfades the native loops across Darkness Falls, and releases media on handoff', async ({ page, isMobile }) => {
@@ -99,6 +99,13 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
   await primary.getByRole('button', { name: /Play Game/ }).click();
   await expect(control).toHaveCount(0);
   await expect.poll(async () => (await mediaState(page)).every(audio => audio.paused)).toBe(true);
+  if (isMobile) {
+    const rotate = page.getByRole('dialog', { name: /rotate your device/i });
+    await expect(rotate).toBeVisible();
+    const { width, height } = page.viewportSize();
+    await page.setViewportSize({ width: height, height: width });
+    await expect(rotate).toBeHidden();
+  }
   await (await primaryDestination(page, 'Résumé')).click();
   await expect.poll(async () => (await mediaState(page)).every(audio => audio.src === '')).toBe(true);
 });

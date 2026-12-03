@@ -1,3 +1,5 @@
+import { mobileArtworkUrl } from './mobileOpening.js';
+
 // Prepare incoming artwork shortly before its first visible use. Keep both
 // groups during fades, then drop image references as the story moves on.
 const ranges = {
@@ -66,12 +68,11 @@ export function createMobileArtwork() {
     includes(layerId) {
       return !omittedLayers.has(layerId);
     },
-    add(img, src, [, , width, height]) {
+    add(img, src, box) {
       const name = src.split('/').at(-1);
       const phase = name === 's5_01_sunset_sky.webp' ? 'sunset' : name.split('_')[0];
       const group = groups.get(phase) ?? { images: [], active: false };
-      const mobileSrc = width * height >= 1_000_000 ? '/parallax/mobile/' + name : src;
-      group.images.push({ img, src: mobileSrc });
+      group.images.push({ img, src: mobileArtworkUrl(src, box) });
       groups.set(phase, group);
     },
     prepare(target, previous) {

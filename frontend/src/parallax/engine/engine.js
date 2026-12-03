@@ -637,10 +637,12 @@ export function createParallaxEngine(root, options = {}) {
 
   function finishLoading() {
     if (destroyed || readyDone) return; readyDone = true;
-    later(() => {
+    const reveal = () => {
       $("loader").classList.add("done");
       root.classList.remove("loading");
-    }, 300);
+    };
+    if (mobileArtwork) reveal();
+    else later(reveal, 300);
     pending.lazy.forEach(([im, src]) => im.src = src);
     options.onReady?.();
   }

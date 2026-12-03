@@ -139,5 +139,5 @@ test('Play Game opens the quest from the professional pages', async ({ page }) =
   await page.goto('/resume');
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Play Game' }).click();
   await expect(page).toHaveURL(url => url.pathname === '/');
-  await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
+  await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible({ timeout: 15_000 });
 });

@@ -1,226 +1,192 @@
-import { PROFESSIONAL_TITLE } from './components/gameHeaderCopy.js';
+import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from './components/gameHeaderCopy.js';
 import { pressPage } from './data/pressPage.js';
 import { resumeData, resumeLinks } from './data/resumeData.js';
 
 const SITE_URL = resumeLinks.interactiveResume;
-const DEFAULT_IMAGE = {
-  url: `${SITE_URL}/samurai-greg-social.jpg`,
-  alt: 'Samurai Greg and the illuminated Golden Résumé beside Gregory W. Rzeczko’s name and professional title',
-};
-const IMAGE_WIDTH = '1200';
-const IMAGE_HEIGHT = '630';
-const DEFAULT_TITLE = 'Samurai Greg — The Quest for the Golden Résumé';
-const DEFAULT_DESCRIPTION = `An interactive résumé and cinematic adventure showcasing ${resumeData.name}, ${PROFESSIONAL_TITLE}.`;
+const personId = `${SITE_URL}/#person`;
+const websiteId = `${SITE_URL}/#website`;
 
-const routeMeta = {
+const image = (filename, alt) => ({ url: `${SITE_URL}/${filename}.jpg`, alt });
+const homepageImage = image('samurai-greg-social',
+  'Samurai Greg and the illuminated Golden Résumé beside Gregory W. Rzeczko’s name and professional title');
+
+export const routes = {
   '/': {
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-    path: '/',
+    title: `Gregory Rzeczko — ${PROFESSIONAL_TITLE}`,
+    description: 'Meet Gregory Rzeczko, a principal software architect and engineer in Nashville. Read his professional résumé or explore his career in the Samurai Greg browser game.',
+    heading: 'Samurai Greg and the Quest for the Golden Résumé',
     type: 'website',
-    keywords: [
-      'interactive resume',
-      'playable portfolio',
-      'software engineer portfolio',
-      'React Phaser portfolio',
-      'gamified resume',
-      'Phaser game portfolio',
-      'interactive developer portfolio',
-      'creative software engineer portfolio',
-      'React Laravel portfolio',
-      'Samurai Greg',
-      'samurai resume game'
-    ]
+    lastModified: '2026-12-02',
   },
   '/home': {
-    title: 'Gregory Rzeczko | Software Engineer Portfolio Gateway',
-    description: 'Entry point to Samurai Greg, an interactive software engineer portfolio experience built with React, Phaser, and Laravel.',
-    path: '/home',
-    type: 'website'
+    title: 'Gregory Rzeczko — Portfolio Gateway',
+    description: 'Enter Samurai Greg, Gregory Rzeczko’s interactive software engineering portfolio and résumé game.',
+    heading: GAME_HEADER_COPY.identity,
+    type: 'website',
+    noindex: true,
   },
   '/resume': {
     title: `${resumeData.name} — Professional Résumé`,
-    description: `Résumé of ${resumeData.name}, ${PROFESSIONAL_TITLE}, with React, Laravel, cloud, AI, and full-stack delivery experience.`,
-    path: '/resume',
+    description: 'Explore Gregory W. Rzeczko’s experience in enterprise software architecture, full-stack engineering, AWS, Azure, AI integrations and Model Context Protocol development.',
+    heading: resumeData.name,
     type: 'profile',
-    image: {
-      url: `${SITE_URL}/gregory-rzeczko-resume-social.jpg`,
-      alt: 'Gregory W. Rzeczko, Principal Software Architect & Engineer. Professional résumé at Rzeczko.com.',
-    }
+    lastModified: '2026-12-02',
+    image: image('gregory-rzeczko-resume-social',
+      'Gregory W. Rzeczko, Principal Software Architect & Engineer. Professional résumé at Rzeczko.com.'),
   },
-  '/press': pressPage,
+  '/press': {
+    ...pressPage,
+    lastModified: '2026-12-02',
+    title: 'Gregory Rzeczko & Samurai Greg — Press & Recognition',
+    description: 'Read Phaser News coverage of Samurai Greg, Gregory Rzeczko’s playable résumé built with Phaser 4 and Laravel.',
+    image: image('samurai-greg-press-social', 'Press & Recognition for Samurai Greg alongside Phaser gameplay'),
+  },
   '/hall-of-fame': {
-    title: 'Hall of Fame | Samurai Greg',
-    description: 'Honoring the warriors who defeated the Demon Samurai and recovered the Golden Résumé. Explore the Samurai Greg quest rankings.',
-    path: '/hall-of-fame',
-    type: 'website'
+    title: 'Samurai Greg Hall of Fame — Quest Rankings',
+    description: 'See the Samurai Greg leaderboard honoring players who defeated the Demon Samurai and recovered the Golden Résumé.',
+    heading: 'Hall of Fame',
+    lastModified: '2026-12-02',
+    type: 'website',
+    image: image('samurai-greg-hall-of-fame-social', 'Samurai Greg Hall of Fame with artwork of the Golden Résumé'),
   },
   '/contact': {
-    title: 'Contact Gregory Rzeczko | Interactive Portfolio',
-    description: 'Contact Gregory Rzeczko about software engineering, architecture leadership, product builds, and full-stack collaborations.',
-    path: '/contact',
-    type: 'website'
-  }
+    title: 'Contact Gregory Rzeczko — Software Architect & Engineer',
+    description: 'Contact Gregory Rzeczko in Nashville about software architecture, engineering leadership and full-stack projects.',
+    heading: 'Let’s Connect',
+    lastModified: '2026-12-02',
+    type: 'website',
+  },
+};
+
+const missingPage = {
+  title: 'Page not found — Rzeczko.com',
+  heading: 'Page not found',
+  description: 'This page could not be found. Visit the portfolio or view the professional résumé.',
+  noindex: true,
 };
 
 export function canonicalUrl(path = '/') {
-  if (!path || path === '/') {
-    return SITE_URL;
-  }
-
   return `${SITE_URL}${path}`;
 }
 
 export function getRouteMeta(pathname) {
-  return routeMeta[pathname.replace(/\/$/, '') || '/'] ?? routeMeta['/'];
+  const path = pathname.replace(/\/$/, '').toLowerCase() || '/';
+  return Object.hasOwn(routes, path) ? { ...routes[path], path } : missingPage;
 }
 
 export function getSeoTags(meta) {
-  const url = canonicalUrl(meta.path);
-  const image = meta.image ?? DEFAULT_IMAGE;
-
-  return [
+  const tags = [
     ['name', 'description', meta.description],
-    ['name', 'robots', 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'],
-    ['name', 'keywords', (meta.keywords ?? routeMeta['/'].keywords).join(', ')],
+    ['name', 'robots', meta.noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large'],
+  ];
+  if (!meta.path) return tags;
+
+  const preview = meta.image ?? homepageImage;
+  return [...tags,
     ['property', 'og:title', meta.title],
     ['property', 'og:description', meta.description],
-    ['property', 'og:image', image.url],
+    ['property', 'og:image', preview.url],
     ['property', 'og:image:type', 'image/jpeg'],
-    ['property', 'og:image:width', IMAGE_WIDTH],
-    ['property', 'og:image:height', IMAGE_HEIGHT],
-    ['property', 'og:image:alt', image.alt],
+    ['property', 'og:image:width', '1200'],
+    ['property', 'og:image:height', '630'],
+    ['property', 'og:image:alt', preview.alt],
     ['property', 'og:type', meta.type],
-    ['property', 'og:url', url],
+    ['property', 'og:url', canonicalUrl(meta.path)],
     ['property', 'og:site_name', 'Rzeczko.com'],
     ['name', 'twitter:card', 'summary_large_image'],
     ['name', 'twitter:title', meta.title],
     ['name', 'twitter:description', meta.description],
-    ['name', 'twitter:image', image.url],
-    ['name', 'twitter:image:alt', image.alt],
+    ['name', 'twitter:image', preview.url],
+    ['name', 'twitter:image:alt', preview.alt],
   ];
 }
 
-function setMeta(name, content, attribute = 'name') {
-  let tag = document.head.querySelector(`meta[${attribute}="${name}"]`);
-
-  if (!tag) {
-    tag = document.createElement('meta');
-    tag.setAttribute(attribute, name);
-    document.head.appendChild(tag);
-  }
-
-  tag.setAttribute('content', content);
-}
-
-function setLink(rel, href) {
-  let tag = document.head.querySelector(`link[rel="${rel}"]`);
-
-  if (!tag) {
-    tag = document.createElement('link');
-    tag.setAttribute('rel', rel);
-    document.head.appendChild(tag);
-  }
-
-  tag.setAttribute('href', href);
-}
-
-function buildStructuredData(meta) {
-  const pageUrl = canonicalUrl(meta.path);
-
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Person',
-        '@id': `${SITE_URL}#person`,
-        name: 'Gregory Rzeczko',
-        alternateName: 'Samurai Greg',
-        jobTitle: PROFESSIONAL_TITLE,
-        description: DEFAULT_DESCRIPTION,
-        url: SITE_URL,
-        image: DEFAULT_IMAGE.url,
-        sameAs: [resumeLinks.github, resumeLinks.linkedIn, resumeLinks.stackOverflow],
-        homeLocation: {
-          '@type': 'Place',
-          name: 'Nashville, TN'
-        },
-        knowsAbout: [
-          'Full-stack engineering',
-          'React',
-          'Phaser',
-          'Laravel',
-          'JavaScript',
-          'Cloud architecture',
-          'Game-inspired portfolio design'
-        ]
-      },
-      {
-        '@type': 'WebSite',
-        '@id': `${SITE_URL}#website`,
-        url: SITE_URL,
-        name: 'Rzeczko.com',
-        description: DEFAULT_DESCRIPTION,
-        publisher: {
-          '@id': `${SITE_URL}#person`
-        }
-      },
-      {
-        '@type': 'CreativeWork',
-        '@id': `${pageUrl}#creativework`,
-        url: pageUrl,
-        name: meta.title,
-        description: meta.description,
-        creator: {
-          '@id': `${SITE_URL}#person`
-        },
-        genre: ['Interactive resume', 'Playable portfolio', 'Software engineer portfolio'],
-        keywords: meta.keywords ?? routeMeta['/'].keywords,
-        image: (meta.image ?? DEFAULT_IMAGE).url,
-        isPartOf: {
-          '@id': `${SITE_URL}#website`
-        }
-      },
-      {
-        '@type': 'SoftwareApplication',
-        '@id': `${SITE_URL}#app`,
-        name: 'Samurai Greg and the Quest for the Golden Resume',
-        applicationCategory: 'PortfolioApplication',
-        operatingSystem: 'Web',
-        url: SITE_URL,
-        image: DEFAULT_IMAGE.url,
-        description: 'A cinematic interactive portfolio game built with React, Phaser, and Laravel featuring resume power-ups, boss battles, and a Hall of Fame leaderboard.',
-        author: {
-          '@id': `${SITE_URL}#person`
-        },
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'USD'
-        },
-        softwareRequirements: 'JavaScript enabled browser',
-        creator: {
-          '@id': `${SITE_URL}#person`
-        }
-      }
-    ]
+export function buildStructuredData(meta) {
+  if (meta.noindex) return null;
+  const url = canonicalUrl(meta.path);
+  const person = {
+    '@type': 'Person',
+    '@id': personId,
+    name: resumeData.name,
+    alternateName: [GAME_HEADER_COPY.identity, 'Samurai Greg'],
+    jobTitle: PROFESSIONAL_TITLE,
+    description: resumeData.summary,
+    url: canonicalUrl('/resume'),
+    sameAs: [resumeLinks.github, resumeLinks.linkedIn, resumeLinks.stackOverflow],
+    homeLocation: { '@type': 'Place', name: 'Nashville, Tennessee' },
+    knowsAbout: ['Enterprise software architecture', 'Full-stack engineering', 'Cloud architecture',
+      'AWS', 'Azure', 'AI integrations', 'Model Context Protocol'],
   };
+  const website = {
+    '@type': 'WebSite',
+    '@id': websiteId,
+    url: canonicalUrl(),
+    name: 'Rzeczko.com',
+    publisher: { '@id': personId },
+  };
+  const page = {
+    '@type': { '/resume': 'ProfilePage', '/contact': 'ContactPage', '/press': 'CollectionPage' }[meta.path] ?? 'WebPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: meta.title,
+    description: meta.description,
+    isPartOf: { '@id': websiteId },
+  };
+  if (meta.path === '/resume' || meta.path === '/contact') page.mainEntity = { '@id': personId };
+  if (meta.path === '/') {
+    page.mainEntity = {
+      '@type': 'VideoGame',
+      '@id': `${url}#game`,
+      url: `${url}#quest-section`,
+      name: meta.heading,
+      image: `${SITE_URL}/samurai-greg-game-social.jpg`,
+      gamePlatform: 'Web browser',
+      creator: { '@id': personId },
+    };
+  }
+
+  return { '@context': 'https://schema.org', '@graph': [person, website, page] };
 }
 
 export function applySeoForRoute(pathname) {
   const meta = getRouteMeta(pathname);
   document.title = meta.title;
-  setLink('canonical', canonicalUrl(meta.path));
-  for (const [attribute, name, content] of getSeoTags(meta)) setMeta(name, content, attribute);
 
-  let structuredDataScript = document.head.querySelector('script[data-seo="structured-data"]');
-
-  if (!structuredDataScript) {
-    structuredDataScript = document.createElement('script');
-    structuredDataScript.type = 'application/ld+json';
-    structuredDataScript.dataset.seo = 'structured-data';
-    document.head.appendChild(structuredDataScript);
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (meta.path) {
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = canonicalUrl(meta.path);
+  } else {
+    canonical?.remove();
   }
 
-  structuredDataScript.textContent = JSON.stringify(buildStructuredData(meta));
+  const tags = getSeoTags(meta);
+  if (!meta.path) document.head.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"]').forEach(tag => tag.remove());
+  for (const [attribute, name, content] of tags) {
+    let tag = document.head.querySelector(`meta[${attribute}="${name}"]`);
+    if (!tag) {
+      tag = document.createElement('meta');
+      tag.setAttribute(attribute, name);
+      document.head.appendChild(tag);
+    }
+    tag.content = content;
+  }
+
+  let script = document.head.querySelector('script[data-seo="structured-data"]');
+  const data = buildStructuredData(meta);
+  if (!data) {
+    script?.remove();
+    return;
+  }
+  if (!script) {
+    script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.dataset.seo = 'structured-data';
+    document.head.appendChild(script);
+  }
+  script.textContent = JSON.stringify(data);
 }

@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, RouterProvider, Outlet, useLocation } from 'react-router-dom';
 import QuestDiagnosticExport from './components/QuestDiagnosticExport.jsx';
 import { QUEST_DIAGNOSTICS_BUILD } from './experience/questDiagnostics.js';
-import CinematicHome from './components/CinematicHome.jsx';
 import Home from './components/Home.jsx';
 const LegacyGame = lazy(() => import('./components/GameContainer.jsx'));
 import ContactPage from './components/ContactPage.jsx';
@@ -11,6 +10,7 @@ import { PortfolioLayout } from './components/SiteChrome.jsx';
 import { applySeoForRoute } from './seo.js';
 import { selectRenderingProfile } from './experience/renderingProfile.js';
 
+const CinematicHome = lazy(() => import('./components/CinematicHome.jsx'));
 const HallOfFamePage = lazy(() => import('./components/HallOfFamePage.jsx'));
 const PressPage = lazy(() => import('./components/PressPage.jsx'));
 const IntroPreview = import.meta.env.DEV ? lazy(() => import('./parallax/IntroPreview.jsx')) : null;
@@ -19,7 +19,7 @@ const IntroPreview = import.meta.env.DEV ? lazy(() => import('./parallax/IntroPr
 const renderingProfile = selectRenderingProfile(window);
 const lightweightHome = renderingProfile !== 'desktop';
 const homepage = lightweightHome || import.meta.env.VITE_PARALLAX_INTRO === 'true'
-  ? <CinematicHome lightweight={lightweightHome} tablet={renderingProfile === 'tablet'} />
+  ? <Suspense fallback={null}><CinematicHome lightweight={lightweightHome} tablet={renderingProfile === 'tablet'} /></Suspense>
   : <Suspense fallback={<p>Loading the quest…</p>}><LegacyGame /></Suspense>;
 
 function SeoRouteEffects() {
@@ -44,8 +44,8 @@ const router = createBrowserRouter([{
     { element: <PortfolioLayout />, children: [
       { path: '/home', element: <Home /> },
       { path: '/resume', element: <ResumePage /> },
-      { path: '/press', element: <Suspense fallback={<p role="status">Loading press coverage…</p>}><PressPage /></Suspense> },
-      { path: '/hall-of-fame', element: <Suspense fallback={<p role="status">Opening the chronicle…</p>}><HallOfFamePage /></Suspense> },
+      { path: '/press', element: <Suspense fallback={<p className="portfolio-route-loading" role="status">Loading press coverage…</p>}><PressPage /></Suspense> },
+      { path: '/hall-of-fame', element: <Suspense fallback={<p className="portfolio-route-loading" role="status">Opening the chronicle…</p>}><HallOfFamePage /></Suspense> },
       { path: '/contact', element: <ContactPage /> },
     ] },
   ],

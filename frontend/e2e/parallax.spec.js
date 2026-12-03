@@ -234,6 +234,6 @@ test('lazy asset failure reports the missing image and keeps hand-off available'
   await page.route('**/parallax/assets/s6_06_temple_gate_stairs.webp', route => route.abort());
   await open(page); await render(page, 5.75);
   await expect(page.getByLabel('Asset errors')).not.toHaveText('Asset errors: 0');
-  await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true }).click();
+  await page.locator('.sg-parallax').getByRole('button', { name: 'Play Game', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'After the cinematic' })).toBeInViewport();
 });

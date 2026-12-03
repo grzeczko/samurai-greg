@@ -1,6 +1,6 @@
 @font-face {
   font-family: "SG Cinzel";
-  src: url("../parallax/fonts/cinzel.ttf") format("truetype");
+  src: url("../parallax/fonts/cinzel.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
@@ -13,6 +13,8 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   background: #07080c;
   color: #f3ead8;
 }
+.portfolio-route-loading { min-height: 100svh; }
+
 .portfolio-nav {
   --nav-gold: #d8b480;
   --nav-border: #c49a6152;

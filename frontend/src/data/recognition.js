@@ -10,7 +10,7 @@ export const recognition = [
       width: 960,
       height: 643,
     },
-    url: 'https://phaser.io/news/2026/07/samurai-greg-phaser-resume-game',
+    url: 'https://www.phaser.io/news/2026/07/samurai-greg-phaser-resume-game',
   },
 ];
 

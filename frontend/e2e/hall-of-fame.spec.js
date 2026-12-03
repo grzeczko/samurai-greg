@@ -40,7 +40,7 @@ test('direct visit, rankings, incremental loading, and active navigation', async
   if (await menu.isVisible()) await menu.click();
   await page.getByRole('button', { name: 'Load more rankings' }).click();
   await expect(page.getByRole('row', { name: /Warrior 26/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Begin your quest' })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('link', { name: 'Begin your quest' })).toHaveAttribute('href', '/#quest-section');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
   expect(requests.some(url => /GameContainer|ParallaxExperience|phaser\.js/.test(url))).toBe(false);
 });
