@@ -22,7 +22,6 @@ class StoreHighScoreRequest extends FormRequest
     {
         $this->merge([
             'player_name' => $this->sanitizeSingleLine($this->input('player_name')),
-            'location' => $this->sanitizeSingleLine($this->input('location')),
             'device_type' => strtolower($this->sanitizeSingleLine($this->input('device_type'))),
             'game_version' => $this->sanitizeSingleLine($this->input('game_version')),
         ]);
@@ -80,7 +79,7 @@ class StoreHighScoreRequest extends FormRequest
     }
 
     /**
-     * Get a sanitized payload for score creation.
+     * Get a validated payload for score creation.
      *
      * @return array<string, mixed>
      */

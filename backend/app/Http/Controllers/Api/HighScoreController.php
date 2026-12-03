@@ -130,6 +130,7 @@ class HighScoreController extends Controller
             $scores[] = [
                 'rank' => $rank,
                 'player_name' => 'Awaiting Challenger',
+                'location' => null,
                 'completion_time_ms' => null,
                 'completion_time_display' => '--:--.--',
                 'completed_at' => null,
@@ -196,6 +197,7 @@ class HighScoreController extends Controller
                     'completed_at' => now(),
                     'user_agent_hash' => $this->hashNullable($request->userAgent()),
                     'ip_hash' => $this->hashNullable($request->ip()),
+                    'ip_address' => filter_var($request->ip(), FILTER_VALIDATE_IP) ?: null,
                     'is_verified' => true,
                     'is_flagged' => false,
                 ]);
@@ -289,6 +291,7 @@ class HighScoreController extends Controller
             'id' => $score->id,
             'rank' => $rank,
             'player_name' => $score->player_name,
+            'location' => $score->location,
             'completion_time_ms' => $score->completion_time_ms,
             'completion_time_display' => $score->completion_time_display,
             'completed_at' => $score->completed_at?->toIso8601String(),

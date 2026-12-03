@@ -5,7 +5,10 @@ namespace Tests\Feature;
 use App\Models\HighScore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class HighScoreApiTest extends TestCase
@@ -29,6 +32,7 @@ class HighScoreApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('scores.0.rank', 1)
             ->assertJsonPath('scores.0.player_name', 'Greg')
+            ->assertJsonPath('scores.0.location', 'Chicago')
             ->assertJsonPath('scores.1.rank', 2)
             ->assertJsonPath('scores.1.player_name', 'Awaiting Challenger')
             ->assertJsonPath('scores.1.is_placeholder', true);
@@ -36,20 +40,28 @@ class HighScoreApiTest extends TestCase
         $this->assertCount(25, $response->json('scores'));
     }
 
-    public function test_high_score_submission_is_accepted_when_board_has_room(): void
+    #[DataProvider('submissionAddresses')]
+    public function test_high_score_submission_is_accepted_when_board_has_room(
+        string $peer,
+        array $trustedProxies,
+        string $expectedAddress,
+    ): void
     {
         Config::set('high_scores.min_time_ms', 30000);
+        Config::set('trustedproxy.proxies', $trustedProxies);
+        $this->withHeader('X-Forwarded-For', '192.0.2.99, 2001:db8::5')
+            ->withHeader('Forwarded', 'for=192.0.2.99');
 
-        [$sessionId, $submissionToken] = $this->createVerifiedRunSession(deathCount: 1, elapsed: 91);
+        [$sessionId, $submissionToken] = $this->createVerifiedRunSession(deathCount: 1, elapsed: 91, peer: $peer);
+        $location = '  Chicago  <b>&</b> 東京  ';
 
         $response = $this
-            ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
-            ->withHeader('User-Agent', 'Samurai Test Browser')
             ->postJson('/api/high-scores', [
                 'session_id' => $sessionId,
                 'submission_token' => $submissionToken,
                 'player_name' => '  <b>Greg</b>  ',
-                'location' => ' Chicago ',
+                'location' => $location,
+                'ip_address' => '192.0.2.100',
                 'completion_time_ms' => 90560,
                 'device_type' => 'desktop',
                 'death_count' => 1,
@@ -63,14 +75,64 @@ class HighScoreApiTest extends TestCase
             ->assertJsonPath('accepted', true)
             ->assertJsonPath('rank', 1)
             ->assertJsonPath('score.player_name', 'Greg')
-            ->assertJsonPath('score.completion_time_display', '01:30.56');
+            ->assertJsonPath('score.location', $location)
+            ->assertJsonPath('score.completion_time_display', '01:30.56')
+            ->assertJsonMissingPath('score.ip_address')
+            ->assertJsonMissingPath('score.ip_hash');
 
         $this->assertDatabaseHas('high_scores', [
             'player_name' => 'Greg',
-            'location' => 'Chicago',
+            'location' => $location,
             'completion_time_ms' => 90560,
             'device_type' => 'desktop',
         ]);
+
+        $score = HighScore::findOrFail($response->json('score.id'));
+        $this->assertSame($expectedAddress, $score->ip_address);
+        $this->assertNotNull($score->getRawOriginal('ip_address'));
+        $this->assertNotSame($expectedAddress, $score->getRawOriginal('ip_address'));
+        $this->assertArrayNotHasKey('ip_address', $score->toArray());
+
+        foreach (['/api/high-scores', '/api/high-scores?view=chronicle'] as $url) {
+            $this->getJson($url)->assertOk()
+                ->assertJsonPath('scores.0.location', $location)
+                ->assertJsonMissingPath('scores.0.ip_address')
+                ->assertJsonMissingPath('scores.0.ip_hash');
+        }
+    }
+
+    public static function submissionAddresses(): array
+    {
+        return [
+            'direct IPv4 ignores forwarding headers' => ['198.51.100.10', [], '198.51.100.10'],
+            'direct IPv6 ignores forwarding headers' => ['2001:db8::10', ['10.10.2.0/24'], '2001:db8::10'],
+            'trusted proxy takes the nearest untrusted hop' => ['10.10.2.10', ['10.10.2.0/24'], '2001:db8::5'],
+        ];
+    }
+
+    public function test_ip_migration_preserves_existing_rows(): void
+    {
+        Schema::table('high_scores', fn ($table) => $table->dropColumn('ip_address'));
+        $id = DB::table('high_scores')->insertGetId([
+            'player_name' => 'Historical Warrior',
+            'location' => '  New  York  ',
+            'completion_time_ms' => 72000,
+            'completion_time_display' => '01:12.00',
+            'completed_at' => now(),
+            'device_type' => 'desktop',
+            'ip_hash' => 'legacy hash',
+        ]);
+        $before = DB::table('high_scores')->find($id);
+
+        $migration = require database_path('migrations/2026_12_02_000002_add_ip_address_to_high_scores.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertEquals((object) [...(array) $before, 'ip_address' => null], DB::table('high_scores')->find($id));
+        $this->assertNull(HighScore::findOrFail($id)->ip_address);
+        $this->getJson('/api/high-scores?view=chronicle')->assertOk()
+            ->assertJsonPath('scores.0.location', '  New  York  ')
+            ->assertJsonMissingPath('scores.0.ip_address');
     }
 
     public function test_high_score_submission_rejects_impossible_times(): void
@@ -128,6 +190,7 @@ class HighScoreApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('accepted', false)
             ->assertJsonPath('not_qualified', true);
+        $this->assertDatabaseCount('high_scores', 25);
 
         [$fastSessionId, $fastSubmissionToken] = $this->createVerifiedRunSession(elapsed: 61);
 
@@ -173,7 +236,7 @@ class HighScoreApiTest extends TestCase
         for ($i = 1; $i <= 27; $i++) {
             HighScore::query()->create([
                 'player_name' => "Warrior {$i}",
-                'location' => 'Private',
+                'location' => 'Dojo',
                 'device_type' => 'desktop',
                 'completion_time_ms' => 60000,
                 'completion_time_display' => '01:00.00',
@@ -193,7 +256,7 @@ class HighScoreApiTest extends TestCase
             ->assertJsonPath('statistics.perfect_collections', 26)
             ->assertJsonPath('statistics.fastest_time', '01:00.00')
             ->assertJsonPath('scores.0.player_name', 'Warrior 2')
-            ->assertJsonMissingPath('scores.0.location')
+            ->assertJsonPath('scores.0.location', 'Dojo')
             ->assertJsonMissingPath('scores.0.device_type')
             ->assertJsonMissingPath('scores.0.ip_hash')
             ->assertJsonMissingPath('scores.0.user_agent_hash')
@@ -242,15 +305,14 @@ class HighScoreApiTest extends TestCase
         $this->reportProgress($sessionId, $token, 'quest_completed')->assertOk();
         $this->postJson('/api/high-scores', $run)
             ->assertOk()
-            ->assertJsonPath('score.id', $first->json('score.id'));
+            ->assertJsonPath('score.id', $first->json('score.id'))
+            ->assertJsonMissingPath('score.ip_address');
         $this->assertDatabaseCount('high_scores', 1);
     }
 
     private function reportProgress(string $sessionId, string $token, string $event, array $details = []): TestResponse
     {
         return $this
-            ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
-            ->withHeader('User-Agent', 'Samurai Test Browser')
             ->postJson("/api/high-scores/session/{$sessionId}", [
                 'submission_token' => $token,
                 'event_type' => $event,
@@ -258,10 +320,10 @@ class HighScoreApiTest extends TestCase
             ]);
     }
 
-    private function createVerifiedRunSession(int $deathCount = 0, int $elapsed = 60, bool $enterPortal = true, bool $defeatBoss = true): array
+    private function createVerifiedRunSession(int $deathCount = 0, int $elapsed = 60, bool $enterPortal = true, bool $defeatBoss = true, string $peer = '127.0.1.1'): array
     {
         $sessionResponse = $this
-            ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
+            ->withServerVariables(['REMOTE_ADDR' => $peer])
             ->withHeader('User-Agent', 'Samurai Test Browser')
             ->postJson('/api/high-scores/session');
 

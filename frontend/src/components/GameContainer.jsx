@@ -12,7 +12,7 @@ import { SiteFooter } from './SiteChrome.jsx';
 import { focusQuestGame } from '../experience/focus.js';
 import { createGameLifecycle, destroyGame } from '../experience/gameLifecycle.js';
 import { GATE_PROBE_BUILD, gateProbeIsUnranked } from '../experience/gateProbe.js';
-import { QUEST_DIAGNOSTICS_BUILD, QUEST_DIAGNOSTICS_BUILD as GATE_TRACE_BUILD, observeQuestGame, questCheckpoint } from '../experience/questDiagnostics.js';
+import { QUEST_DIAGNOSTICS_BUILD, QUEST_DIAGNOSTICS_BUILD as GATE_TRACE_BUILD, observeQuestGame, questCheckpoint, questDiagnosticsRequested } from '../experience/questDiagnostics.js';
 import { createQuestAudioContext, authorizeQuestAudio } from '../experience/audioContext.js';
 import { gameControls } from '../game/input/controlsState.js';
 import MobileRotatePrompt from './MobileRotatePrompt.jsx';
@@ -175,6 +175,7 @@ const EMPTY_RECORD_STATE = {
 
 export default function GameContainer({ integrated = false, active = true, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
   const navigate = useNavigate();
+  const [unranked] = useState(() => GATE_PROBE_BUILD || questDiagnosticsRequested());
   const gameInstanceRef = useRef(null);
   const focusFrameRef = useRef(null);
   useEffect(() => () => {
@@ -241,7 +242,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   }, [isHallOfFameOpen, loadHallOfFameScores]);
 
   useEffect(() => {
-    if (GATE_PROBE_BUILD || !completionRun?.completionTimeMs) {
+    if (unranked || !completionRun?.completionTimeMs) {
       return;
     }
 
@@ -295,7 +296,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
       isActive = false;
       window.clearTimeout(loadTimer);
     };
-  }, [completionRun?.completionTimeMs]);
+  }, [completionRun?.completionTimeMs, unranked]);
 
   useEffect(() => {
     mobileDeviceRef.current = isMobileGameDevice;
@@ -589,7 +590,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
         return;
       }
 
-      if (GATE_PROBE_BUILD) {
+      if (unranked) {
         runSessionRef.current = null;
         eventBridge.emit('game:start');
         return;
@@ -734,7 +735,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
         gameInstanceRef.current = null;
       }
     };
-  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea]);
+  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea, unranked]);
 
   useEffect(() => {
     if (gamePhase !== 'rotate' || !isMobileGameDevice || !isLandscape) {
@@ -854,7 +855,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   }, [integrated, focusGameArea]);
 
   const handleRecordRun = useCallback(async ({ playerName, location }) => {
-    if (!completionRun?.completionTimeMs || recordingRef.current) {
+    if (unranked || !completionRun?.completionTimeMs || recordingRef.current) {
       return;
     }
 
@@ -926,7 +927,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
     } finally {
       recordingRef.current = false;
     }
-  }, [completionRun, isMobileGameDevice, reportQuestCompletion]);
+  }, [completionRun, isMobileGameDevice, reportQuestCompletion, unranked]);
 
   const helperCopy = isMobileGameDevice ? MOBILE_PHASE_HELPER_COPY : PHASE_HELPER_COPY;
   const controlsHelperText = gamePhase === 'title'
@@ -1055,8 +1056,8 @@ export default function GameContainer({ integrated = false, active = true, onRep
                   completionRun={completionRun}
                   leaderboardState={completionLeaderboard}
                   recordState={recordState}
-                  unranked={GATE_PROBE_BUILD}
-                  completionVerified={!GATE_PROBE_BUILD && (completionVerified || recordState.accepted)}
+                  unranked={unranked}
+                  completionVerified={!unranked && (completionVerified || recordState.accepted)}
                   onRecordRun={handleRecordRun}
                   onPlayAgain={handlePlayAgain}
                 />

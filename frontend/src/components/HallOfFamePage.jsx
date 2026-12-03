@@ -14,6 +14,7 @@ function Spotlight({ entry }) {
     <Award size={30} strokeWidth={1.4} aria-hidden="true" />
     <p className="chronicle-label">{placements[entry.rank - 1]}</p>
     <h3>{entry.player_name}</h3>
+    {entry.location && <bdi className="chronicle-location">{entry.location}</bdi>}
     <p className="chronicle-time">{entry.completion_time_display}</p>
     <p className="chronicle-spotlight__details">
       {entry.total_codexes > 0 && <span>{formatCodices(entry)} codices</span>}
@@ -100,11 +101,24 @@ export default function HallOfFamePage() {
         </header>
 
         {entries.length > 0 && <table className="chronicle-table">
-          <thead><tr><th scope="col">Rank</th><th scope="col">Warrior</th><th scope="col">Time</th><th scope="col">Codices</th><th scope="col">Completed</th></tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">Warrior</th>
+              <th scope="col" className="chronicle-table__location">Location</th>
+              <th scope="col" className="chronicle-table__time">Time</th>
+              <th scope="col" className="chronicle-table__codices">Codices</th>
+              <th scope="col" className="chronicle-table__completed">Completed</th>
+            </tr>
+          </thead>
           <tbody>
             {entries.map(entry => <tr id={`run-${entry.id}`} key={entry.id} className={hash === `#run-${entry.id}` ? 'chronicle-table__highlight' : undefined}>
               <td>#{entry.rank}</td>
-              <th scope="row"><bdi>{entry.player_name}</bdi></th>
+              <th scope="row">
+                <bdi>{entry.player_name}</bdi>
+                {entry.location && <bdi className="chronicle-location chronicle-location--mobile">{entry.location}</bdi>}
+              </th>
+              <td className="chronicle-table__location"><bdi className="chronicle-location">{entry.location || '—'}</bdi></td>
               <td className="chronicle-table__time">{entry.completion_time_display}</td>
               <td>{formatCodices(entry)}</td>
               <td><time dateTime={entry.completed_at}>{formatCompletionDate(entry.completed_at)}</time></td>
