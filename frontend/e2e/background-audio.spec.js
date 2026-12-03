@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { hidden, mockGameApi, observeExperiences, primaryDestination } from './helpers/experience.js';
+import { exitFullscreenQuest, hidden, mockGameApi, observeExperiences, primaryDestination } from './helpers/experience.js';
 
 const preference = 'samurai-greg-background-audio';
 const audioButton = page => page.getByRole('button', { name: 'Background audio' });
@@ -105,6 +105,8 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
     const { width, height } = page.viewportSize();
     await page.setViewportSize({ width: height, height: width });
     await expect(rotate).toBeHidden();
+    await expect(page.locator('.objective-screen')).toBeVisible();
+    await exitFullscreenQuest(page);
   }
   await (await primaryDestination(page, 'Résumé')).click();
   await expect.poll(async () => (await mediaState(page)).every(audio => audio.src === '')).toBe(true);

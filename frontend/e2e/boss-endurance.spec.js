@@ -1,5 +1,5 @@
 import { expect, test, devices } from '@playwright/test';
-import { hidden, mockGameApi, observeExperiences } from './helpers/experience.js';
+import { exitFullscreenQuest, hidden, mockGameApi, observeExperiences } from './helpers/experience.js';
 
 const play = page => page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Play Game', exact: true });
 const live = page => page.waitForFunction(() => {
@@ -243,6 +243,7 @@ for (const path of ['direct', 'cinematic', 'tablet']) {
           bodies: runs[0].before.bodies,
         });
       }
+      await exitFullscreenQuest(page);
       await page.locator('.portfolio-mark').click();
       // In short landscape layouts the opening precedes the lazy cinematic stage.
       await page.locator('.sg-parallax').scrollIntoViewIfNeeded();

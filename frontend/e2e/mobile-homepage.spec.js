@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockGameApi, primaryDestination } from './helpers/experience.js';
+import { exitFullscreenQuest, mockGameApi, primaryDestination } from './helpers/experience.js';
 
 const cinematicRequest = /\/parallax\/(?:assets|mobile)\/|\/src\/parallax\/(?:ParallaxExperience|engine\/)|ParallaxExperience-/;
 const gameRequest = /GameContainer[.-]|\/src\/game\/|\/assets\/(?:characters|sounds)\//;
@@ -83,6 +83,7 @@ test('mobile portfolio stays static through rotation and loads Phaser only on re
   await expect(page.locator('#phaser-container canvas')).toBeAttached();
   expect(requests.some(url => gameRequest.test(url))).toBe(true);
   await expect(page.locator('.objective-screen')).toBeVisible();
+  await exitFullscreenQuest(page);
   await page.getByRole('button', { name: 'Back to portfolio', exact: true }).click();
   await expect(page.locator(mobileOpening)).toBeFocused();
   await expect(page.locator('.sg-parallax')).toHaveCount(0);

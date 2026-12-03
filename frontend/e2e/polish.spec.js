@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { beginQuest, mockGameApi, observeExperiences, primaryDestination } from './helpers/experience.js';
+import { beginQuest, exitFullscreenQuest, mockGameApi, observeExperiences, primaryDestination } from './helpers/experience.js';
 
 test('portfolio and chapter content fit compact and zoomed viewports', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop cinematic captions');
@@ -54,6 +54,7 @@ test('quest departure dialog isolates keyboard focus and Escape keeps the quest'
   await mockGameApi(page);
   await page.goto('/');
   await beginQuest(page);
+  await exitFullscreenQuest(page);
   await (await primaryDestination(page, 'Résumé')).click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('button', { name: 'Keep playing' })).toBeFocused();
