@@ -1,0 +1,99 @@
+.share-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid #a8895a;
+  border-radius: 3px;
+  background: #d8b4800a;
+  color: #f0d3a6;
+  font: 650 .875rem/1.25 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.share-trigger svg, .share-platforms svg { flex: none; }
+.share-trigger:hover, .share-platforms :is(a, button):hover, .share-dialog-close:hover {
+  border-color: #efc88a;
+  background: #d8b48024;
+  color: #fff2dc;
+}
+:is(.share-trigger, .share-dialog-close, .share-platforms a, .share-platforms button, .share-manual-link):focus-visible,
+.share-destinations input:focus-visible + span {
+  outline: 2px solid #e9bc78;
+  outline-offset: 3px;
+}
+
+.share-dialog {
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #a8895a;
+  background: #171519;
+  color: #f1e4d0;
+  box-shadow: 0 20px 65px #0009;
+  overflow: auto;
+  white-space: normal;
+  color-scheme: dark;
+}
+.share-dialog::backdrop { background: #07080cca; }
+.share-dialog-content { position: relative; padding: 1.65rem clamp(.75rem, 4vw, 2rem) 1.25rem; text-align: center; }
+.share-dialog h2 {
+  padding-inline: 2.25rem;
+  font: 650 clamp(1.1rem, 4.8vw, 1.6rem)/1.25 "SG Cinzel", Georgia, serif;
+}
+.share-dialog h2 + p { margin: .45rem 0 1.2rem; color: #cfbda5; }
+.share-dialog-close {
+  position: absolute;
+  inset: .4rem .4rem auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: inherit;
+  cursor: pointer;
+}
+.share-options { display: grid; justify-items: center; gap: .75rem; min-width: 0; }
+.share-dialog h2, .share-achievement-text, .share-feedback, .share-destinations span { overflow-wrap: anywhere; }
+.share-destinations, .share-platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; }
+.share-destinations label { display: flex; min-width: 0; cursor: pointer; }
+.share-destinations input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.share-destinations span {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .45rem .65rem;
+  border: 1px solid #6d5a45;
+  border-radius: 2px;
+  color: #eadcc8;
+  font-size: .8125rem;
+}
+.share-destinations input:checked + span { border-color: #e6bf87; background: #e6bf87; color: #211811; font-weight: 700; }
+.share-platforms :is(a, button) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #927550;
+  border-radius: 50%;
+  color: #eed4ae;
+  background: #100e12;
+  cursor: pointer;
+}
+.share-feedback { min-height: 1.1em; color: #ecce9d; font-size: .8125rem; }
+.share-manual-link {
+  width: min(100%, 24rem);
+  padding: .4rem .6rem;
+  border: 1px solid #a8895a;
+  color: #fae8ca;
+  background: #100e12;
+}
+
+@media (width <= 420px) {
+  .share-platforms { max-width: 13.5rem; }
+}

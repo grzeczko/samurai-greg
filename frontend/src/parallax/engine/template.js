@@ -1,4 +1,4 @@
-import { CHAPTERS } from '../../data/cinematicStory.js';
+import { CHAPTERS, QUEST_EPILOGUE } from '../../data/cinematicStory.js';
 
 const list = items => items.map(item => `<li>${item}</li>`).join('');
 
@@ -95,14 +95,18 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
 
     <section data-sg="finale" aria-hidden="true" inert>
       <div class="finale-inner">
-        <div class="kicker">THE QUEST FOR THE GOLDEN RÉSUMÉ</div>
-        <h2>Your Journey Begins</h2>
-        <p class="tag">The codices await. The Golden Résumé must be reclaimed. Step into the world of Samurai Greg and discover the experience, knowledge, and creativity behind the warrior.</p>
+        <div class="kicker">${QUEST_EPILOGUE.eyebrow}</div>
+        <h2>${QUEST_EPILOGUE.heading}</h2>
+        <p class="tag">${QUEST_EPILOGUE.description}</p>
         <div class="finale-actions">
-          <button data-sg="enter" type="button">Begin the Quest</button>
-          <a data-sg="resume" href="/resume">View Résumé</a>
+          <button data-sg="enter" type="button">${QUEST_EPILOGUE.action}</button>
         </div>
-        <button data-sg="replay" type="button">↺ Replay the story</button>
+        <div class="finale-secondary">
+          <button data-sg="full-story" type="button">Read the Full Story</button>
+          <a data-sg="hall" href="/hall-of-fame">Hall of Fame</a>
+          <a data-sg="resume" href="/resume">View Résumé</a>
+          <button data-sg="replay" type="button">↺ Replay the story</button>
+        </div>
       </div>
     </section>
 
@@ -121,7 +125,7 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
     <div data-sg="progress" aria-hidden="true"><i></i></div>
 
     <header data-sg="hero">
-      <div class="kicker">THE QUEST FOR THE GOLDEN RÉSUMÉ</div>
+      <div class="kicker">${QUEST_EPILOGUE.eyebrow}</div>
       <h1>SAMURAI GREG</h1>
       <div class="sub">Every legend begins with a single step.</div>
     </header>

@@ -1,5 +1,6 @@
 import { Download, FileText, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ShareAction } from './ShareQuestBar.jsx';
 import { RESUME_FILES } from '../data/resumeFiles.js';
 
 const baseButtonClasses = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-4';
@@ -27,6 +28,7 @@ export default function ResumeDownloadButtons({
   className = '',
   showContact = false,
   showViewResume = false,
+  showShare = false,
   onActionHover,
   onActionPress,
   variant = 'game',
@@ -67,6 +69,7 @@ export default function ResumeDownloadButtons({
           {variant === 'resume' ? `Download ${format.toUpperCase()} Résumé` : file.label}
         </a>
       ))}
+      {showShare && <ShareAction className={styles.link} chooseDestination />}
     </div>
   );
 }

@@ -69,7 +69,8 @@ test('recognition and résumé controls expose their visible names on compact sc
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
   const region = page.getByRole('region', { name: 'Featured In' });
-  const article = region.getByRole('link', { name: 'Samurai Greg: The Interactive Résumé Built with Phaser 4 and Laravel', exact: true });
+  await expect(region.getByRole('heading', { name: 'Samurai Greg: The Interactive Résumé Built with Phaser 4 and Laravel' })).toBeVisible();
+  const article = region.getByRole('link', { name: 'Read the Feature', exact: true });
   await expect(article).toHaveAttribute('href', 'https://phaser.io/news/2026/07/samurai-greg-phaser-resume-game');
   await expect(region.getByText('Phaser News', { exact: true })).toBeVisible();
   await expect(region.locator('time')).toHaveAttribute('datetime', '2026-07-17');
@@ -79,7 +80,7 @@ test('recognition and résumé controls expose their visible names on compact sc
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto('/resume');
   const resume = page.getByRole('main');
-  const downloads = resume.getByRole('group', { name: 'Résumé downloads' });
+  const downloads = resume.getByRole('group', { name: 'Résumé downloads and sharing' });
   await expect(resume.getByRole('link', { name: /Back to Resume Quest|Contact Me/ })).toHaveCount(0);
   await expect(downloads.getByRole('link', { name: 'Download PDF Résumé', exact: true })).toHaveAttribute('download', /\.pdf$/);
   await expect(downloads.getByRole('link', { name: 'Download DOCX Résumé', exact: true })).toHaveAttribute('download', /\.docx$/);

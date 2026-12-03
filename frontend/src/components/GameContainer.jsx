@@ -8,6 +8,7 @@ import { eventBridge } from '../game/events.js';
 import { resumePowerups } from '../data/resumePowerups.js';
 import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
 import GameHeader from './GameHeader.jsx';
+import { SiteFooter } from './SiteChrome.jsx';
 import { focusQuestGame } from '../experience/focus.js';
 import { createGameLifecycle, destroyGame } from '../experience/gameLifecycle.js';
 import { GATE_PROBE_BUILD, gateProbeIsUnranked } from '../experience/gateProbe.js';
@@ -208,6 +209,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   const [collectedPowerups, setCollectedPowerups] = useState([]);
   const [completionPowerups, setCompletionPowerups] = useState([]);
   const [completionRun, setCompletionRun] = useState(null);
+  const [completionVerified, setCompletionVerified] = useState(false);
   const [completionLeaderboard, setCompletionLeaderboard] = useState(EMPTY_COMPLETION_LEADERBOARD);
   const [recordState, setRecordState] = useState(EMPTY_RECORD_STATE);
   const { isMobileGameDevice, isLandscape } = useMobileGameDevice();
@@ -541,7 +543,10 @@ export default function GameContainer({ integrated = false, active = true, onRep
     const handleQuestComplete = ({ powerups = [], ...payload } = {}) => {
       const completedIds = powerups.map(powerup => powerup.id);
       const run = normalizeCompletionRun(payload);
-      reportQuestCompletion()?.catch(() => {});
+      const session = runSessionRef.current;
+      reportQuestCompletion()?.then(result => {
+        if (!disposed && runSessionRef.current === session) setCompletionVerified(result.success === true);
+      }).catch(() => {});
       setCurrentPowerup(null);
       setIsGameAudioPanelOpen(false);
       setCollectedPowerups(prev => (completedIds.length > 0 ? completedIds : prev));
@@ -838,6 +843,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
     setCollectedPowerups([]);
     setCompletionPowerups([]);
     setCompletionRun(null);
+    setCompletionVerified(false);
     setCompletionLeaderboard(EMPTY_COMPLETION_LEADERBOARD);
     setRecordState(EMPTY_RECORD_STATE);
     runSessionRef.current = null;
@@ -1050,6 +1056,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
                   leaderboardState={completionLeaderboard}
                   recordState={recordState}
                   unranked={GATE_PROBE_BUILD}
+                  completionVerified={!GATE_PROBE_BUILD && (completionVerified || recordState.accepted)}
                   onRecordRun={handleRecordRun}
                   onPlayAgain={handlePlayAgain}
                 />
@@ -1134,11 +1141,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
           </div>
         </section>
       </GameContent>
-      {!integrated && <footer aria-label="Site footer" className="border-t border-white/10 py-6 text-center text-sm text-gray-400">
-        Built with <a href="https://phaser.io" target="_blank" rel="noreferrer" className="text-cyan-300 hover:text-cyan-200 font-semibold">Phaser 4</a>
-        <span className="mx-2 text-gray-500">|</span>
-        <a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer" className="text-cyan-300 hover:text-cyan-200 font-semibold">GitHub Repo</a>
-      </footer>}
+      {!integrated && <SiteFooter />}
     </div>
   );
 }

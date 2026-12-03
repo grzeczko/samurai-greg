@@ -64,8 +64,8 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
   await rail.nth(2).click(); await expect(page.locator('.chapter').nth(2)).toHaveClass(/on/);
   await rail.nth(6).click();
   await page.getByRole('button', { name: 'Draw Your Sword', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Begin the Quest', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
+  await expect(page.locator('.sg-parallax').getByRole('button', { name: 'Begin the Quest', exact: true })).toBeVisible();
+  await page.locator('.sg-parallax').getByRole('button', { name: 'Begin the Quest', exact: true }).click();
   await expect(page.locator('#quest-game')).toBeFocused();
   await expect(page.locator('.objective-screen')).toBeVisible();
   await page.getByRole('button', { name: 'Hall of Fame', exact: true }).click();
@@ -94,7 +94,7 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
 
 test('responsive navigation, focus order and no horizontal overflow', async ({ page, browserName }) => {
   await open(page);
-  for (const viewport of [{width:1920,height:1080},{width:1440,height:900},{width:1280,height:720},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:844,height:390}]) {
+  for (const viewport of [{width:1920,height:1080},{width:1440,height:900},{width:1280,height:720},{width:1000,height:768},{width:821,height:768},{width:768,height:1024},{width:390,height:844},{width:360,height:800},{width:320,height:650},{width:844,height:390}]) {
     await page.setViewportSize(viewport);
     await expect(portfolioHero(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -106,13 +106,16 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     }
   }
+  const header = page.locator('.portfolio-nav');
+  const share = header.getByRole('button', { name: 'Share Résumé' });
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.locator('.portfolio-mark').focus();
-  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Résumé', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Press & Recognition', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Hall of Fame', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Contact', exact: true })).toBeFocused();
-  await page.keyboard.press(tab); await expect(page.locator('.portfolio-nav').getByRole('button', { name: 'Play Game', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(header.getByRole('link', { name: 'Résumé', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(header.getByRole('link', { name: 'Press & Recognition', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(header.getByRole('link', { name: 'Hall of Fame', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(header.getByRole('link', { name: 'Contact', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(share).toBeFocused();
+  await page.keyboard.press(tab); await expect(header.getByRole('button', { name: 'Play Game', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   await page.locator('.portfolio-mark').focus();
@@ -121,12 +124,14 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
   await page.keyboard.press('Enter');
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press(tab);
-  await expect(page.getByRole('link', { name: 'Résumé', exact: true })).toBeFocused();
+  await expect(header.getByRole('link', { name: 'Résumé', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await expect(menu).toBeFocused();
   await page.keyboard.press(tab);
-  await expect(page.locator('.portfolio-nav').getByRole('button', { name: 'Play Game', exact: true })).toBeFocused();
+  await expect(share).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(header.getByRole('button', { name: 'Play Game', exact: true })).toBeFocused();
 });
 
 test('Play Game opens the quest from the professional pages', async ({ page }) => {

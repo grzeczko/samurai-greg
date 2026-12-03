@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 
-export default function GameSlot({ requested, active, onEnterGame, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure, onRetry }) {
+export default function GameSlot({ requested, active, invitation, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure, onRetry }) {
   const [Game, setGame] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -25,12 +25,11 @@ export default function GameSlot({ requested, active, onEnterGame, onReplayIntro
       <button onClick={() => window.location.reload()}>Reload page</button>
     </div> : requested && Game ? <Game key={attempt} integrated active={active}
       onReplayIntro={onReplayIntro} returnLabel={returnLabel} onReady={onReady} onPhaseChange={onPhaseChange}
-      onVisibilityChange={onVisibilityChange} onFailure={fail} /> : <div className="quest-loading" role={requested ? 'status' : undefined} aria-live="polite">
+      onVisibilityChange={onVisibilityChange} onFailure={fail} /> : requested ? <div className="quest-loading" role="status">
       <p className="portfolio-experience">THE QUEST FOR THE GOLDEN RÉSUMÉ</p>
-      <h2>{requested ? 'Preparing the quest…' : 'Begin the Quest'}</h2>
-      <p>{requested ? 'Loading the game…' : 'Explore the interactive résumé, recover the lost codexes and reclaim the Golden Résumé.'}</p>
-      {!requested && <button onClick={onEnterGame}>Play Game</button>}
-      {requested && <button onClick={onReplayIntro}>{returnLabel ?? 'Return to the story'}</button>}
-    </div>}
+      <h2>Preparing the quest…</h2>
+      <p>Loading the game…</p>
+      <button onClick={onReplayIntro}>{returnLabel ?? 'Return to the story'}</button>
+    </div> : invitation}
   </section>;
 }

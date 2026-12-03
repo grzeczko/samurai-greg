@@ -15,7 +15,7 @@ export default function GameHeader({ onActionHover, onActionPress, onPressStart,
 
       <PrimaryNavigation
         preserveQuest={preserveQuest}
-        playAction={<a href="#quest-game" aria-current="page">Play Game</a>}
+        playAction={<a href="#quest-game" aria-current="page" className="portfolio-play">Play Game</a>}
         onActionHover={onActionHover}
         onActionPress={onActionPress}
         className="legacy-primary mb-6 flex flex-wrap items-center justify-center gap-2 xl:absolute xl:right-6 xl:top-5 xl:mb-0"
@@ -123,10 +123,10 @@ export default function GameHeader({ onActionHover, onActionPress, onPressStart,
               onActionPress={onActionPress}
             />
 
-            <ShareQuestBar
-              onActionHover={onActionHover}
-              onActionPress={onActionPress}
-            />
+            <div className="grid gap-3">
+              <h2 className="text-sm font-bold uppercase tracking-widest text-amber-100">Pass the Story Onward</h2>
+              <ShareQuestBar onActionHover={onActionHover} onActionPress={onActionPress} />
+            </div>
           </div>
         </div>
 

@@ -139,3 +139,10 @@ export const CHAPTERS = [
     closing: 'Draw your sword. Begin the quest.',
   },
 ];
+
+export const QUEST_EPILOGUE = {
+  eyebrow: 'The Quest for the Golden Résumé',
+  heading: 'Your Journey Awaits',
+  description: 'Recover the lost codices. Defeat the Demon Samurai. Reclaim the Golden Résumé.',
+  action: 'Begin the Quest',
+};

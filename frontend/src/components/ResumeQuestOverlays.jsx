@@ -4,6 +4,7 @@ import { ExternalLink, Mail, Play, RotateCcw, Trophy } from 'lucide-react';
 import { getPowerupTheme } from '../data/resumePowerups.js';
 import HighScoresTable from './HighScoresTable.jsx';
 import ResumeDownloadButtons from './ResumeDownloadButtons.jsx';
+import { ShareAction } from './ShareQuestBar.jsx';
 
 const QUEST_LINKS = {
   musicBattleX: 'https://musicbattlex.com',
@@ -53,6 +54,7 @@ export function CompletionScreen({
   leaderboardState,
   recordState,
   unranked,
+  completionVerified,
   onRecordRun,
   onPlayAgain,
 }) {
@@ -86,6 +88,19 @@ export function CompletionScreen({
   const completionTime = completionRun?.completionTimeDisplay || '--:--.--';
   const showRecordForm = leaderboardState?.checked && leaderboardState?.qualified && !recordState?.accepted;
   const showLeaderboard = recordState?.accepted || (leaderboardState?.checked && leaderboardState?.qualified === false);
+
+  const achievement = completionVerified && completionRun?.codexesCollected === completionRun?.totalCodexes
+    && completionRun?.totalCodexes > 0 ? {
+      title: 'The Quest for the Golden Résumé completed',
+      text: [
+        'I completed the Quest for the Golden Résumé!',
+        `Recovered all ${completionRun.totalCodexes} codices.`,
+        recordState?.accepted && recordState.score?.completion_time_display
+          ? `Finished in ${recordState.score.completion_time_display}.` : '',
+        recordState?.accepted && Number.isInteger(recordState.rank)
+          ? `Entered the Samurai Greg Hall of Fame at #${recordState.rank}.` : '',
+      ].filter(Boolean).join(' '),
+    } : null;
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -226,7 +241,8 @@ export function CompletionScreen({
 
         <ResumeDownloadButtons className="mt-6" showViewResume />
 
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
+          {achievement && <ShareAction achievement={achievement} />}
           <Link to={recordState?.score?.id ? `/hall-of-fame#run-${recordState.score.id}` : '/hall-of-fame'}
             target="_blank" rel="noopener"
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-amber-200/50 bg-amber-200/10 px-6 py-3 font-bold text-amber-100 hover:bg-amber-200/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300">

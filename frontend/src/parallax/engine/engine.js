@@ -892,6 +892,11 @@ export function createParallaxEngine(root, options = {}) {
     if (event.key === "Escape" && cancelSwordSequence()) event.preventDefault();
   });
   listen($("resume"), "click", event => options.onViewResume?.(event));
+  if (options.integrated) {
+    listen($("full-story"), "click", () => options.onReadFullStory?.());
+  } else {
+    $("full-story").remove();
+  }
   if (!options.integrated) {
     const play = document.createElement("button");
     play.className = "sg-skip"; play.type = "button"; play.textContent = "Play Game";
