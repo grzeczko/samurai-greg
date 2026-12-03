@@ -15,6 +15,7 @@ OVERLAY = (
     'src/App.jsx',
     'src/components/QuestDiagnosticExport.jsx',
     'src/experience/questDiagnostics.js',
+    'src/experience/gateProbe.js',
     'tools/quest-diagnostic-hooks.js',
     'vite.config.js',
 )
@@ -44,6 +45,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='New output directory for the isolated static directories')
     parser.add_argument('--baseline', default='1ff3ac7f15f4b8b9db38726387ae492f98e6aeeb')
+    parser.add_argument('--candidate-only', action='store_true')
     options = parser.parse_args()
     output = options.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -69,7 +71,10 @@ def main():
         for path in OVERLAY:
             shutil.copyfile(source / 'frontend' / path, baseline_source / 'frontend' / path)
 
-        for label, tree, commit in [('candidate', source, head), ('baseline', baseline_source, baseline)]:
+        builds = [('candidate', source, head)]
+        if not options.candidate_only:
+            builds.append(('baseline', baseline_source, baseline))
+        for label, tree, commit in builds:
             frontend = tree / 'frontend'
             (frontend / 'node_modules').symlink_to(ROOT / 'frontend' / 'node_modules', target_is_directory=True)
             destination = working / f'{label}-compiled'
@@ -92,7 +97,9 @@ def main():
                  'stage', str(destination), str(output / label)],
                 check=True,
             )
-    metadata = {'baseline': {'commit': baseline}, 'candidate': {'baseCommit': head, 'sourceFingerprint': fingerprint}}
+    metadata = {'candidate': {'baseCommit': head, 'sourceFingerprint': fingerprint}}
+    if not options.candidate_only:
+        metadata['baseline'] = {'commit': baseline}
     (output / 'build-identities.json').write_text(json.dumps(metadata, indent=2) + '\n')
     print(json.dumps(metadata, indent=2))
 

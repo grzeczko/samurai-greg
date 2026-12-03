@@ -6,7 +6,7 @@ const BUILD = {
 const STORAGE_KEY = 'samurai-greg-quest-diagnostics-v2';
 const LIMIT = 160;
 const CRITICAL_LIMIT = 72;
-const isCritical = name => /^(game-entry|game-engine|gameplay-start|environments-build|cinematic|codex-collect|boss-(approach|initialize|encounter-start|damage|defeat)|portal-|quest-complete|game-complete|webgl-|exception|unhandled|visibility|pagehide|pageshow|freeze|resume:)/.test(name);
+const isCritical = name => /^(gate:|game-entry|game-engine|gameplay-start|environments-build|cinematic|codex-collect|boss-(approach|initialize|encounter-start|damage|defeat)|portal-|quest-complete|game-complete|webgl-|exception|unhandled|visibility|pagehide|pageshow|freeze|resume:)/.test(name);
 const MILESTONES = [
   ...['game-entry', 'game-engine-create', 'gameplay-start', 'environments-build', 'cinematic-release',
     'boss-approach', 'boss-initialize', 'boss-encounter-start', 'boss-animation', 'boss-attack',
@@ -39,6 +39,10 @@ function startDiagnostics() {
   const enabled = new URLSearchParams(location.search).get('questDiagnostics') === '1';
   if (!enabled) return null;
 
+  const query = new URLSearchParams(location.search);
+  const variant = query.get('gateVariant') ?? 'full';
+  const checkpointMode = query.get('gateProbe');
+  const stream = import.meta.env.MODE === 'quest-diagnostics' && query.get('gateCapture') === '1';
   const runs = new Map();
   const entries = [];
   const critical = [];
@@ -98,7 +102,7 @@ function startDiagnostics() {
       game = { snapshotError: String(error).slice(0, 160) };
     }
     const entry = {
-      run, sequence: ++sequence, checkpoint,
+      run, sequence: ++sequence, checkpoint, variant, checkpointMode,
       timestamp: Date.now(),
       elapsedMs: Math.round(now),
       sinceLastCheckpointMs: Math.round(now - lastRecordAt),
@@ -124,6 +128,15 @@ function startDiagnostics() {
     if (milestoneNames.has(milestone)) {
       milestones.set(milestone, entry);
       persist('milestone', milestone, entry);
+    }
+    if (stream && (/^(gate:|webgl-|exception|unhandled|visibility|pagehide|page-heartbeat|quest-complete|game-complete)/.test(checkpoint))) {
+      try {
+        void fetch('/__quest/trace', {
+          method: 'POST', mode: 'same-origin', keepalive: true,
+          headers: { 'Content-Type': 'application/json', 'X-Quest-Diagnostics': '1' },
+          body: JSON.stringify({ build: BUILD, ...entry }),
+        }).catch(() => {});
+      } catch { /* Local persistence remains available. */ }
     }
   }
 
@@ -159,6 +172,7 @@ function startDiagnostics() {
   document.addEventListener('resume', () => record('resume:document'));
   window.addEventListener('pagehide', event => record('pagehide', { preserved: event.persisted }));
   window.addEventListener('pageshow', event => record('pageshow', { preserved: event.persisted }));
+  if (stream) setInterval(() => { if (!document.hidden) record('page-heartbeat'); }, SAMPLE_MS);
   record('diagnostic-start', { navigationType: performance.getEntriesByType('navigation')[0]?.type });
   return {
     record,
@@ -246,6 +260,9 @@ export function observeQuestGame(game, eventBridge) {
       listeners: [game.events, scene?.events, scene?.input, scene?.input?.keyboard, eventBridge].reduce(
         (total, emitter) => total + (emitter?.eventNames().reduce((count, name) => count + emitter.listenerCount(name), 0) ?? 0), 0),
       scene: scene?.scene.key,
+      gate: scene?.gateCounts ? { ...scene.gateCounts, open: scene.isPortalOpen } : undefined,
+      inputEnabled: game.input?.enabled,
+      activeTweens: scene?.tweens?.getTweens().length,
       scenes: game.scene.getScenes(false).map(entry => ({
         key: entry.scene.key, active: entry.sys.isActive(), paused: entry.sys.isPaused(), sleeping: entry.sys.isSleeping(),
       })),
@@ -261,6 +278,9 @@ export function observeQuestGame(game, eventBridge) {
     return metrics;
   });
   const canvas = game.canvas;
+  const audioContext = game.sound?.context;
+  const audioState = () => recorder.record('gate:audio-context-state', { state: audioContext.state });
+  audioContext?.addEventListener('statechange', audioState);
   const beforeLoss = () => recorder.record('webgl-context-loss:before-handler');
   const afterLoss = () => recorder.record('webgl-context-loss:after-handler');
   const beforeRestore = () => recorder.record('webgl-context-restore:before-handler');
@@ -273,6 +293,7 @@ export function observeQuestGame(game, eventBridge) {
   return () => {
     recorder.record('game-engine-dispose');
     stop();
+    audioContext?.removeEventListener('statechange', audioState);
     canvas?.removeEventListener('webglcontextlost', beforeLoss, true);
     canvas?.removeEventListener('webglcontextlost', afterLoss);
     canvas?.removeEventListener('webglcontextrestored', beforeRestore, true);

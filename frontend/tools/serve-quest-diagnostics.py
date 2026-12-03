@@ -1,11 +1,13 @@
 """Serve a sanitized Samurai Greg static build on one private IPv4 interface."""
 import argparse
 import ipaddress
+import json
 import mimetypes
 import re
 import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Lock
 from urllib.parse import unquote, urlsplit
 
 ASSET_TYPES = {
@@ -70,7 +72,7 @@ def parse_range(value, length):
     return (start, end) if 0 <= start <= end < length else None
 
 
-def serve(root, interface, port, device):
+def serve(root, interface, port, device, trace_log):
     lan = ipaddress.IPv4Interface(interface)
     if not any(lan.network.subnet_of(network) for network in PRIVATE_NETWORKS):
         raise SystemExit('Bind to an RFC 1918 local-network interface.')
@@ -80,6 +82,10 @@ def serve(root, interface, port, device):
     if 'index.html' not in files or any(not is_allowed(path.relative_to(root))
                                        for path in root.rglob('*') if path.is_file() or path.is_symlink()):
         raise SystemExit('Serve a staged, static-only directory.')
+    if trace_log and trace_log.is_relative_to(root):
+        raise SystemExit('Keep the diagnostic log outside the served directory.')
+    trace_lock = Lock()
+    host = f'{lan.ip}:{port}'
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
@@ -93,10 +99,44 @@ def serve(root, interface, port, device):
         def do_GET(self):
             self.respond(send_body=True)
 
-        def respond(self, send_body):
+        def permitted(self):
             client = ipaddress.IPv4Address(self.client_address[0])
-            permitted = client in lan.network and (not device or str(client) in {device, str(lan.ip)})
-            if not permitted or self.headers.get('Host') != f'{lan.ip}:{port}':
+            return (client in lan.network and (not device or str(client) in {device, str(lan.ip)})
+                    and self.headers.get('Host') == host)
+
+        def do_POST(self):
+            if not trace_log or self.path != '/__quest/trace':
+                self.send_error(501)
+                return
+            if (not self.permitted() or self.headers.get('X-Quest-Diagnostics') != '1'
+                    or self.headers.get('Origin') not in {None, 'null', f'http://{host}'}
+                    or self.headers.get('Sec-Fetch-Site') not in {None, 'same-origin'}):
+                self.send_error(403)
+                return
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 8192:
+                    self.close_connection = True
+                    self.send_error(413)
+                    return
+                self.connection.settimeout(5)
+                trace = json.loads(self.rfile.read(length))
+                if not isinstance(trace, dict) or not isinstance(trace.get('checkpoint'), str):
+                    raise ValueError('Missing checkpoint')
+            except (ValueError, UnicodeError, TimeoutError):
+                self.close_connection = True
+                self.send_error(400)
+                return
+            with trace_lock:
+                if trace_log.exists() and trace_log.stat().st_size >= 1024 * 1024:
+                    trace_log.replace(trace_log.with_suffix('.previous.jsonl'))
+                with trace_log.open('a', encoding='utf-8') as log:
+                    log.write(json.dumps(trace, separators=(',', ':')) + '\n')
+            self.send_response(204)
+            self.end_headers()
+
+        def respond(self, send_body):
+            if not self.permitted():
                 self.send_error(403)
                 return
             requested = unquote(urlsplit(self.path).path)
@@ -167,11 +207,13 @@ def main():
     serve_parser.add_argument('--interface', required=True, help='Private IPv4 address and prefix, e.g. 192.168.1.8/24')
     serve_parser.add_argument('--port', required=True, type=int)
     serve_parser.add_argument('--device', help='Optional iPhone IPv4 address')
+    serve_parser.add_argument('--diagnostic-log', type=Path, help='Optional write-only local checkpoint receiver log')
     options = parser.parse_args()
     if options.command == 'stage':
         stage(options.source.resolve(), options.target.resolve())
     else:
-        serve(options.root.resolve(), options.interface, options.port, options.device)
+        serve(options.root.resolve(), options.interface, options.port, options.device,
+              options.diagnostic_log.resolve() if options.diagnostic_log else None)
 
 
 if __name__ == '__main__':
