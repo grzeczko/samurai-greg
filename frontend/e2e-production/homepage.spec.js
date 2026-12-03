@@ -71,6 +71,15 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   }
 });
 
+test('cross-route Play Game opens the production quest after the lazy homepage loads', async ({ page }) => {
+  test.skip(process.env.VITE_PARALLAX_INTRO !== 'true', 'Requires the cinematic build');
+  await page.route('**/api/**', route => route.fulfill({ json: { data: [] } }));
+  await page.goto('/resume');
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Play Game' }).click();
+  await expect(page).toHaveURL(/\/#quest-section$/);
+  await expect(page.locator('.objective-screen')).toBeVisible({ timeout: 15_000 });
+});
+
 test('press reloads with its own crawler metadata and no game resources', async ({ page }) => {
   const response = await page.request.get('/press');
   const html = await response.text();

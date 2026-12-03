@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 export const portfolioHero = page => page.locator('.portfolio-opening, .mobile-opening:has(.portfolio-title)');
 export async function primaryDestination(page, name) {
   const nav = page.getByRole('navigation', { name: 'Primary', exact: true });
+  await expect(nav).toBeVisible();
   const menu = nav.getByRole('button', { name: 'Menu', exact: true });
   if (await menu.isVisible() && await menu.getAttribute('aria-expanded') === 'false') await menu.click();
   return nav.getByRole('link', { name, exact: true });
