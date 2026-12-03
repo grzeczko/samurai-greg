@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, RouterProvider, Outlet, useLocation } from 'react-router-dom';
+import QuestDiagnosticExport from './components/QuestDiagnosticExport.jsx';
+import { QUEST_DIAGNOSTICS_BUILD } from './experience/questDiagnostics.js';
 import CinematicHome from './components/CinematicHome.jsx';
 import Home from './components/Home.jsx';
 const LegacyGame = lazy(() => import('./components/GameContainer.jsx'));
@@ -48,7 +50,7 @@ const router = createBrowserRouter([{
 }]);
 
 function App() {
-  return <RouterProvider router={router} />;
+  return <>{QUEST_DIAGNOSTICS_BUILD && <QuestDiagnosticExport />}<RouterProvider router={router} /></>;
 }
 
 export default App;

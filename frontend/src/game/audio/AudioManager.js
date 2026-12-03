@@ -256,10 +256,13 @@ class AudioManager {
       return;
     }
 
-    scene.sound.play(key, {
+    const sound = scene.sound.add(key);
+    sound.once('complete', sound.destroy, sound);
+    const started = sound.play({
       ...config,
       volume: finalVolume,
     });
+    if (!started) scene.sound.remove(sound);
   }
 
   waitForSceneAudioUnlock(scene, timeoutMs = 900) {

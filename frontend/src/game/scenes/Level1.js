@@ -10,6 +10,7 @@ import { gameControls } from '../input/controlsState.js';
 import {
   SFX_KEYS,
   TEXTURE_KEYS,
+  createBackgroundTile,
   createGameAnimations,
   playSfx,
   preloadGameAssets,
@@ -17,6 +18,7 @@ import {
 import { createSectionSign } from '../ui/worldVisuals.js';
 import { audioManager } from '../audio/AudioManager.js';
 import { RunTimer } from '../timing/RunTimer.js';
+import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint, questDiagnosticsEnabled } from '../../experience/questDiagnostics.js';
 
 const TILE_SIZE = 32;
 const WALL_FACE_VISUAL_EXTENSION = 4;
@@ -257,6 +259,12 @@ export class Level1 extends Phaser.Scene {
 
   create() {
     createGameAnimations(this);
+    if (QUEST_DIAGNOSTICS_BUILD) {
+      this.diagnosticsEnabled = questDiagnosticsEnabled();
+      this.diagnosticZone = null;
+      this.diagnosticApproachingBoss = false;
+      this.diagnosticBossState = null;
+    }
     this.score = 0;
     this.lives = 3;
     this.isGameActive = false;
@@ -321,6 +329,7 @@ export class Level1 extends Phaser.Scene {
       this.startGame();
     }
 
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('level-initialized');
     eventBridge.emit('game:ready');
   }
 
@@ -335,6 +344,8 @@ export class Level1 extends Phaser.Scene {
     this.enemies.forEach(enemy => enemy.update(this.player.getSprite()));
     this.boss?.update(this.player.getSprite());
 
+    if (QUEST_DIAGNOSTICS_BUILD && this.diagnosticsEnabled) this.recordGameplayLocation();
+
     if (this.player.getSprite().y > WORLD.HEIGHT + 100) {
       if (this.currentCheckpoint.id === 'bossArena' && this.isBossEncounterStarted && !this.isBossDefeated) {
         this.handleBossPlayerDefeat();
@@ -342,6 +353,23 @@ export class Level1 extends Phaser.Scene {
       }
 
       this.resetPlayer('Careful down there.');
+    }
+  }
+
+  recordGameplayLocation() {
+    const x = this.player.getSprite().x;
+    const zone = LEVEL_ZONES.find(zone => x >= zone.startX && x < zone.endX)?.id;
+    if (zone && zone !== this.diagnosticZone) {
+      this.diagnosticZone = zone;
+      questCheckpoint('environment', { zone });
+    }
+    const approachingBoss = this.isBossArenaReady && !this.isBossEncounterStarted
+      && !this.isBossDefeated && x >= BOSS_ARENA.triggerX - 200;
+    if (approachingBoss && !this.diagnosticApproachingBoss) questCheckpoint('boss-approach');
+    this.diagnosticApproachingBoss = approachingBoss;
+    if (this.boss.isActive() && this.boss.state !== this.diagnosticBossState) {
+      this.diagnosticBossState = this.boss.state;
+      questCheckpoint('boss-state', { state: this.boss.state });
     }
   }
 
@@ -525,27 +553,29 @@ export class Level1 extends Phaser.Scene {
   createBackground() {
     this.add.rectangle(WORLD.WIDTH / 2, WORLD.HEIGHT / 2, WORLD.WIDTH, WORLD.HEIGHT, COLORS.BACKGROUND).setDepth(0);
 
-    this.add.tileSprite(WORLD.WIDTH / 2, WORLD.HEIGHT / 2, WORLD.WIDTH, WORLD.HEIGHT, TEXTURE_KEYS.AUTUMN_BG_FAR)
+    createBackgroundTile(this, WORLD.WIDTH / 2, WORLD.HEIGHT / 2, WORLD.WIDTH, WORLD.HEIGHT, TEXTURE_KEYS.AUTUMN_BG_FAR)
       .setTileScale(3.35, 3.35)
       .setAlpha(0.58)
       .setDepth(1);
-    this.add.tileSprite(WORLD.WIDTH / 2, WORLD.HEIGHT / 2, WORLD.WIDTH, WORLD.HEIGHT, TEXTURE_KEYS.AUTUMN_BG_MID)
+    createBackgroundTile(this, WORLD.WIDTH / 2, WORLD.HEIGHT / 2, WORLD.WIDTH, WORLD.HEIGHT, TEXTURE_KEYS.AUTUMN_BG_MID)
       .setTileScale(3.35, 3.35)
       .setAlpha(0.34)
       .setDepth(2);
-    this.add.tileSprite(WORLD.WIDTH / 2, WORLD.HEIGHT / 2, WORLD.WIDTH, WORLD.HEIGHT, TEXTURE_KEYS.AUTUMN_BG_NEAR)
+    createBackgroundTile(this, WORLD.WIDTH / 2, WORLD.HEIGHT / 2, WORLD.WIDTH, WORLD.HEIGHT, TEXTURE_KEYS.AUTUMN_BG_NEAR)
       .setTileScale(3.35, 3.35)
       .setAlpha(0.38)
       .setDepth(3);
   }
 
   onCollectibleCollected(collectible) {
-    if (!collectible.collect()) {
+    // Arcade can still evaluate other overlaps in the physics step that paused it.
+    if (!this.isGameActive || !collectible.collect()) {
       return;
     }
 
     this.score += 100;
     this.codexesCollected += 1;
+    if (QUEST_DIAGNOSTICS_BUILD && this.diagnosticsEnabled) this.recordGameplayLocation();
     playSfx(this, SFX_KEYS.PICKUP, { volume: 0.34 });
     eventBridge.emit('collectible:collected', collectible.powerup);
     this.collectibles = this.collectibles.filter(c => c !== collectible);
@@ -1888,12 +1918,13 @@ export class Level1 extends Phaser.Scene {
     }
 
     this.isBossArenaReady = true;
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('boss-arena-unlocked');
     playSfx(this, SFX_KEYS.PORTAL, { volume: 0.34, rate: 0.78, detune: -180 });
     this.updateHud('The final gate has awakened.');
   }
 
   onBossArenaEntered() {
-    if (this.isBossDefeated || this.isBossEncounterStarted || this.isBossIntroPlaying || this.isBossResetting) {
+    if (!this.isGameActive || this.isBossDefeated || this.isBossEncounterStarted || this.isBossIntroPlaying || this.isBossResetting) {
       return;
     }
 
@@ -1917,6 +1948,7 @@ export class Level1 extends Phaser.Scene {
     }
 
     const mobileGameplayDevice = this.isMobileGameplayDevice();
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('boss-intro-start', { retry, mobileGameplayDevice });
 
     this.isBossIntroPlaying = true;
     this.isBossResetting = false;
@@ -1941,6 +1973,7 @@ export class Level1 extends Phaser.Scene {
 
     this.boss.resetForRetry();
     this.boss.startIntro({ immediate: mobileGameplayDevice });
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('boss-visible', { retry });
 
     this.time.delayedCall(mobileGameplayDevice ? 1260 : 1550, () => {
       if (this.isQuestComplete || this.isBossDefeated) {
@@ -1956,6 +1989,7 @@ export class Level1 extends Phaser.Scene {
       }
       this.cameras.main.startFollow(this.player.getSprite());
       this.updateHud(retry ? 'Face the Gatekeeper again.' : 'Defeat the Gatekeeper.');
+      if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('boss-combat', { retry });
     });
   }
 
@@ -2199,6 +2233,7 @@ export class Level1 extends Phaser.Scene {
 
     gameControls.resetTouch();
     this.isBossDefeated = true;
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('boss-defeated');
     this.isBossEncounterStarted = false;
     this.isBossIntroPlaying = false;
     this.isBossResetting = false;
@@ -2362,6 +2397,7 @@ export class Level1 extends Phaser.Scene {
     this.physics.pause();
     playSfx(this, SFX_KEYS.PORTAL, { volume: 0.5 });
     this.updateHud('Resume Quest Complete!');
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('game-complete');
 
     eventBridge.emit('quest:complete', {
       score: this.score,

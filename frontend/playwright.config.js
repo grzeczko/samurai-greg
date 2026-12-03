@@ -12,9 +12,9 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'chromium-webgl', grep: /context loss/, use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }, viewport: { width: 1440, height: 900 } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
-    { name: 'firefox', testMatch: ['**/codex.spec.js', '**/polish.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js'], use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
+    { name: 'firefox', testMatch: ['**/codex.spec.js', '**/polish.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js', '**/boss-endurance.spec.js'], use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } },
-    { name: 'mobile-chromium', testMatch: ['**/codex.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js', '**/parallax-resize.spec.js'], use: { ...devices['Pixel 7'] } },
+    { name: 'mobile-chromium', testMatch: ['**/codex.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js', '**/parallax-resize.spec.js', '**/boss-endurance.spec.js'], use: { ...devices['Pixel 7'] } },
   ],
   webServer: { command: `VITE_PARALLAX_INTRO=true npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`, url: baseURL, reuseExistingServer: true },
 });

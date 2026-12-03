@@ -331,18 +331,18 @@ test('reward particles and audible UI cues play through the codex pause', async 
   await startGame(page);
   await page.evaluate(() => {
     const game = window.__testGame;
-    const play = game.sound.play.bind(game.sound);
+    const add = game.sound.add.bind(game.sound);
     window.__codexSounds = [];
-    game.sound.play = (key, config) => {
-      const played = play(key, config);
-      window.__codexSounds.push({ key, played, state: game.sound.context.state, volume: config.volume });
-      return played;
+    game.sound.add = (key, config) => {
+      const sound = add(key, config);
+      sound.once('play', () => window.__codexSounds.push({ key, state: game.sound.context.state, volume: sound.volume }));
+      return sound;
     };
   });
   const dialog = await collect(page, 'music-battle-x');
   await expect(dialog).toBeVisible();
   const soundNames = () => page.evaluate(() => window.__codexSounds
-    .filter(sound => sound.played && sound.state === 'running' && sound.volume > 0).map(sound => sound.key));
+    .filter(sound => sound.state === 'running' && sound.volume > 0).map(sound => sound.key));
   await expect.poll(soundNames).toEqual(expect.arrayContaining(['sfx-pickup', 'sfx-menu-confirm', 'sfx-portal']));
   const rewardParticles = () => page.evaluate(() => window.__testGame.scene.keys.Level1.children.list
     .filter(child => child.type === 'Arc' && child.depth === 30).length);

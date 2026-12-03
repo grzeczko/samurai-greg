@@ -5,6 +5,7 @@ import ShareQuestBar from './ShareQuestBar.jsx';
 import PortfolioRecognition from './PortfolioRecognition.jsx';
 import { focusQuestGame } from '../experience/focus.js';
 import { initialExperience, experienceReducer, experienceState } from '../experience/state.js';
+import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint } from '../experience/questDiagnostics.js';
 import { GAME_HEADER_COPY as copy, PROFESSIONAL_TITLE } from './gameHeaderCopy.js';
 import { resumeLinks } from '../data/resumeData.js';
 import { RESUME_FILES } from '../data/resumeFiles.js';
@@ -157,6 +158,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     return () => { document.removeEventListener('visibilitychange', visibility); observer?.disconnect(); };
   }, [lightweight, mobileAnimated]);
   const enterGame = useCallback(() => {
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-to-game');
     engine.current?.pause();
     dispatch({ type: 'ENTER_GAME' });
     const game = document.getElementById('quest-section');
@@ -175,6 +177,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   }, [routeState, enterGame]);
   const openingId = mobileAnimated ? 'mobile-cinematic' : 'cinematic-intro';
   const replay = useCallback(() => {
+    if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('return-to-cinematic');
     // Keep the existing Phaser session mounted while returning to the opening.
     pendingJourney.current = false;
     dispatch({ type: 'REPLAY' });

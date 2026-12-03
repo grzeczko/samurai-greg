@@ -571,9 +571,7 @@ export class Player {
   clearThrowProjectiles() {
     // The physics plugin can destroy its groups before the Player shutdown hook.
     if (!this.throwProjectiles?.scene) return;
-    this.throwProjectiles.getChildren().forEach((projectile) => {
-      this.destroyThrowProjectile(projectile);
-    });
+    this.throwProjectiles.clear(true, true);
   }
 
   replenishThrows() {

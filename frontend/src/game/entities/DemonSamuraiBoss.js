@@ -42,7 +42,7 @@ export class DemonSamuraiBoss {
     this.slamResolved = false;
     this.hitCount = 0;
     this.rageActive = false;
-    this.timers = [];
+    this.timers = new Set();
 
     this.aura = scene.add.circle(x, y + 12, 64, 0xef4444, 0.16)
       .setDepth(21)
@@ -484,12 +484,15 @@ export class DemonSamuraiBoss {
 
   clearTimers() {
     this.timers.forEach(timer => timer.remove(false));
-    this.timers = [];
+    this.timers.clear();
   }
 
   addTimer(delay, callback) {
-    const timer = this.scene.time.delayedCall(delay, callback);
-    this.timers.push(timer);
+    const timer = this.scene.time.delayedCall(delay, () => {
+      this.timers.delete(timer);
+      callback();
+    });
+    this.timers.add(timer);
     return timer;
   }
 

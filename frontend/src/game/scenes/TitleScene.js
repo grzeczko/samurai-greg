@@ -4,6 +4,7 @@ import {
   ANIM_KEYS,
   SFX_KEYS,
   TEXTURE_KEYS,
+  createBackgroundTile,
   createGameAnimations,
   playSfx,
   preloadGameAssets,
@@ -100,15 +101,15 @@ export class TitleScene extends Phaser.Scene {
   createBackdrop(width, height) {
     this.add.rectangle(width / 2, height / 2, width, height, 0x07080c).setDepth(0);
 
-    const far = this.add.tileSprite(width / 2, height / 2, width, height, TEXTURE_KEYS.AUTUMN_BG_FAR)
+    const far = createBackgroundTile(this, width / 2, height / 2, width, height, TEXTURE_KEYS.AUTUMN_BG_FAR)
       .setScale(3.35)
       .setAlpha(0.72)
       .setDepth(1);
-    const mid = this.add.tileSprite(width / 2, height / 2, width, height, TEXTURE_KEYS.AUTUMN_BG_MID)
+    const mid = createBackgroundTile(this, width / 2, height / 2, width, height, TEXTURE_KEYS.AUTUMN_BG_MID)
       .setScale(3.35)
       .setAlpha(0.55)
       .setDepth(2);
-    const near = this.add.tileSprite(width / 2, height / 2, width, height, TEXTURE_KEYS.AUTUMN_BG_NEAR)
+    const near = createBackgroundTile(this, width / 2, height / 2, width, height, TEXTURE_KEYS.AUTUMN_BG_NEAR)
       .setScale(3.35)
       .setAlpha(0.42)
       .setDepth(3);
@@ -1169,8 +1170,9 @@ export class TitleScene extends Phaser.Scene {
 
     this.sound.stopByKey(SFX_KEYS.TITLE_BGM);
     this.sound.stopByKey(SFX_KEYS.TITLE_AMBIENT);
-    this.sound.stopByKey(SFX_KEYS.MENU_HOVER);
-    this.sound.stopByKey(SFX_KEYS.MENU_CONFIRM);
+    for (const key of [SFX_KEYS.MENU_HOVER, SFX_KEYS.MENU_CONFIRM]) {
+      this.sound.getAll(key).forEach(sound => this.sound.remove(sound));
+    }
   }
 
   beginQuest() {
