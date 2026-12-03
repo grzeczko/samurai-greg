@@ -14,6 +14,11 @@ use Illuminate\Support\Str;
 
 class HighScoreController extends Controller
 {
+    private const PUBLIC_SCORE_COLUMNS = [
+        'id', 'player_name', 'location', 'completion_time_ms', 'completion_time_display',
+        'completed_at', 'codexes_collected', 'total_codexes',
+    ];
+
     private const QUEST_CODEX_COUNT = 18;
 
     public function createSession(): JsonResponse
@@ -99,7 +104,7 @@ class HighScoreController extends Controller
         $limit = $this->leaderboardLimit();
 
         if ($request->query('view') === 'chronicle') {
-            $page = $this->rankedScores()->simplePaginate(25);
+            $page = $this->rankedScores()->simplePaginate(25, self::PUBLIC_SCORE_COLUMNS);
             $payload = [
                 'success' => true,
                 'scores' => $page->getCollection()
@@ -109,20 +114,23 @@ class HighScoreController extends Controller
             ];
 
             if ($page->currentPage() === 1) {
-                $eligible = $this->eligibleScores();
+                $totals = $this->eligibleScores()
+                    ->toBase()
+                    ->selectRaw('COUNT(*) AS recorded_runs')
+                    ->selectRaw('COUNT(CASE WHEN total_codexes > 0 AND codexes_collected = total_codexes THEN 1 END) AS perfect_collections')
+                    ->first();
+
                 $payload['statistics'] = [
-                    'recorded_runs' => $eligible->count(),
+                    'recorded_runs' => (int) $totals->recorded_runs,
                     'fastest_time' => $page->items()[0]->completion_time_display ?? null,
-                    'perfect_collections' => $eligible->where('total_codexes', '>', 0)
-                        ->whereColumn('codexes_collected', 'total_codexes')
-                        ->count(),
+                    'perfect_collections' => (int) $totals->perfect_collections,
                 ];
             }
 
             return response()->json($payload);
         }
 
-        $scores = $this->rankedScores()->limit($limit)->get()
+        $scores = $this->rankedScores()->limit($limit)->get(self::PUBLIC_SCORE_COLUMNS)
             ->map(fn (HighScore $score, int $index) => $this->serializeScore($score, $index + 1))
             ->all();
 
