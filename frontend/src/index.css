@@ -430,6 +430,10 @@ body.game-mobile-viewport-lock {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
+.objective-screen__briefing {
+  display: contents;
+}
+
 .objective-screen__panel::before,
 .objective-screen__panel::after {
   content: '';
@@ -1649,6 +1653,22 @@ body.game-mobile-viewport-lock {
 
   .game-shell--mobile .objective-screen__panel {
     width: min(96%, 41rem);
+  }
+
+  .game-shell--mobile.game-shell--integrated .objective-screen__briefing {
+    display: block;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .game-shell--mobile.game-shell--integrated .objective-screen__story {
+    min-height: 0;
+    overflow-y: visible;
+  }
+
+  .game-shell--mobile.game-shell--integrated .objective-screen__button {
+    min-height: 44px;
   }
 
   .game-shell--mobile .objective-screen__header {
