@@ -20,8 +20,22 @@ test('artwork context loss restores DOM and resumes textured drawing after recov
     };
   });
   await page.goto('/intro-preview');
-  await page.locator('.sg-parallax').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => window.__intro?.getState().ready);
+  await page.locator('.sg-parallax').evaluate(stage => stage.scrollIntoView({ behavior: 'instant' }));
   const sky = page.locator('[data-sg=set-w1] img').first();
+  const contextAvailable = await page.evaluate(() => {
+    const artworkContext = window.artworkContext;
+    const available = typeof OffscreenCanvas !== 'undefined' && !!new OffscreenCanvas(8, 8).getContext('webgl');
+    window.artworkContext = artworkContext;
+    return available;
+  });
+  if (!contextAvailable) {
+    expect(test.info().project.name).not.toBe('chromium-webgl');
+    await expect(sky).toBeVisible();
+    await expect(page.locator(outputs)).toHaveCount(0);
+    test.info().annotations.push({ type: 'environment', description: 'Offscreen WebGL unavailable; verified automatic DOM fallback' });
+    return;
+  }
   await expect(sky).toHaveCSS('display', 'none');
   const uploads = await page.evaluate(() => window.artworkUploads);
   expect(uploads).toBeGreaterThan(0);
@@ -29,10 +43,12 @@ test('artwork context loss restores DOM and resumes textured drawing after recov
   expect(await page.evaluate(() => window.artworkUploads)).toBe(uploads);
   await page.evaluate(() => {
     window.loss = window.artworkContext.getExtension('WEBGL_lose_context');
+    window.artworkContext.canvas.addEventListener('webglcontextlost', () => { window.artworkLost = true; }, { once: true });
     window.loss.loseContext();
   });
+  await page.waitForFunction(() => window.artworkLost);
   await expect(sky).toBeVisible();
-  await page.waitForTimeout(150); // Chromium enforces a minimum interval before restoration.
+  await page.waitForTimeout(250); // Chromium enforces a minimum interval after the loss event.
   await page.evaluate(() => window.loss.restoreContext());
   await expect.poll(async () => {
     await draw(page, 1.4);
