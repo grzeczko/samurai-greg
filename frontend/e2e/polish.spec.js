@@ -78,9 +78,12 @@ test('recognition and résumé controls expose their visible names on compact sc
   await expect(article).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto('/resume');
-  await expect(page.locator('.resume-action-bar').getByRole('link', { name: 'Contact Me', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Download PDF Resume', exact: true })).toHaveAttribute('download', /\.pdf$/);
-  await expect(page.getByRole('link', { name: 'Download DOCX Resume', exact: true })).toHaveAttribute('download', /\.docx$/);
+  const resume = page.getByRole('main');
+  const downloads = resume.getByRole('group', { name: 'Résumé downloads' });
+  await expect(resume.getByRole('link', { name: /Back to Resume Quest|Contact Me/ })).toHaveCount(0);
+  await expect(downloads.getByRole('link', { name: 'Download PDF Résumé', exact: true })).toHaveAttribute('download', /\.pdf$/);
+  await expect(downloads.getByRole('link', { name: 'Download DOCX Résumé', exact: true })).toHaveAttribute('download', /\.docx$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
 test('press is reachable from primary routes and has accessible, responsive article content', async ({ page }) => {

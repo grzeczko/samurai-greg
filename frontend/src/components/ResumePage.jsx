@@ -1,7 +1,10 @@
-import { ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import {
+  Globe2, MapPin, MessageSquareCode, SquareCode, UsersRound,
+} from 'lucide-react';
 import { resumeData, resumeLinks } from '../data/resumeData.js';
+import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from './gameHeaderCopy.js';
 import ResumeDownloadButtons from './ResumeDownloadButtons.jsx';
+import './resume-folio.css';
 
 const inlineLinks = [
   { text: 'Rzeczko.com', href: resumeLinks.interactiveResume },
@@ -52,7 +55,7 @@ function InlineLinkedText({ text }) {
         href={nextMatch.link.href}
         target="_blank"
         rel="noreferrer"
-        className="resume-link"
+        className="folio-link"
       >
         {nextMatch.link.text}
       </a>
@@ -63,29 +66,54 @@ function InlineLinkedText({ text }) {
   return parts;
 }
 
-function ContactRow({ items }) {
+const professionalProfiles = {
+  [resumeLinks.interactiveResume]: { label: 'Rzeczko.com', Icon: Globe2 },
+  [resumeLinks.linkedIn]: { label: 'LinkedIn', Icon: UsersRound },
+  [resumeLinks.github]: { label: 'GitHub', Icon: SquareCode },
+  [resumeLinks.stackOverflow]: { label: 'Stack Overflow', Icon: MessageSquareCode },
+};
+
+function ProfessionalLinks() {
   return (
-    <p className="resume-contact-row">
-      {items.map((item, index) => (
-        <span key={item.text}>
-          {index > 0 && <span className="resume-contact-separator"> • </span>}
-          {item.href ? (
-            <a href={item.href} target={item.href.startsWith('http') ? '_blank' : undefined} rel={item.href.startsWith('http') ? 'noreferrer' : undefined} className="resume-link">
-              {item.text}
-            </a>
-          ) : (
-            item.text
-          )}
-        </span>
-      ))}
-    </p>
+    <ul className="folio-profiles" role="list" aria-label="Location and professional profiles">
+      {resumeData.contactRows.flat().map(({ href, text }) => {
+        const profile = professionalProfiles[href];
+        const Icon = profile?.Icon ?? (href ? Globe2 : MapPin);
+        return (
+          <li key={href ?? text}>
+            {href ? (
+              <a className="folio-link" href={href} target="_blank" rel="noreferrer">
+                <Icon size={15} aria-hidden="true" /> {profile?.label ?? text}
+              </a>
+            ) : <span><Icon size={15} aria-hidden="true" /> {text}</span>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function Section({ title, children }) {
+function Hero() {
   return (
-    <section className="resume-section">
-      <h2 className="resume-section-title">{title}</h2>
+    <header className="folio-hero">
+      <div className="folio-identity">
+        <p className="folio-eyebrow">The Golden Résumé</p>
+        <h1>{resumeData.name}</h1>
+        <p className="folio-professional-title">{PROFESSIONAL_TITLE}</p>
+        <p className="folio-tagline">{GAME_HEADER_COPY.tagline}</p>
+      </div>
+      <div className="resume-no-print" role="group" aria-label="Résumé downloads">
+        <ResumeDownloadButtons variant="resume" />
+      </div>
+      <ProfessionalLinks />
+    </header>
+  );
+}
+
+function Section({ id, title, children }) {
+  return (
+    <section className="folio-section" id={id} aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`}>{title}</h2>
       {children}
     </section>
   );
@@ -93,122 +121,99 @@ function Section({ title, children }) {
 
 function BulletList({ items }) {
   return (
-    <ul className="resume-bullets">
-      {items.map(item => (
-        <li key={item}>
-          <InlineLinkedText text={item} />
-        </li>
-      ))}
+    <ul className="folio-bullets">
+      {items.map(item => <li key={item}><InlineLinkedText text={item} /></li>)}
     </ul>
+  );
+}
+
+function TechnicalExpertise() {
+  return (
+    <div className="folio-technologies">
+      {resumeData.coreTechnologies.map(({ label, technologies }) => (
+        <div className="folio-technology" key={label}>
+          <h3>{label}</h3>
+          <ul className="folio-tags" role="list">
+            {technologies.map(technology => <li key={technology}>{technology}</li>)}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
 function ExperienceEntry({ entry }) {
   return (
-    <article className="resume-job">
-      <div className="resume-job-heading">
-        <div>
+    <article className="folio-job">
+      <header className="folio-job-heading">
+        <div className="folio-job-identity">
           <h3>{entry.company}</h3>
-          <p className="resume-job-title">{entry.title}</p>
-          <p className="resume-job-site">
-            <InlineLinkedText text={entry.website} />
-          </p>
+          <p className="folio-job-title">{entry.title}</p>
+          <p className="folio-job-site"><InlineLinkedText text={entry.website} /></p>
         </div>
-        <p className="resume-job-dates">{entry.dates}</p>
-      </div>
+        <div className="folio-job-meta">
+          <p className="folio-job-dates">{entry.dates}</p>
+          <p>{entry.location}</p>
+        </div>
+      </header>
       <BulletList items={entry.bullets} />
     </article>
   );
 }
 
+function EducationEntry({ institution, program, dates, detail }) {
+  return (
+    <div className="folio-education">
+      <h3>{institution}</h3>
+      <p>{program}</p>
+      <p className="folio-education-dates">{dates}</p>
+      {detail && <p className="folio-education-detail">{detail}</p>}
+    </div>
+  );
+}
+
 export default function ResumePage() {
   return (
-    <main className="resume-page relative isolate min-h-screen overflow-hidden px-4 py-6 text-slate-900 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-      <div className="resume-page__backdrop" aria-hidden="true">
-        <div className="resume-page__fog" />
-        <div className="resume-page__glow" />
-        <div className="resume-page__grid" />
-      </div>
+    <main className="golden-folio">
+      <article className="folio-paper">
+        <Hero />
 
-      <div className="resume-page__shell relative z-10 mx-auto max-w-7xl">
-      <div className="resume-no-print resume-action-bar mx-auto mb-6 flex max-w-[62.5rem] flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          to="/"
-          className="resume-action-bar__back inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
-        >
-          <ArrowLeft size={17} aria-hidden="true" />
-          Back to Resume Quest
-        </Link>
-        <ResumeDownloadButtons variant="resume" showContact />
-      </div>
-
-      <article className="resume-sheet mx-auto max-w-[62.5rem] px-6 py-8 sm:px-10 md:px-12 md:py-10">
-        <header className="resume-header">
-          <h1>{resumeData.name}</h1>
-          {resumeData.contactRows.map(row => (
-            <ContactRow key={row.map(item => item.text).join('|')} items={row} />
-          ))}
-        </header>
-
-        <Section title="SUMMARY">
-          <p className="resume-summary">{resumeData.summary}</p>
+        <Section id="summary" title="Professional Summary">
+          <p className="folio-summary">{resumeData.summary}</p>
         </Section>
 
-        <Section title="CORE TECHNOLOGIES">
-          <table className="resume-tech-table">
-            <tbody>
-              {resumeData.coreTechnologies.map(row => (
-                <tr key={row.label}>
-                  <th scope="row">{row.label}</th>
-                  <td>{row.value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <Section id="expertise" title="Technical Expertise">
+          <TechnicalExpertise />
         </Section>
 
-        <Section title="PROFESSIONAL EXPERIENCE">
-          {resumeData.professionalExperience.map(entry => (
-            <ExperienceEntry key={entry.company} entry={entry} />
-          ))}
+        <Section id="experience" title="Professional Experience">
+          {resumeData.professionalExperience.map(entry => <ExperienceEntry key={entry.company} entry={entry} />)}
         </Section>
 
-        <Section title="EARLIER EXPERIENCE">
-          {resumeData.earlierExperience.map(entry => (
-            <ExperienceEntry key={entry.company} entry={entry} />
-          ))}
+        <Section id="earlier-experience" title="Earlier Experience">
+          {resumeData.earlierExperience.map(entry => <ExperienceEntry key={entry.company} entry={entry} />)}
         </Section>
 
-        <Section title="ADDITIONAL ROLES (SELECTED)">
+        <Section id="additional-roles" title="Additional Roles (Selected)">
           {resumeData.additionalRoles.map(role => (
-            <div className="resume-additional-role" key={role.title ?? role.text}>
-              {role.title && <p className="resume-additional-title">{role.title}</p>}
+            <div className="folio-additional" key={role.title ?? role.text}>
+              {role.title && <h3>{role.title}</h3>}
               {role.bullets && <BulletList items={role.bullets} />}
-              {role.text && (
-                <p className="resume-additional-text">
-                  <InlineLinkedText text={role.text} />
-                </p>
-              )}
+              {role.text && <p><InlineLinkedText text={role.text} /></p>}
             </div>
           ))}
         </Section>
 
-        <Section title="EDUCATION">
-          {resumeData.education.map(item => (
-            <div className="resume-education-item" key={item.title}>
-              <p className="resume-education-title">{item.title}</p>
-              {item.detail && <p className="resume-education-detail">{item.detail}</p>}
-            </div>
-          ))}
+        <Section id="education" title="Education">
+          {resumeData.education.map(item => <EducationEntry key={item.institution} {...item} />)}
         </Section>
 
-        <Section title="SELECTED ACHIEVEMENTS">
+        <Section id="achievements" title="Selected Achievements">
           <BulletList items={resumeData.selectedAchievements} />
         </Section>
 
-        <p className="resume-references">{resumeData.references}</p>
+        <p className="folio-references">{resumeData.references}</p>
       </article>
-      </div>
     </main>
   );
 }
