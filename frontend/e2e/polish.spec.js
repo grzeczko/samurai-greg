@@ -71,7 +71,7 @@ test('recognition and résumé controls expose their visible names on compact sc
   const region = page.getByRole('region', { name: 'Featured In' });
   await expect(region.getByRole('heading', { name: 'Samurai Greg: The Interactive Résumé Built with Phaser 4 and Laravel' })).toBeVisible();
   const article = region.getByRole('link', { name: 'Read the Feature', exact: true });
-  await expect(article).toHaveAttribute('href', 'https://phaser.io/news/2026/07/samurai-greg-phaser-resume-game');
+  await expect(article).toHaveAttribute('href', 'https://www.phaser.io/news/2026/07/samurai-greg-phaser-resume-game');
   await expect(region.getByText('Phaser News', { exact: true })).toBeVisible();
   await expect(region.locator('time')).toHaveAttribute('datetime', '2026-07-17');
   await article.focus();
@@ -100,7 +100,7 @@ test('press is reachable from primary routes and has accessible, responsive arti
     await expect(await primaryDestination(page, 'Press & Recognition')).toHaveAttribute('aria-current', 'page');
     if (width <= 700) await page.keyboard.press('Escape');
     const article = page.getByRole('article');
-    await expect(article.getByRole('link', { name: 'Read Full Article on Phaser News' })).toHaveAttribute('href', 'https://phaser.io/news/2026/07/samurai-greg-phaser-resume-game');
+    await expect(article.getByRole('link', { name: 'Read Full Article on Phaser News' })).toHaveAttribute('href', 'https://www.phaser.io/news/2026/07/samurai-greg-phaser-resume-game');
     await expect(article.getByRole('img')).toBeVisible();
     await expect.poll(() => article.getByRole('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
