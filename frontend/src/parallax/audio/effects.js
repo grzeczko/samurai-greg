@@ -56,20 +56,43 @@ export function createCinematicEffects() {
 
   async function load(cue) {
     if (cue.buffer || cue.request) return;
-    cue.request = new AbortController();
+    const request = new AbortController();
+    const decoder = context;
+    cue.request = request;
     try {
-      const response = await fetch(cue.src, { signal: cue.request.signal });
+      const response = await fetch(cue.src, { signal: request.signal });
       if (!response.ok) return;
       const bytes = await response.arrayBuffer();
-      if (destroyed) return;
-      const decoded = await context.decodeAudioData(bytes);
-      if (!destroyed) cue.buffer = decoded;
+      if (cue.request !== request) return;
+      const decoded = await decoder.decodeAudioData(bytes);
+      if (cue.request === request) cue.buffer = decoded;
     } catch { /* Missing or unsupported media leaves the scene usable. */ }
-    finally { cue.request = null; }
+    finally { if (cue.request === request) cue.request = null; }
+  }
+
+  function release(cue) {
+    cue.request?.abort();
+    cue.request = null;
+    stop(cue);
+    stopFading(cue);
+    cue.buffer = null;
+  }
+
+  function close() {
+    if (context && context.state !== 'closed') void context.close().catch(() => {});
+    context = null;
   }
 
   return {
     unlock,
+    retain(chapter) {
+      let needed = false;
+      for (const cue of Object.values(cues)) {
+        if (chapter >= cue.prepareFromChapter) needed = true;
+        else release(cue);
+      }
+      if (!needed) close();
+    },
     prepare(chapter) {
       if (destroyed) return;
       const eligible = Object.values(cues).filter(cue => chapter >= cue.prepareFromChapter);
@@ -130,13 +153,8 @@ export function createCinematicEffects() {
     },
     destroy() {
       destroyed = true;
-      for (const cue of Object.values(cues)) {
-        cue.request?.abort();
-        stop(cue);
-        stopFading(cue);
-        cue.buffer = null;
-      }
-      if (context && context.state !== 'closed') void context.close().catch(() => {});
+      for (const cue of Object.values(cues)) release(cue);
+      close();
     },
   };
 }

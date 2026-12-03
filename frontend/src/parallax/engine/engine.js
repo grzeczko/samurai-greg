@@ -5,9 +5,13 @@ import { CHAPTERS } from "../../data/cinematicStory.js";
 import { createNavigation, STOPS, nearestStop } from "./navigation.js";
 import { createLoop } from "./lifecycle.js";
 import { createMobileArtwork } from "./mobileArtwork.js";
+import { createDrawCadence, MOBILE_RENDERING } from "./mobileBudget.js";
 let nextGradientId = 0;
 export function createParallaxEngine(root, options = {}) {
-  const mobileArtwork = options.mobileDom ? createMobileArtwork() : null;
+  const profile = options.mobileDom ? options.mobileProfile : null;
+  const budget = Object.hasOwn(MOBILE_RENDERING, profile) ? MOBILE_RENDERING[profile] : null;
+  const cadence = budget && createDrawCadence();
+  const mobileArtwork = options.mobileDom ? createMobileArtwork(budget ? profile : null) : null;
   root.innerHTML = template;
   if (mobileArtwork) {
     for (const effect of ["flash", "burst", "cutGlow"]) root.querySelector(`[data-sg="${effect}"]`).remove();
@@ -368,7 +372,9 @@ export function createParallaxEngine(root, options = {}) {
 
   function CloakFallback(parent, img) {
     const [x, y, w, h] = ASSETS[CLOAK_KEY].box;
-    const strips = mobileArtwork ? 12 : 24;
+    const strips = profile === "low" ? 8 : mobileArtwork ? 12 : 24;
+    const scale = budget?.detailScale ?? 1;
+    const width = w + CLOAK_PAD * 2;
     let lastPaint = -Infinity;
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
@@ -377,9 +383,9 @@ export function createParallaxEngine(root, options = {}) {
       return null;
     }
     canvas.className = "cloak-fallback";
-    canvas.width = w + CLOAK_PAD * 2; canvas.height = h;
+    canvas.width = Math.round(width * scale); canvas.height = Math.round(h * scale);
     canvas.style.visibility = "hidden";
-    boxStyle(canvas, [x - CLOAK_PAD, y, canvas.width, h]);
+    boxStyle(canvas, [x - CLOAK_PAD, y, width, h]);
     parent.appendChild(canvas);
     return {
       render(phase, amp, time) {
@@ -388,6 +394,7 @@ export function createParallaxEngine(root, options = {}) {
         if (mobileArtwork) lastPaint = time;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const sx = canvas.width / width, sy = canvas.height / h;
         const offset = v => {
           const bend = clamp((v - 0.08) / 0.67);
           const weight = bend * bend * (3 - 2 * bend);
@@ -397,7 +404,7 @@ export function createParallaxEngine(root, options = {}) {
         for (let i = 0; i < strips; i++) {
           const top = Math.round(i * h / strips), bottom = Math.round((i + 1) * h / strips), height = bottom - top;
           const left = offset(top / h), slope = (offset(bottom / h) - left) / height;
-          ctx.setTransform(1, 0, slope, 1, CLOAK_PAD + left - slope * top, 0);
+          ctx.setTransform(sx, 0, sx * slope, sy, sx * (CLOAK_PAD + left - slope * top), 0);
           ctx.drawImage(img, 0, top, w, height, 0, top, w, height);
         }
         canvas.style.visibility = "visible";
@@ -483,11 +490,14 @@ export function createParallaxEngine(root, options = {}) {
       const box = [x0, y0, Math.max(...wins.map(w => w[0] + w[2])) - x0, Math.max(...wins.map(w => w[1] + w[3])) - y0];
       const canvas = document.createElement("canvas");
       canvas.className = "nyc-lights";
-      canvas.width = box[2]; canvas.height = box[3];
+      const scale = budget?.detailScale ?? 1;
+      canvas.width = Math.round(box[2] * scale); canvas.height = Math.round(box[3] * scale);
       boxStyle(canvas, box);
       inner.appendChild(canvas);
+      const ctx = canvas.getContext("2d");
+      if (budget) ctx.setTransform(canvas.width / box[2], 0, 0, canvas.height / box[3], 0, 0);
       const atlas = makeImg({ src: NYC_LIGHTS.src, box }, first);
-      return { canvas, ctx: canvas.getContext("2d"), atlas, box, alpha: new Float32Array(wins.length).fill(-1), drawn: false };
+      return { canvas, ctx, atlas, box, alpha: new Float32Array(wins.length).fill(-1), drawn: false };
     },
     village(inner, first) {
       inner.appendChild(makeImg("s1_10_village_pagodas", first));
@@ -605,7 +615,10 @@ export function createParallaxEngine(root, options = {}) {
             inner.appendChild(m);
           }
         }
-        if (l.overlay === "flow") ["fx-flow", "fx-flow slow"].forEach(cls => inner.appendChild(fxOverlay(cls, l.a, first)));
+        if (l.overlay === "flow") {
+          inner.appendChild(fxOverlay("fx-flow", l.a, first));
+          if (profile !== "low") inner.appendChild(fxOverlay("fx-flow slow", l.a, first));
+        }
         if (l.overlay === "shimmer") inner.appendChild(fxOverlay("fx-shimmer", l.a, false));
       }
       if (l.blend) d.style.mixBlendMode = l.blend;
@@ -738,7 +751,8 @@ export function createParallaxEngine(root, options = {}) {
     const r = L[id]; if (!r) return;
     const d = r.depth;
     const x = cam.x * d * artW + dx * artW, y = cam.y * d * artH + dy * artH, s = 1 + cam.z * d + ds;
-    S(r.el, "transform", `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${s.toFixed(5)})`);
+    const offset = `${x.toFixed(2)}px, ${y.toFixed(2)}px`;
+    S(r.el, "transform", `${budget ? `translate(${offset})` : `translate3d(${offset}, 0)`} scale(${s.toFixed(5)})`);
     if (r.artwork) {
       r.artwork.x = Number(x.toFixed(2));
       r.artwork.y = Number(y.toFixed(2));
@@ -747,7 +761,11 @@ export function createParallaxEngine(root, options = {}) {
     }
     S(r.el, "opacity", o.toFixed(3));
     S(r.el, "filter", f);
-    S(r.el, "visibility", o <= 0.001 ? "hidden" : "visible");
+    const hidden = o <= 0.001;
+    if (budget && r.el._s.visibility !== (hidden ? "hidden" : "visible")) {
+      r.el.toggleAttribute("data-sg-layer-hidden", hidden);
+    }
+    S(r.el, "visibility", hidden ? "hidden" : "visible");
   }
 
   // =====================================================================================================
@@ -777,6 +795,7 @@ export function createParallaxEngine(root, options = {}) {
     isActive: () => !destroyed && active && visible && intersecting,
     reducedMotion: () => reduceMotion,
     canReleaseForward: () => completed || !swordRequested,
+    onDestination: options.onDestination,
     onEscape: () => mobileArtwork ? options.onExit?.() : options.onEnterGame?.(),
   });
   cleanup.push(nav.destroy);
@@ -966,6 +985,8 @@ export function createParallaxEngine(root, options = {}) {
     stopDrawCue();
     drawArmed = true;
     nav.setProgress(0);
+    options.onDestination?.(0);
+    options.onReplay?.();
     seq = 0; seqDir = -1; completed = false;
     swordRequested = focusFinale = focusSwordAction = false;
   }
@@ -1010,6 +1031,11 @@ export function createParallaxEngine(root, options = {}) {
   let prevT = 0, scrollWind = 0, windTravel = 0, fogClock = 0;
   const vignetteEl = $("vignette"), particlesEl = $("particles");
   const setVisible = {};
+  const worldSets = ["w1", "w5", "w6"];
+  const sets = [...worldSets, "char"];
+  const setScales = {};
+  const prepareArtwork = t => !mobileArtwork || mobileArtwork.prepare(t, lastT);
+  let lastSettledStop;
   const SCROLL_STRIKES = [3.0, 3.22, 3.45];
 
   function frame(time) {
@@ -1037,7 +1063,7 @@ export function createParallaxEngine(root, options = {}) {
       stopDrawCue();
       swordRequested = focusFinale = false;
     }
-    if (!nav.update(time, t => !mobileArtwork || mobileArtwork.prepare(t, lastT))) return;
+    if (!nav.update(time, prepareArtwork)) return;
     const t = nav.current;
     if (cut) {
       prevT = lastT = t;
@@ -1135,16 +1161,14 @@ export function createParallaxEngine(root, options = {}) {
     S(setEls.w6, "visibility", toW6 <= 0 ? "hidden" : "visible");
     // a hidden world is taken out of rendering entirely: its fog animations would otherwise keep dozens of
     // full-screen GPU layers alive, and on large screens the compositor starts dropping tiles (flicker)
-    for (const set of ["w1", "w5", "w6", "char"]) {
+    for (const set of sets) {
       setVisible[set] = setEls[set].style.visibility !== "hidden";
       S(setEls[set], "display", setVisible[set] ? "" : "none");
     }
-    const setScales = {
-      w1: Number((1 + 0.05 * toW5).toFixed(4)),
-      w5: Number((1 + 0.06 * (1 - toW5)).toFixed(4)),
-      w6: Number((1 + 0.06 * (1 - toW6)).toFixed(4)),
-    };
-    for (const set of ["w1", "w5", "w6"]) S(setEls[set], "transform", `scale(${setScales[set]})`);
+    setScales.w1 = Number((1 + 0.05 * toW5).toFixed(4));
+    setScales.w5 = Number((1 + 0.06 * (1 - toW5)).toFixed(4));
+    setScales.w6 = Number((1 + 0.06 * (1 - toW6)).toFixed(4));
+    for (const set of worldSets) S(setEls[set], "transform", `scale(${setScales[set]})`);
 
     for (const id of order) {
       if (setVisible[L[id].set] && !MANAGED.has(id)) place(id, camI, { o: L[id].o ?? 1 });
@@ -1318,6 +1342,10 @@ export function createParallaxEngine(root, options = {}) {
     if (destroyed) return;
     if (lastChapter !== active) { lastChapter = active; options.onChapterChange?.(active); }
     if (destroyed) return;
+    if (!nav.transitioning && lastSettledStop !== nav.stop) {
+      lastSettledStop = nav.stop;
+      options.onSettled?.(nav.stop);
+    }
     if (loop.running && revealResume) options.onResumeReveal?.();
     if (loop.running) {
       if (seq < REFLECTION_START) drawArmed = true;
@@ -1570,7 +1598,7 @@ export function createParallaxEngine(root, options = {}) {
   // =====================================================================================================
   const cv = $("particles");
   const ctx = cv.getContext("2d");
-  let petals = [], embers = [];
+  let petals = [], embers = [], particlesPainted = false;
   const petalSprites = [];
   (function makeSprites() {
     for (const col of ["#f0b3c4", "#e79ab0", "#f7cfd9"]) {
@@ -1586,7 +1614,8 @@ export function createParallaxEngine(root, options = {}) {
     }
   })();
   function sizeParticles() {
-    const dpr = mobileArtwork ? 1 : Math.min(devicePixelRatio || 1, 2);
+    const dpr = budget ? Math.min(budget.particleScale, budget.canvasLimit / Math.max(vw, vh))
+      : mobileArtwork ? 1 : Math.min(devicePixelRatio || 1, 2);
     const width = Math.round(vw * dpr), height = Math.round(vh * dpr);
     if (cv.width !== width) cv.width = width;
     if (cv.height !== height) cv.height = height;
@@ -1613,10 +1642,13 @@ export function createParallaxEngine(root, options = {}) {
   }
   let lastPT = 0;
   function drawParticles(time, t, storm, temple, ready, seq) {
-    const dt = Math.min(48, time - lastPT || 16) / 16; lastPT = time;
-    ctx.clearRect(0, 0, vw, vh);
+    const dt = Math.min(budget ? 100 : 48, time - lastPT || 16) / 16; lastPT = time;
     const petalAmt = 1 - er(t, 3.8, 4.2);
     const emberAmt = temple * (1 - clamp(seq * 3));
+    const painting = (petalAmt > 0 && petals.length > 0) || (emberAmt > 0 && embers.length > 0);
+    if (budget && !painting && !particlesPainted) return;
+    ctx.clearRect(0, 0, vw, vh);
+    particlesPainted = painting;
     if (petalAmt > 0) {
       // wind gusts: mostly calm, occasionally a breeze sweeps the petals sideways
       const gust = Math.pow(noise(time / 3000, 8), 3) * 2.2;
@@ -1652,6 +1684,9 @@ export function createParallaxEngine(root, options = {}) {
   }
 
   const loop = createLoop(mobileArtwork ? time => {
+    const moving = !readyDone || nav.transitioning || viewportDirty ||
+      (swordRequested ? seq < 1 : seq > 0);
+    if (cadence && !cadence.allows(time, moving ? budget.motionFps : budget.idleFps)) return;
     try { frame(time); }
     catch (error) {
       active = false;
@@ -1664,7 +1699,12 @@ export function createParallaxEngine(root, options = {}) {
     root.classList.toggle("sg-paused", !running);
     nav.setActive(running);
     if (running) loop.resume();
-    else { mobileArtwork?.suspend(); loop.pause(); stopDrawCue(); }
+    else {
+      mobileArtwork?.suspend();
+      loop.pause();
+      stopDrawCue();
+      if (cadence) { cadence.reset(); lastFrame = lastPT = 0; }
+    }
     nav.release();
     options.onStageActive?.(!destroyed && active && intersecting);
   }
@@ -1683,7 +1723,7 @@ export function createParallaxEngine(root, options = {}) {
   let api = {
     init() { sync(); },
     pause() { active = false; sync(); },
-    resume() { active = true; root.classList.remove("sg-deterministic"); lastFrame = 0; sync(); },
+    resume() { active = true; root.classList.remove("sg-deterministic"); cadence?.reset(); lastFrame = 0; sync(); },
     goTo: nav.goTo,
     next: nav.next,
     previous: nav.previous,

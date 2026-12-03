@@ -7,22 +7,30 @@ import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint } from '../experience/questDia
 import './fonts.css';
 import './parallax.css';
 
-export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onReadFullStory, onExit, onAssetError, onRendererError, progressRef, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
+export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onReadFullStory, onExit, onAssetError, onRendererError, onSettled, onStageActive, onReplay, mobileProfile, progressRef, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
   const root = useRef(null);
   const callbacks = useRef({});
   const instance = useRef(null);
   const audio = useRef(null);
   const [audioState, setAudioState] = useState({ visible: false, enabled: false });
-  useEffect(() => { callbacks.current = { onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onReadFullStory, onExit, onAssetError, onRendererError, reducedMotion }; });
+  useEffect(() => { callbacks.current = { onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onReadFullStory, onExit, onAssetError, onRendererError, onSettled, onStageActive, onReplay, reducedMotion }; });
   useEffect(() => {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-initializing', { mobileDom });
-    const soundtrack = createBackgroundAudio(setAudioState, { allowPreload: !mobileDom });
+    const soundtrack = createBackgroundAudio(setAudioState, {
+      allowPreload: !mobileDom, mobileBudget: mobileDom && Boolean(mobileProfile),
+    });
     let engine;
     try {
       engine = createParallaxEngine(root.current, {
-        reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom, progressBar: progressRef?.current,
+        reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom, mobileProfile, progressBar: progressRef?.current,
         ...Object.fromEntries(['onProgress', 'onComplete', 'onEnterGame', 'onViewResume', 'onReadFullStory', 'onExit', 'onAssetError', 'onRendererError'].map(name => [name, (...args) => callbacks.current[name]?.(...args)])),
-        onStageActive: soundtrack.setActive,
+        onStageActive(value) {
+          soundtrack.setActive(value);
+          callbacks.current.onStageActive?.(value);
+        },
+        onSettled: stop => callbacks.current.onSettled?.(stop),
+        onReplay: () => callbacks.current.onReplay?.(),
+        onDestination: soundtrack.setDestination,
         drawSwordDuration: DRAW_SWORD_SAMPLE.end - DRAW_SWORD_SAMPLE.start,
         onDrawSwordStart: soundtrack.startDrawSword,
         onDrawSwordEnd: soundtrack.stopDrawSword,
@@ -48,18 +56,19 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
     return () => {
       soundtrack.destroy();
       engine.destroy();
+      callbacks.current.onStageActive?.(false);
       if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-disposed', { mobileDom });
       audio.current = null;
       instance.current = null;
     };
-  }, [debug, integrated, mobileDom, progressRef]);
+  }, [debug, integrated, mobileDom, mobileProfile, progressRef]);
   useEffect(() => {
     onEngine?.(instance.current);
     return () => onEngine?.(null);
-  }, [debug, integrated, mobileDom, onEngine]);
+  }, [debug, integrated, mobileDom, mobileProfile, onEngine]);
   useEffect(() => { instance.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);
   return <>
-    <section ref={root} className={mobileDom ? 'sg-parallax sg-parallax--mobile-dom' : 'sg-parallax'} tabIndex={0} aria-label="Samurai Greg cinematic introduction" />
+    <section ref={root} className={mobileDom ? 'sg-parallax sg-parallax--mobile-dom' : 'sg-parallax'} data-mobile-budget={mobileDom ? mobileProfile : undefined} tabIndex={0} aria-label="Samurai Greg cinematic introduction" />
     {audioState.visible && <AudioSign enabled={audioState.enabled} integrated={integrated}
       reducedMotion={reducedMotion} onToggle={() => audio.current?.toggle()} />}
   </>;

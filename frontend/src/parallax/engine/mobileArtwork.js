@@ -25,7 +25,7 @@ const omittedLayers = new Set([
   'storm', 'lanternGlow', 's6lanterns', 's6glow', 'slashGlow',
 ]);
 
-export function createMobileArtwork() {
+export function createMobileArtwork(profile) {
   const groups = new Map();
   const pending = new Set();
   const maxPreparations = 3;
@@ -72,7 +72,7 @@ export function createMobileArtwork() {
       const name = src.split('/').at(-1);
       const phase = name === 's5_01_sunset_sky.webp' ? 'sunset' : name.split('_')[0];
       const group = groups.get(phase) ?? { images: [], active: false };
-      group.images.push({ img, src: mobileArtworkUrl(src, box) });
+      group.images.push({ img, src: mobileArtworkUrl(src, box, profile) });
       groups.set(phase, group);
     },
     prepare(target, previous) {
@@ -88,7 +88,8 @@ export function createMobileArtwork() {
         const needed = contains(visible, target);
         if (group.needed !== needed) waitingSince = null;
         group.needed = needed;
-        const keep = contains(preload, target) || contains(visible, previous);
+        const ahead = profile === 'balanced' && target < visible[0] && contains(preload, target);
+        const keep = (profile ? needed || ahead : contains(preload, target)) || contains(visible, previous);
         if (group.active && !keep) {
           for (const entry of group.images) {
             pending.delete(entry);

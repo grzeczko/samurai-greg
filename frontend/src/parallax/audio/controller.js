@@ -11,13 +11,14 @@ export function createBackgroundAudio(onState, {
   clock = globalThis,
   primeSpare = globalThis.navigator?.vendor === 'Apple Computer, Inc.',
   allowPreload = false,
+  mobileBudget = false,
 } = {}) {
   let wanted = false;
   try { wanted = clock.localStorage.getItem(AUDIO_PREFERENCE) === 'on'; } catch { /* Storage is optional. */ }
 
   const players = [];
   const effects = createCinematicEffects();
-  let chapter = null;
+  let chapter = null, destination = null;
   let ready = false;
   let active = false;
   let inPage = true;
@@ -49,11 +50,20 @@ export function createBackgroundAudio(onState, {
     else player.media.muted = gain === 0;
   }
 
-  function stop(player) {
+  function releaseSource(player) {
+    if (!player.media.src) return;
+    player.track = null;
+    player.reload = false;
+    player.media.removeAttribute('src');
+    player.media.load();
+  }
+
+  function stop(player, release = false) {
     clearPending(player);
     player.playing = false;
     setGain(player, 0);
     player.media.pause();
+    if (release && mobileBudget) releaseSource(player);
   }
 
   function clearPending(player) {
@@ -95,7 +105,7 @@ export function createBackgroundAudio(onState, {
 
   function finishFade(levels, onFinish) {
     for (const level of levels) {
-      if (level.to === 0) stop(level.player);
+      if (level.to === 0) stop(level.player, true);
       else setGain(level.player, level.to);
     }
     publish();
@@ -134,14 +144,15 @@ export function createBackgroundAudio(onState, {
 
   function suspend() {
     cancelMix();
-    players.forEach(stop);
+    for (const player of players) stop(player, player.track !== selected());
     effects.suspend();
     publish();
   }
 
   function failed(player, error) {
-    stop(player);
-    if (wanted && player.track === selected() && available()) {
+    const keep = player.track === selected();
+    stop(player, !keep);
+    if (wanted && keep && available()) {
       retryOnGesture = true;
       // Keep the outgoing track audible if the replacement cannot start.
       fade(players.find(other => other.playing), AUDIO_TIMING.toggle);
@@ -207,7 +218,7 @@ export function createBackgroundAudio(onState, {
     spare.media.src = SILENT_CLIP;
     const finish = () => {
       spare.priming = false;
-      if (spare.track === null) spare.media.pause();
+      if (spare.track === null && spare.media.src === SILENT_CLIP) stop(spare, true);
     };
     Promise.resolve(spare.media.play()).then(() => {
       spare.primed = true;
@@ -217,7 +228,7 @@ export function createBackgroundAudio(onState, {
 
   function start(duration, gesture = false) {
     if (!wanted || !available()) return;
-    if (gesture) effects.unlock();
+    if (gesture) unlockEffects();
     const track = selected();
     const target = players.find(player => player.track === track) ??
       (nativeVolume ? getSpare() : players[0]);
@@ -230,7 +241,7 @@ export function createBackgroundAudio(onState, {
       return;
     }
     for (const player of players) {
-      if (player !== target && player.pending) stop(player);
+      if (player !== target && player.pending) stop(player, true);
     }
     retryOnGesture = false;
 
@@ -255,7 +266,7 @@ export function createBackgroundAudio(onState, {
         if (target.pending !== request) return;
         clearPending(target);
         if (!wanted || !available() || track !== selected()) {
-          stop(target);
+          stop(target, track !== selected() || !wanted);
           return;
         }
         target.playing = !target.media.paused;
@@ -287,8 +298,13 @@ export function createBackgroundAudio(onState, {
     if (wanted && available() && event.isTrusted && !event.repeat && !['Tab', 'Escape'].includes(event.key) &&
         !event.altKey && !event.ctrlKey && !event.metaKey && !event.target?.closest?.('.sg-audio-sign')) {
       if (retryOnGesture) start(AUDIO_TIMING.toggle, true);
-      else effects.unlock();
+      else unlockEffects();
     }
+  }
+
+  function unlockEffects() {
+    if (mobileBudget) effects.prepare(Math.max(chapter, destination ?? chapter));
+    else effects.unlock();
   }
 
   function prepareEffects() {
@@ -326,10 +342,18 @@ export function createBackgroundAudio(onState, {
       const previous = selected();
       const initial = chapter === null;
       chapter = value;
+      if (mobileBudget) effects.retain(value);
       if (wanted && (initial || previous !== selected())) start(initial ? AUDIO_TIMING.toggle : AUDIO_TIMING.crossfade);
       preloadDarkness();
       prepareEffects();
       publish();
+    },
+    setDestination(stop) {
+      if (!mobileBudget) return;
+      destination = Math.max(0, stop - 1);
+      // A trusted navigation gesture may be the only opportunity to unlock
+      // Web Audio before the visual timeline reaches a cue.
+      if (wanted && available() && clock.navigator?.userActivation?.isActive) unlockEffects();
     },
     playEffect(name) {
       if (!wanted || !available()) return;
@@ -364,8 +388,9 @@ export function createBackgroundAudio(onState, {
       } else {
         retryOnGesture = false;
         duckRamp = null;
-        effects.suspend();
-        players.filter(player => player.pending).forEach(stop);
+        if (mobileBudget) effects.retain(-1);
+        else effects.suspend();
+        for (const player of players) if (player.pending) stop(player, true);
         fade(null, AUDIO_TIMING.toggle, () => { duck = 1; });
       }
     },
