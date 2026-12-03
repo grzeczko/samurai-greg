@@ -11,6 +11,7 @@ class HighScore extends Model
     use HasFactory;
 
     protected $fillable = [
+        'run_session_id',
         'player_name',
         'location',
         'completion_time_ms',

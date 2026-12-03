@@ -1,6 +1,22 @@
 export const HIGH_SCORES_ENDPOINT = import.meta.env.VITE_HIGH_SCORES_API_URL || '/api/high-scores';
 export const HIGH_SCORES_SESSION_ENDPOINT = `${HIGH_SCORES_ENDPOINT.replace(/\/+$/, '')}/session`;
 
+const completionDate = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+export function formatCompletionDate(value) {
+  return value ? completionDate.format(new Date(value)) : '—';
+}
+
+export function formatCodices(score) {
+  return score.codexes_collected != null && score.total_codexes > 0
+    ? `${score.codexes_collected}/${score.total_codexes}`
+    : '—';
+}
+
 export function formatCompletionTime(milliseconds = 0) {
   const safeMilliseconds = Math.max(0, Number(milliseconds) || 0);
   const totalCentiseconds = Math.floor(safeMilliseconds / 10);
@@ -33,14 +49,14 @@ export function getProvisionalRank(scores = [], completionTimeMs) {
   return realScores.filter(score => score.completion_time_ms <= completionTimeMs).length + 1;
 }
 
-export function qualifiesForLeaderboard(scores = [], completionTimeMs) {
+export function qualifiesForLeaderboard(scores = [], completionTimeMs, limit = 25) {
   const realScores = scores.filter(score => !score.is_placeholder && Number.isFinite(score.completion_time_ms));
 
-  if (realScores.length < 25) {
+  if (realScores.length < limit) {
     return true;
   }
 
-  const cutoff = realScores[24];
+  const cutoff = realScores[limit - 1];
 
   return cutoff ? completionTimeMs < cutoff.completion_time_ms : true;
 }
@@ -73,6 +89,21 @@ export async function fetchHighScores() {
   });
 
   return parseJsonResponse(response);
+}
+
+export async function fetchChronicle(page, signal) {
+  const url = new URL(HIGH_SCORES_ENDPOINT, window.location.origin);
+  url.searchParams.set('view', 'chronicle');
+  url.searchParams.set('page', page);
+
+  const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+  const payload = await parseJsonResponse(response);
+
+  if (!Array.isArray(payload.scores) || (page === 1 && !payload.statistics)) {
+    throw new Error('The Hall of Fame archive is unavailable.');
+  }
+
+  return payload;
 }
 
 export async function createHighScoreSession() {

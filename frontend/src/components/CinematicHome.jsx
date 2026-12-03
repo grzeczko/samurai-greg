@@ -226,7 +226,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const retry = useCallback(() => dispatch({ type: 'RETRY' }), []);
   const finale = useCallback(() => dispatch({ type: 'FINALE' }), []);
   return <div className={lightweight ? 'cinematic-home mobile-portfolio' : 'cinematic-home'} data-experience={experienceState(state)}>
-    <SiteHeader onReplay={replay} replayHref={`#${openingId}`} onPlay={enterGame}
+    <SiteHeader onReplay={replay} replayHref={`#${openingId}`} onPlay={enterGame} preserveQuest={questInProgress || state.phase === 'complete'}
       progressRef={!lightweight || mobileAnimated ? chapterProgress : undefined} />
     <main>
       {lightweight ? (

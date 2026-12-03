@@ -44,6 +44,8 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   text-transform: uppercase;
 }
 .portfolio-crest { width: 36px; height: 36px; flex: none; color: var(--nav-gold); }
+.portfolio-hall-link { gap: .4rem; }
+.portfolio-hall-link svg { color: #d8b480; flex: none; }
 .portfolio-nav .portfolio-nav-links a {
   position: relative;
   color: #e8dac6;
@@ -96,7 +98,7 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   transform-origin: left;
 }
 .cinematic-home:not([data-experience^="cinematic"]) .portfolio-progress { visibility: hidden; }
-@media (width <= 700px) {
+@media (width <= 820px) {
   .cinematic-home, .portfolio-pages { --portfolio-header-base: 60px; }
   .portfolio-nav {
     padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
@@ -133,6 +135,7 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
     background: linear-gradient(145deg, #201b1b, #101116);
     box-shadow: 0 10px 24px #0006;
   }
+  .portfolio-pages .portfolio-nav-links { inset-inline-end: max(12px, env(safe-area-inset-right)); }
   .portfolio-nav .portfolio-nav-links[data-expanded="true"] { display: grid; gap: 0; }
   .portfolio-nav .portfolio-nav-links a { padding-inline: 10px; white-space: normal; }
   .portfolio-nav .portfolio-nav-links a + a { border-top: 1px solid #c49a6133; }

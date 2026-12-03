@@ -28,6 +28,7 @@ test('one tap opens the mobile menu without changing audio or chapter progress',
   await expect(audio).toHaveAttribute('aria-pressed', 'false');
   await expect(chapter).toHaveAttribute('aria-current', 'step');
   const panel = header.locator('.portfolio-nav-links');
+  await expect(panel.getByRole('link', { name: 'Hall of Fame', exact: true })).toHaveAttribute('href', '/hall-of-fame');
   const [panelBox, audioBox] = await Promise.all([panel.boundingBox(), audio.boundingBox()]);
   expect(panelBox.x + panelBox.width).toBeLessThan(audioBox.x);
   for (const link of await panel.getByRole('link').all()) {

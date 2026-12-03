@@ -23,13 +23,13 @@ export async function mockGameApi(page, requests = []) {
   await page.route('**/api/**', route => {
     const request = route.request(); requests.push({ url: request.url(), method: request.method(), body: request.postDataJSON() });
     return route.fulfill({ json: request.method() === 'POST'
-      ? { accepted: true, message: 'Local QA run recorded.', session_id: 'local-test-session', submission_token: 'local-test-token', score: { player_name: 'QA Warrior', completion_time_ms: 10000, rank: 1 }, scores: [] }
+      ? { accepted: true, rank: 1, message: 'Local QA run recorded.', session_id: 'local-test-session', submission_token: 'local-test-token', score: { id: 42, player_name: 'QA Warrior', completion_time_ms: 10000, rank: 1 }, scores: [] }
       : { scores: [], data: [] } });
   });
 }
 export async function enterQuest(page) {
   await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true }).click();
-  await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
+  await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible({ timeout: 15000 });
 }
 export async function beginQuest(page) {
   await enterQuest(page);

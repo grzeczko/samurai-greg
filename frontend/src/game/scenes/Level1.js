@@ -582,7 +582,7 @@ export class Level1 extends Phaser.Scene {
     this.codexesCollected += 1;
     if (QUEST_DIAGNOSTICS_BUILD && this.diagnosticsEnabled) this.recordGameplayLocation();
     playSfx(this, SFX_KEYS.PICKUP, { volume: 0.34 });
-    eventBridge.emit('collectible:collected', collectible.powerup);
+    eventBridge.emit('collectible:collected', collectible.powerup, this.codexesCollected);
     this.collectibles = this.collectibles.filter(c => c !== collectible);
     this.updateHud('Powerup collected!');
 

@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Trophy, X } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import './cinematic-home.css';
 
-export function PrimaryNavigation({ playAction, onPlay, className, onActionHover, onActionPress, collapsible = false }) {
+export function PrimaryNavigation({ playAction, onPlay, className, onActionHover, onActionPress, collapsible = false, preserveQuest = false }) {
   const [expanded, setExpanded] = useState(false);
   const nav = useRef(null);
   const toggle = useRef(null);
@@ -11,7 +11,7 @@ export function PrimaryNavigation({ playAction, onPlay, className, onActionHover
 
   useEffect(() => {
     if (!expanded) return;
-    const desktop = matchMedia('(width > 700px)');
+    const desktop = matchMedia('(width > 820px)');
     const dismiss = event => {
       if (!nav.current?.contains(event.target)) setExpanded(false);
     };
@@ -59,6 +59,9 @@ export function PrimaryNavigation({ playAction, onPlay, className, onActionHover
       <div id={linksId} className="portfolio-nav-links" data-expanded={expanded}>
         <NavLink to="/resume" {...linkEvents}>Résumé</NavLink>
         <NavLink to="/press" {...linkEvents}>Press &amp; Recognition</NavLink>
+        <NavLink to="/hall-of-fame" className="portfolio-hall-link"
+          target={preserveQuest ? '_blank' : undefined} rel={preserveQuest ? 'noopener' : undefined}
+          {...linkEvents}><Trophy size={15} aria-hidden="true" /> Hall of Fame</NavLink>
         <NavLink to="/contact" {...linkEvents}>Contact</NavLink>
       </div>
       {onPlay ? <button type="button" className="portfolio-play" onClick={() => {
@@ -90,7 +93,7 @@ function BrandMark() {
   </>;
 }
 
-export function SiteHeader({ onReplay, replayHref, onPlay, progressRef }) {
+export function SiteHeader({ onReplay, replayHref, onPlay, progressRef, preserveQuest }) {
   return (
     <header className="portfolio-nav resume-no-print">
       {onReplay ? (
@@ -103,7 +106,7 @@ export function SiteHeader({ onReplay, replayHref, onPlay, progressRef }) {
       ) : (
         <Link to="/" className="portfolio-mark"><BrandMark /></Link>
       )}
-      <PrimaryNavigation onPlay={onPlay} collapsible />
+      <PrimaryNavigation onPlay={onPlay} preserveQuest={preserveQuest} collapsible />
       {progressRef && <div className="portfolio-progress" data-sg="progress" aria-hidden="true"><i ref={progressRef} /></div>}
     </header>
   );

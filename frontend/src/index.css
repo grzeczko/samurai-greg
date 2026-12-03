@@ -989,7 +989,7 @@ body.game-mobile-viewport-lock {
 .high-scores-table__head,
 .high-scores-table__row {
   display: grid;
-  grid-template-columns: 4.5rem minmax(8rem, 1.35fr) minmax(7rem, 1fr) 7rem 8rem 5.5rem;
+  grid-template-columns: 4.5rem minmax(7rem, 1fr) 7rem 5.5rem 8rem;
   gap: 0.75rem;
   align-items: center;
 }
@@ -1037,6 +1037,19 @@ body.game-mobile-viewport-lock {
 .high-scores-table__time {
   color: #fff7df;
   font-weight: 800;
+}
+
+.high-scores-table__name { overflow-wrap: anywhere; }
+.high-scores-table__row--recorded { border-color: #e4bd81; }
+
+.hall-of-fame-modal__archive {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  min-height: 44px;
+  color: #f8d878;
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
 
 .high-scores-table__row--placeholder {
@@ -1806,7 +1819,7 @@ body.game-mobile-viewport-lock {
   }
 
   .high-scores-table__rank {
-    grid-row: span 3;
+    grid-row: span 4;
     align-self: start;
   }
 
@@ -1814,10 +1827,9 @@ body.game-mobile-viewport-lock {
     min-width: 0;
   }
 
-  .high-scores-table__location,
+  .high-scores-table__codices,
   .high-scores-table__time,
-  .high-scores-table__date,
-  .high-scores-table__device {
+  .high-scores-table__date {
     display: flex;
     min-width: 0;
     justify-content: space-between;
@@ -1826,10 +1838,9 @@ body.game-mobile-viewport-lock {
     font-size: 0.78rem;
   }
 
-  .high-scores-table__location::before,
+  .high-scores-table__codices::before,
   .high-scores-table__time::before,
-  .high-scores-table__date::before,
-  .high-scores-table__device::before {
+  .high-scores-table__date::before {
     content: attr(data-label);
     color: rgba(251, 191, 36, 0.58);
     font-weight: 800;

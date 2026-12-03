@@ -52,6 +52,7 @@ export function CompletionScreen({
   completionRun,
   leaderboardState,
   recordState,
+  unranked,
   onRecordRun,
   onPlayAgain,
 }) {
@@ -112,6 +113,7 @@ export function CompletionScreen({
         </div>
 
         <section className="quest-completion-hof" aria-label="Hall of Fame result">
+          {unranked && <p className="quest-completion-hof__status">Diagnostic runs are unranked.</p>}
           {leaderboardState?.loading && (
             <p className="quest-completion-hof__status">Checking the Samurai Greg Hall of Fame...</p>
           )}
@@ -127,13 +129,13 @@ export function CompletionScreen({
                 <div>
                   <p>Congratulations, warrior.</p>
                   <h3>You ranked #{leaderboardState.provisionalRank} in the Samurai Greg Hall of Fame.</h3>
-                  <span>Enter your name and location below to record your quest.</span>
+                  <span>Enter your name and location to record your quest. Only your display name appears on the board.</span>
                 </div>
               </div>
 
               <div className="quest-completion-hof__fields">
                 <label>
-                  <span>Name</span>
+                  <span>Display name</span>
                   <input
                     value={playerName}
                     onChange={(event) => setPlayerName(event.target.value)}
@@ -169,18 +171,21 @@ export function CompletionScreen({
           {recordState?.accepted && (
             <div className="quest-completion-hof__success">
               <Trophy size={22} aria-hidden="true" />
-              <p>{recordState.message || 'Your legend has been recorded.'}</p>
+              <div>
+                <p>{recordState.message || 'Your legend has been recorded.'}</p>
+                <p>Rank #{recordState.rank} · {recordState.score?.completion_time_display || completionTime}</p>
+              </div>
             </div>
           )}
 
           {leaderboardState?.checked && !leaderboardState.qualified && (
             <div className="quest-completion-hof__missed">
-              <p>Your time did not enter the top 25, but the quest is complete.</p>
+              <p>Your time fell outside the qualifying ranks. The quest is complete.</p>
             </div>
           )}
 
           {showLeaderboard && (
-            <HighScoresTable scores={leaderboardState.scores} compact />
+            <HighScoresTable scores={leaderboardState.scores} compact recordedScore={recordState.score} />
           )}
         </section>
 
@@ -222,8 +227,14 @@ export function CompletionScreen({
         <ResumeDownloadButtons className="mt-6" showViewResume />
 
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <Link to={recordState?.score?.id ? `/hall-of-fame#run-${recordState.score.id}` : '/hall-of-fame'}
+            target="_blank" rel="noopener"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-amber-200/50 bg-amber-200/10 px-6 py-3 font-bold text-amber-100 hover:bg-amber-200/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300">
+            <Trophy size={18} aria-hidden="true" /> View Hall of Fame
+          </Link>
           <button
             type="button"
+            disabled={recordState?.submitting}
             onClick={onPlayAgain}
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/20 bg-black/30 px-6 py-3 font-bold text-white transition hover:border-amber-200 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
           >

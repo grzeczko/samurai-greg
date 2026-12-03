@@ -33,6 +33,7 @@ class HighScoreRunSession extends Model
             'expires_at' => 'datetime',
             'completed_at' => 'datetime',
             'boss_defeated_at' => 'datetime',
+            'quest_completed_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'codexes_collected' => 'integer',
             'total_codexes' => 'integer',

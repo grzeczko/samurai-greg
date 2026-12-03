@@ -5,7 +5,7 @@ import { GAME_HEADER_COPY } from './gameHeaderCopy.js';
 import ResumeDownloadButtons from './ResumeDownloadButtons.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
 
-export default function GameHeader({ onActionHover, onActionPress, onPressStart }) {
+export default function GameHeader({ onActionHover, onActionPress, onPressStart, preserveQuest }) {
   const pressStartHelperId = 'game-header-press-start-helper';
 
   return (
@@ -14,6 +14,7 @@ export default function GameHeader({ onActionHover, onActionPress, onPressStart 
       <div className="game-header__fog pointer-events-none absolute inset-x-0 top-0 -z-10 h-full opacity-70" />
 
       <PrimaryNavigation
+        preserveQuest={preserveQuest}
         playAction={<a href="#quest-game" aria-current="page">Play Game</a>}
         onActionHover={onActionHover}
         onActionPress={onActionPress}

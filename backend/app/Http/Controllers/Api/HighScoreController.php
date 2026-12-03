@@ -8,12 +8,14 @@ use App\Models\HighScoreRunSession;
 use App\Http\Requests\StoreHighScoreRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class HighScoreController extends Controller
 {
+    private const QUEST_CODEX_COUNT = 18;
+
     public function createSession(): JsonResponse
     {
         $plainToken = Str::random(64);
@@ -41,184 +43,184 @@ class HighScoreController extends Controller
     {
         $validated = $request->validate([
             'submission_token' => ['required', 'string', 'min:32', 'max:255'],
-            'event_type' => ['required', 'in:codex_collected,player_died,boss_defeated'],
-            'codexes_collected' => ['nullable', 'integer', 'min:0', 'max:65535'],
-            'total_codexes' => ['nullable', 'integer', 'min:0', 'max:65535'],
+            'event_type' => ['required', 'in:codex_collected,player_died,boss_defeated,quest_completed'],
+            'codexes_collected' => ['nullable', 'integer', 'min:0', 'max:'.self::QUEST_CODEX_COUNT],
+            'total_codexes' => ['nullable', 'integer', 'in:'.self::QUEST_CODEX_COUNT],
             'death_count' => ['nullable', 'integer', 'min:0', 'max:65535'],
         ]);
 
-        $session = $this->resolveRunSession($publicId, (string) $validated['submission_token'], $request);
+        return DB::transaction(function () use ($request, $publicId, $validated) {
+            $session = $this->resolveRunSession($publicId, $validated['submission_token'], $request);
 
-        if (! $session) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The run session could not be verified.',
-            ], 422);
-        }
+            if (! $session) {
+                return $this->invalidRun('The run session could not be verified.');
+            }
 
-        if ((int) $session->submission_attempts > 0 || $session->status !== 'active') {
-            return response()->json([
-                'success' => false,
-                'message' => 'This run session is no longer active.',
-            ], 409);
-        }
+            $event = $validated['event_type'];
 
-        $eventType = (string) $validated['event_type'];
+            if ($event === 'quest_completed' && $session->quest_completed_at) {
+                return response()->json(['success' => true]);
+            }
 
-        if ($eventType === 'codex_collected') {
-            $session->codexes_collected = max(
-                (int) $session->codexes_collected,
-                (int) ($validated['codexes_collected'] ?? ((int) $session->codexes_collected + 1))
-            );
-            $session->total_codexes = max((int) $session->total_codexes, (int) ($validated['total_codexes'] ?? 0));
-        }
+            if ($session->status !== 'active' || $session->quest_completed_at) {
+                return $this->invalidRun('This run session is no longer active.', 409);
+            }
 
-        if ($eventType === 'player_died') {
-            $session->death_count = max(
-                (int) $session->death_count,
-                (int) ($validated['death_count'] ?? ((int) $session->death_count + 1))
-            );
-        }
+            if ($event === 'quest_completed') {
+                if (! $session->boss_defeated_at || ! $this->hasAllCodices($session)) {
+                    return $this->invalidRun('Defeat the boss and recover every codex before entering the final portal.');
+                }
 
-        if ($eventType === 'boss_defeated') {
-            $session->boss_defeated_at = now();
-            $session->codexes_collected = max((int) $session->codexes_collected, (int) ($validated['codexes_collected'] ?? 0));
-            $session->total_codexes = max((int) $session->total_codexes, (int) ($validated['total_codexes'] ?? 0));
-        }
+                $session->quest_completed_at = now();
+            } elseif ($event === 'player_died') {
+                $session->death_count = max($session->death_count, $validated['death_count'] ?? $session->death_count);
+            } else {
+                $session->codexes_collected = max($session->codexes_collected, $validated['codexes_collected'] ?? 0);
+                $session->total_codexes = max($session->total_codexes, $validated['total_codexes'] ?? 0);
 
-        $session->last_seen_at = now();
-        $session->save();
+                if ($event === 'boss_defeated' && ! $session->boss_defeated_at) {
+                    if (! $this->hasAllCodices($session)) {
+                        return $this->invalidRun('Recover every codex before defeating the boss.');
+                    }
 
-        return response()->json([
-            'success' => true,
-        ]);
+                    $session->boss_defeated_at = now();
+                }
+            }
+
+            $session->last_seen_at = now();
+            $session->save();
+
+            return response()->json(['success' => true]);
+        }, 3);
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $limit = $this->leaderboardLimit();
-        $scores = $this->topScores($limit);
+
+        if ($request->query('view') === 'chronicle') {
+            $page = $this->rankedScores()->simplePaginate(25);
+            $payload = [
+                'success' => true,
+                'scores' => $page->getCollection()
+                    ->map(fn (HighScore $score, int $index) => $this->serializeScore($score, $page->firstItem() + $index))
+                    ->values(),
+                'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
+            ];
+
+            if ($page->currentPage() === 1) {
+                $eligible = $this->eligibleScores();
+                $payload['statistics'] = [
+                    'recorded_runs' => $eligible->count(),
+                    'fastest_time' => $page->items()[0]->completion_time_display ?? null,
+                    'perfect_collections' => $eligible->where('total_codexes', '>', 0)
+                        ->whereColumn('codexes_collected', 'total_codexes')
+                        ->count(),
+                ];
+            }
+
+            return response()->json($payload);
+        }
+
+        $scores = $this->rankedScores()->limit($limit)->get()
+            ->map(fn (HighScore $score, int $index) => $this->serializeScore($score, $index + 1))
+            ->all();
+
+        for ($rank = count($scores) + 1; $rank <= $limit; $rank++) {
+            $scores[] = [
+                'rank' => $rank,
+                'player_name' => 'Awaiting Challenger',
+                'completion_time_ms' => null,
+                'completion_time_display' => '--:--.--',
+                'completed_at' => null,
+                'codexes_collected' => null,
+                'total_codexes' => null,
+                'is_placeholder' => true,
+            ];
+        }
 
         return response()->json([
             'success' => true,
-            'scores' => $this->withPlaceholderRows($scores, $limit),
+            'scores' => $scores,
+            'qualification_limit' => $limit,
         ]);
     }
 
     public function store(StoreHighScoreRequest $request): JsonResponse
     {
-        $limit = $this->leaderboardLimit();
         $payload = $request->payload();
-        $session = $this->resolveRunSession(
-            (string) $payload['session_id'],
-            (string) $payload['submission_token'],
-            $request,
-        );
 
-        if (! $session) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The run session could not be verified.',
-            ], 422);
-        }
+        return DB::transaction(function () use ($request, $payload) {
+            $session = $this->resolveRunSession($payload['session_id'], $payload['submission_token'], $request);
 
-        if ((int) $session->submission_attempts > 0 || $session->status !== 'active') {
-            return response()->json([
-                'success' => false,
-                'message' => 'This run session has already been used.',
-            ], 409);
-        }
-
-        $completionTimeMs = (int) $payload['completion_time_ms'];
-
-        if (! $session->boss_defeated_at) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The run must defeat the boss before entering the Hall of Fame.',
-            ], 422);
-        }
-
-        $sessionCodexesCollected = (int) $session->codexes_collected;
-        $sessionTotalCodexes = (int) $session->total_codexes;
-
-        if ($sessionTotalCodexes < 1 || $sessionCodexesCollected < $sessionTotalCodexes) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The run must collect every codex before it can be verified.',
-            ], 422);
-        }
-
-        if ((int) $payload['codexes_collected'] !== $sessionCodexesCollected || (int) $payload['total_codexes'] !== $sessionTotalCodexes) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The submitted run details did not match the verified session.',
-            ], 422);
-        }
-
-        if (array_key_exists('death_count', $payload) && $payload['death_count'] !== null && (int) $payload['death_count'] !== (int) $session->death_count) {
-            return response()->json([
-                'success' => false,
-                'message' => 'The submitted death count did not match the verified session.',
-            ], 422);
-        }
-
-        $accepted = DB::transaction(function () use ($request, $payload, $completionTimeMs, $limit) {
-            $cutoff = $this->cutoffScore($limit);
-            $scoreCount = HighScore::query()->count();
-            $qualifies = $scoreCount < $limit
-                || $cutoff === null
-                || $completionTimeMs < $cutoff->completion_time_ms;
-
-            if (! $qualifies) {
-                return null;
+            if (! $session) {
+                return $this->invalidRun('The run session could not be verified.');
             }
 
-            $score = HighScore::query()->create([
-                ...$payload,
-                'completion_time_display' => $this->formatCompletionTime($completionTimeMs),
-                'completed_at' => now(),
-                'user_agent_hash' => $this->hashNullable($request->userAgent()),
-                'ip_hash' => $this->hashNullable($request->ip()),
-                'is_verified' => true,
-                'is_flagged' => false,
-            ]);
+            if ($session->quest_completed_at && $session->status === 'completed') {
+                $recorded = $this->eligibleScores()->where('run_session_id', $session->id)->first();
 
-            return [
-                'score' => $score,
-                'rank' => $this->rankForScore($score),
-            ];
-        });
+                return $this->submissionResult($recorded);
+            }
 
-        if ($accepted === null) {
+            if ($session->status !== 'active' || $session->submission_attempts > 0) {
+                return $this->invalidRun('This run session has already been used.', 409);
+            }
+
+            if (! $session->boss_defeated_at || ! $session->quest_completed_at || ! $this->hasAllCodices($session)) {
+                return $this->invalidRun('Complete the quest by entering the Golden Résumé portal before entering the Hall of Fame.');
+            }
+
+            if ((int) ($payload['codexes_collected'] ?? 0) !== $session->codexes_collected
+                || (int) ($payload['total_codexes'] ?? 0) !== $session->total_codexes
+                || (int) ($payload['death_count'] ?? 0) !== $session->death_count) {
+                return $this->invalidRun('The submitted run details did not match the verified session.');
+            }
+
+            $completionTimeMs = (int) $payload['completion_time_ms'];
+            // Session timestamps are stored to the second. Allow for rounding at the boundary.
+            $elapsedMs = $session->started_at->diffInMilliseconds($session->boss_defeated_at) + 1000;
+
+            if ($completionTimeMs > $elapsedMs) {
+                return $this->invalidRun('The submitted time exceeded the elapsed run session time.');
+            }
+
+            $cutoff = $this->rankedScores()->skip($this->leaderboardLimit() - 1)->lockForUpdate()->first();
+            $score = null;
+
+            if ($cutoff === null || $completionTimeMs < $cutoff->completion_time_ms) {
+                $score = HighScore::query()->create([
+                    ...$request->safe()->except(['session_id', 'submission_token']),
+                    'run_session_id' => $session->id,
+                    'completion_time_display' => $this->formatCompletionTime($completionTimeMs),
+                    'completed_at' => now(),
+                    'user_agent_hash' => $this->hashNullable($request->userAgent()),
+                    'ip_hash' => $this->hashNullable($request->ip()),
+                    'is_verified' => true,
+                    'is_flagged' => false,
+                ]);
+            }
+
             $session->forceFill([
                 'status' => 'completed',
                 'completed_at' => now(),
                 'last_seen_at' => now(),
-                'submission_attempts' => (int) $session->submission_attempts + 1,
+                'submission_attempts' => 1,
             ])->save();
 
-            return response()->json([
-                'success' => true,
-                'accepted' => false,
-                'not_qualified' => true,
-                'message' => 'That time did not qualify for the Samurai Greg Hall of Fame.',
-            ]);
-        }
+            return $this->submissionResult($score, $score ? 201 : 200);
+        }, 3);
+    }
 
-        $session->forceFill([
-            'status' => 'completed',
-            'completed_at' => now(),
-            'last_seen_at' => now(),
-            'submission_attempts' => (int) $session->submission_attempts + 1,
-        ])->save();
+    private function invalidRun(string $message, int $status = 422): JsonResponse
+    {
+        return response()->json(['success' => false, 'message' => $message], $status);
+    }
 
-        return response()->json([
-            'success' => true,
-            'accepted' => true,
-            'rank' => $accepted['rank'],
-            'score' => $this->serializeScore($accepted['score'], $accepted['rank']),
-            'message' => 'Your legend has been recorded.',
-        ], 201);
+    private function hasAllCodices(HighScoreRunSession $session): bool
+    {
+        return $session->total_codexes === self::QUEST_CODEX_COUNT
+            && $session->codexes_collected === self::QUEST_CODEX_COUNT;
     }
 
     private function leaderboardLimit(): int
@@ -226,30 +228,19 @@ class HighScoreController extends Controller
         return max(1, (int) config('high_scores.limit', 25));
     }
 
-    /**
-     * @return Collection<int, HighScore>
-     */
-    private function topScores(int $limit): Collection
+    private function eligibleScores(): Builder
     {
-        return HighScore::query()
-            ->orderBy('completion_time_ms')
-            ->orderBy('completed_at')
-            ->limit($limit)
-            ->get();
+        return HighScore::query()->where('is_verified', true)->where('is_flagged', false);
     }
 
-    private function cutoffScore(int $limit): ?HighScore
+    private function rankedScores(): Builder
     {
-        return HighScore::query()
-            ->orderBy('completion_time_ms')
-            ->orderBy('completed_at')
-            ->skip($limit - 1)
-            ->first();
+        return $this->eligibleScores()->orderBy('completion_time_ms')->orderBy('completed_at')->orderBy('id');
     }
 
     private function rankForScore(HighScore $score): int
     {
-        return HighScore::query()
+        return $this->eligibleScores()
             ->where(function ($query) use ($score) {
                 $query
                     ->where('completion_time_ms', '<', $score->completion_time_ms)
@@ -270,54 +261,39 @@ class HighScoreController extends Controller
             ->count() + 1;
     }
 
-    /**
-     * @param Collection<int, HighScore> $scores
-     * @return array<int, array<string, mixed>>
-     */
-    private function withPlaceholderRows(Collection $scores, int $limit): array
+    private function submissionResult(?HighScore $score, int $status = 200): JsonResponse
     {
-        $rows = $scores
-            ->values()
-            ->map(fn (HighScore $score, int $index): array => $this->serializeScore($score, $index + 1))
-            ->all();
-
-        for ($rank = count($rows) + 1; $rank <= $limit; $rank++) {
-            $rows[] = [
-                'rank' => $rank,
-                'player_name' => 'Awaiting Challenger',
-                'location' => '',
-                'completion_time_ms' => null,
-                'completion_time_display' => '--:--.--',
-                'completed_at' => null,
-                'device_type' => '',
-                'death_count' => null,
-                'codexes_collected' => null,
-                'total_codexes' => null,
-                'game_version' => null,
-                'is_placeholder' => true,
-            ];
+        if (! $score) {
+            return response()->json([
+                'success' => true,
+                'accepted' => false,
+                'not_qualified' => true,
+                'message' => 'That time did not qualify for the Samurai Greg Hall of Fame.',
+            ]);
         }
 
-        return $rows;
+        $rank = $this->rankForScore($score);
+
+        return response()->json([
+            'success' => true,
+            'accepted' => true,
+            'rank' => $rank,
+            'score' => $this->serializeScore($score, $rank),
+            'message' => 'Your legend has been recorded.',
+        ], $status);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function serializeScore(HighScore $score, int $rank): array
     {
         return [
+            'id' => $score->id,
             'rank' => $rank,
             'player_name' => $score->player_name,
-            'location' => $score->location,
             'completion_time_ms' => $score->completion_time_ms,
             'completion_time_display' => $score->completion_time_display,
             'completed_at' => $score->completed_at?->toIso8601String(),
-            'device_type' => $score->device_type,
-            'death_count' => $score->death_count,
             'codexes_collected' => $score->codexes_collected,
             'total_codexes' => $score->total_codexes,
-            'game_version' => $score->game_version,
             'is_placeholder' => false,
         ];
     }
@@ -346,6 +322,7 @@ class HighScoreController extends Controller
     {
         $session = HighScoreRunSession::query()
             ->where('public_id', $publicId)
+            ->lockForUpdate()
             ->first();
 
         if (! $session) {
