@@ -63,3 +63,13 @@ php artisan test
 ```
 
 For Lighthouse CI, start with a scheduled or manual three-run mobile median for the homepage, résumé, Press and Hall of Fame. Gate structural SEO in the existing fast browser suite. Set a 125 kB compressed budget for shared entry JS and fail if secondary pages request Phaser or the parallax renderer. Establish stable lab baselines before setting per-route LCP/CLS regression limits. Treat third-party reCAPTCHA and network variance separately. Use PageSpeed Insights field data for the 2.5 s LCP, 200 ms INP and 0.1 CLS goals. A CI package and workflow have not been added.
+
+## Phase 2 Core Web Vitals
+
+- [x] Compare repeated, matched mobile Lighthouse runs for all five public routes and preserve Phase 1 evidence.
+- [x] Trace actual LCP candidates, tighten first-load resource priorities, and validate standalone bundle isolation and opening-art budgets.
+- [x] Verify Hall of Fame rankings, pagination, summary aggregation and private-field exclusion in local Laravel tests.
+- [x] Complete the full six-project browser matrix and review targeted rechecks.
+- [ ] Resolve or accept the documented browser regression findings. Re-run any failing cases on the exact candidate in a clean, appropriately provisioned environment.
+- [ ] Complete the [physical-device acceptance sequence](core-web-vitals-optimization.md#browser-and-physical-device-release-checks) on iPhone, iPad and Android hardware.
+- [ ] Confirm SiteGround edge behavior, complete the authenticated webmaster and preview checks, and approve release explicitly.
