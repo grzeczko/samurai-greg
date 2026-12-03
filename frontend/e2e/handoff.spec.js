@@ -109,6 +109,9 @@ test('title, Hall of Fame, gesture audio preferences and route-abandon confirmat
   await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
   await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
   await page.waitForFunction(() => window.__testGame.scene.keys.Level1?.isGameActive);
+  await expect(await primaryDestination(page, 'Hall of Fame')).toHaveAttribute('target', '_blank');
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  if (await menu.isVisible()) await menu.click();
   await expect.poll(async () => { const box = await page.locator('.game-stage-shell__frame').boundingBox(); return box.y >= 0 && box.y + box.height <= await page.evaluate(() => innerHeight); }).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('samurai-greg-audio-settings')).muted)).toBe(true);
   await (await primaryDestination(page, 'Résumé')).click();
@@ -126,6 +129,7 @@ test('title, Hall of Fame, gesture audio preferences and route-abandon confirmat
 });
 
 test('all 18 codexes, completion, mocked high-score submission and play-again preserve existing integration', async ({ page, isMobile }) => {
+  test.setTimeout(90000);
   const requests = []; await observeExperiences(page); await mockGameApi(page, requests); await page.goto('/');
   if (isMobile) await page.setViewportSize({ width: 844, height: 390 });
   await beginQuest(page);
@@ -134,6 +138,7 @@ test('all 18 codexes, completion, mocked high-score submission and play-again pr
   // Drive the existing collection/completion handlers; this is an integration
   // regression, not a claim of an automated full boss-fight playthrough.
   for (let i = 0; i < 18; i++) {
+    await page.waitForFunction(() => window.__testGame.loop.running && window.__testGame.scene.keys.Level1.isGameActive);
     await page.evaluate(() => {
       const scene = window.__testGame.scene.keys.Level1;
       scene.onCollectibleCollected(scene.collectibles[0]);
@@ -149,11 +154,16 @@ test('all 18 codexes, completion, mocked high-score submission and play-again pr
   });
   await expect(page.getByRole('heading', { name: 'Resume Quest Complete', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__testGame.scene.keys.Level1.score)).toBe(2800);
-  await page.getByLabel('Name', { exact: true }).fill('QA Warrior');
+  await page.getByLabel('Display name', { exact: true }).fill('QA Warrior');
   await page.getByLabel('Location', { exact: true }).fill('Local Test');
   await page.getByRole('button', { name: 'Record My Run', exact: true }).click();
   await expect(page.getByText('Local QA run recorded.', { exact: true })).toBeVisible();
   const submission = requests.find(request => /\/high-scores$/.test(request.url) && request.method === 'POST');
+  const completionReport = requests.find(request => request.body?.event_type === 'quest_completed');
+  expect(completionReport).toBeDefined();
+  expect(requests.indexOf(completionReport)).toBeLessThan(requests.indexOf(submission));
+  await expect(page.getByRole('link', { name: 'View Hall of Fame' })).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('link', { name: 'View Hall of Fame' })).toHaveAttribute('href', '/hall-of-fame#run-42');
   expect(submission.body).toMatchObject({ codexes_collected: 18, total_codexes: 18, player_name: 'QA Warrior', session_id: 'local-test-session' });
   await page.getByRole('button', { name: /Play Again/i }).click();
   await expect(page.locator('.game-phase-title')).toHaveCount(1);

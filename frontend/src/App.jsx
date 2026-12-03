@@ -11,6 +11,7 @@ import { PortfolioLayout } from './components/SiteChrome.jsx';
 import { applySeoForRoute } from './seo.js';
 import { selectRenderingProfile } from './experience/renderingProfile.js';
 
+const HallOfFamePage = lazy(() => import('./components/HallOfFamePage.jsx'));
 const PressPage = lazy(() => import('./components/PressPage.jsx'));
 const IntroPreview = import.meta.env.DEV ? lazy(() => import('./parallax/IntroPreview.jsx')) : null;
 
@@ -44,6 +45,7 @@ const router = createBrowserRouter([{
       { path: '/home', element: <Home /> },
       { path: '/resume', element: <ResumePage /> },
       { path: '/press', element: <Suspense fallback={<p role="status">Loading press coverage…</p>}><PressPage /></Suspense> },
+      { path: '/hall-of-fame', element: <Suspense fallback={<p role="status">Opening the chronicle…</p>}><HallOfFamePage /></Suspense> },
       { path: '/contact', element: <ContactPage /> },
     ] },
   ],

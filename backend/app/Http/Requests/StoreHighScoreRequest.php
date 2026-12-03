@@ -38,7 +38,7 @@ class StoreHighScoreRequest extends FormRequest
         return [
             'session_id' => ['required', 'string', 'uuid'],
             'submission_token' => ['required', 'string', 'min:32', 'max:255'],
-            'player_name' => ['required', 'string', 'max:40'],
+            'player_name' => ['required', 'string', 'max:40', 'not_regex:/[\p{Cc}\p{Bidi_Control}]/u'],
             'location' => ['required', 'string', 'max:60'],
             'completion_time_ms' => ['required', 'integer'],
             'device_type' => ['required', 'in:desktop,mobile,tablet'],
@@ -119,7 +119,11 @@ class StoreHighScoreRequest extends FormRequest
 
     private function sanitizeSingleLine(mixed $value): string
     {
-        $normalized = preg_replace('/\s+/', ' ', strip_tags((string) $value)) ?? '';
+        if (! is_string($value)) {
+            return '';
+        }
+
+        $normalized = preg_replace('/\s+/', ' ', strip_tags($value)) ?? '';
 
         return trim($normalized);
     }

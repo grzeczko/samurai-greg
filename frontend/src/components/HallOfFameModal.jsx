@@ -1,4 +1,5 @@
 import { RefreshCw, Trophy, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import HighScoresTable from './HighScoresTable.jsx';
 
 export default function HallOfFameModal({
@@ -39,6 +40,9 @@ export default function HallOfFameModal({
         {loading && <p className="hall-of-fame-modal__status">Summoning the fastest warriors...</p>}
         {error && <p className="hall-of-fame-modal__error">{error}</p>}
         {!loading && <HighScoresTable scores={scores} />}
+        <Link to="/hall-of-fame" target="_blank" rel="noopener" className="hall-of-fame-modal__archive">
+          View full Hall of Fame
+        </Link>
       </div>
     </div>
   );

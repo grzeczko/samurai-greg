@@ -110,6 +110,7 @@ test('responsive navigation, focus order and no horizontal overflow', async ({ p
   await page.locator('.portfolio-mark').focus();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Résumé', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Press & Recognition', exact: true })).toBeFocused();
+  await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Hall of Fame', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.getByRole('link', { name: 'Contact', exact: true })).toBeFocused();
   await page.keyboard.press(tab); await expect(page.locator('.portfolio-nav').getByRole('button', { name: 'Play Game', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });

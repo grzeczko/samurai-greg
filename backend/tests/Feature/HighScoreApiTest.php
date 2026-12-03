@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\HighScore;
-use App\Models\HighScoreRunSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class HighScoreApiTest extends TestCase
@@ -40,8 +40,7 @@ class HighScoreApiTest extends TestCase
     {
         Config::set('high_scores.min_time_ms', 30000);
 
-        [$sessionId, $submissionToken] = $this->createVerifiedRunSession(deathCount: 1);
-        $this->travel(91)->seconds();
+        [$sessionId, $submissionToken] = $this->createVerifiedRunSession(deathCount: 1, elapsed: 91);
 
         $response = $this
             ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
@@ -109,8 +108,7 @@ class HighScoreApiTest extends TestCase
             ]);
         }
 
-        [$slowSessionId, $slowSubmissionToken] = $this->createVerifiedRunSession();
-        $this->travel(62)->seconds();
+        [$slowSessionId, $slowSubmissionToken] = $this->createVerifiedRunSession(elapsed: 62);
 
         $slowResponse = $this->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
             ->withHeader('User-Agent', 'Samurai Test Browser')
@@ -131,8 +129,7 @@ class HighScoreApiTest extends TestCase
             ->assertJsonPath('accepted', false)
             ->assertJsonPath('not_qualified', true);
 
-        [$fastSessionId, $fastSubmissionToken] = $this->createVerifiedRunSession();
-        $this->travel(61)->seconds();
+        [$fastSessionId, $fastSubmissionToken] = $this->createVerifiedRunSession(elapsed: 61);
 
         $fastResponse = $this->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
             ->withHeader('User-Agent', 'Samurai Test Browser')
@@ -170,7 +167,98 @@ class HighScoreApiTest extends TestCase
             ->assertJsonValidationErrors(['session_id', 'submission_token']);
     }
 
-    private function createVerifiedRunSession(int $deathCount = 0): array
+    public function test_chronicle_paginates_recorded_runs_and_omits_private_fields(): void
+    {
+        $completedAt = now();
+        for ($i = 1; $i <= 27; $i++) {
+            HighScore::query()->create([
+                'player_name' => "Warrior {$i}",
+                'location' => 'Private',
+                'device_type' => 'desktop',
+                'completion_time_ms' => 60000,
+                'completion_time_display' => '01:00.00',
+                'completed_at' => $completedAt,
+                'codexes_collected' => 18,
+                'total_codexes' => 18,
+                'is_flagged' => $i === 1,
+                'ip_hash' => 'private',
+                'user_agent_hash' => 'private',
+            ]);
+        }
+
+        $this->getJson('/api/high-scores?view=chronicle')
+            ->assertOk()
+            ->assertJsonCount(25, 'scores')
+            ->assertJsonPath('statistics.recorded_runs', 26)
+            ->assertJsonPath('statistics.perfect_collections', 26)
+            ->assertJsonPath('statistics.fastest_time', '01:00.00')
+            ->assertJsonPath('scores.0.player_name', 'Warrior 2')
+            ->assertJsonMissingPath('scores.0.location')
+            ->assertJsonMissingPath('scores.0.device_type')
+            ->assertJsonMissingPath('scores.0.ip_hash')
+            ->assertJsonMissingPath('scores.0.user_agent_hash')
+            ->assertJsonPath('next_page', 2);
+
+        $this->getJson('/api/high-scores?view=chronicle&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'scores')
+            ->assertJsonPath('scores.0.rank', 26)
+            ->assertJsonPath('scores.0.player_name', 'Warrior 27')
+            ->assertJsonPath('next_page', null);
+    }
+
+    public function test_chronicle_empty_archive_contains_no_placeholder_rows(): void
+    {
+        $this->getJson('/api/high-scores?view=chronicle')
+            ->assertOk()
+            ->assertJsonPath('scores', [])
+            ->assertJsonPath('statistics.recorded_runs', 0)
+            ->assertJsonPath('statistics.fastest_time', null)
+            ->assertJsonPath('next_page', null);
+    }
+
+    public function test_submission_requires_portal_after_boss_and_is_idempotent(): void
+    {
+        [$sessionId, $token] = $this->createVerifiedRunSession(enterPortal: false, defeatBoss: false);
+        $this->reportProgress($sessionId, $token, 'quest_completed')->assertUnprocessable();
+        $this->reportProgress($sessionId, $token, 'boss_defeated')->assertOk();
+
+        $run = [
+            'session_id' => $sessionId,
+            'submission_token' => $token,
+            'player_name' => 'Warrior',
+            'location' => 'Dojo',
+            'device_type' => 'desktop',
+            'completion_time_ms' => 60000,
+            'codexes_collected' => 18,
+            'total_codexes' => 18,
+        ];
+
+        $this->postJson('/api/high-scores', $run)->assertUnprocessable();
+        $this->assertDatabaseCount('high_scores', 0);
+        $this->reportProgress($sessionId, $token, 'quest_completed')->assertOk();
+        $this->postJson('/api/high-scores', [...$run, 'completion_time_ms' => 70000])->assertUnprocessable();
+        $first = $this->postJson('/api/high-scores', $run)->assertCreated();
+        $this->reportProgress($sessionId, $token, 'quest_completed')->assertOk();
+        $this->postJson('/api/high-scores', $run)
+            ->assertOk()
+            ->assertJsonPath('score.id', $first->json('score.id'));
+        $this->assertDatabaseCount('high_scores', 1);
+    }
+
+    private function reportProgress(string $sessionId, string $token, string $event, array $details = []): TestResponse
+    {
+        return $this
+            ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
+            ->withHeader('User-Agent', 'Samurai Test Browser')
+            ->postJson("/api/high-scores/session/{$sessionId}", [
+                'submission_token' => $token,
+                'event_type' => $event,
+                ...$details,
+            ]);
+    }
+
+    private function createVerifiedRunSession(int $deathCount = 0, int $elapsed = 60, bool $enterPortal = true, bool $defeatBoss = true): array
     {
         $sessionResponse = $this
             ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
@@ -184,44 +272,29 @@ class HighScoreApiTest extends TestCase
         $sessionId = $sessionResponse->json('session_id');
         $submissionToken = $sessionResponse->json('submission_token');
 
-        $this
-            ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
-            ->withHeader('User-Agent', 'Samurai Test Browser')
-            ->postJson("/api/high-scores/session/{$sessionId}", [
-                'submission_token' => $submissionToken,
-                'event_type' => 'codex_collected',
-                'codexes_collected' => 18,
-                'total_codexes' => 18,
-            ])
-            ->assertOk();
-
-        $this
-            ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
-            ->withHeader('User-Agent', 'Samurai Test Browser')
-            ->postJson("/api/high-scores/session/{$sessionId}", [
-                'submission_token' => $submissionToken,
-                'event_type' => 'boss_defeated',
-                'codexes_collected' => 18,
-                'total_codexes' => 18,
-            ])
-            ->assertOk();
+        $this->reportProgress($sessionId, $submissionToken, 'codex_collected', [
+            'codexes_collected' => 18,
+            'total_codexes' => 18,
+        ])->assertOk();
 
         if ($deathCount > 0) {
-            $this
-                ->withServerVariables(['REMOTE_ADDR' => '127.0.1.1'])
-                ->withHeader('User-Agent', 'Samurai Test Browser')
-                ->postJson("/api/high-scores/session/{$sessionId}", [
-                    'submission_token' => $submissionToken,
-                    'event_type' => 'player_died',
-                    'death_count' => $deathCount,
-                ])
-                ->assertOk();
+            $this->reportProgress($sessionId, $submissionToken, 'player_died', [
+                'death_count' => $deathCount,
+            ])->assertOk();
         }
 
-        $session = HighScoreRunSession::query()->where('public_id', $sessionId)->firstOrFail();
-        $session->forceFill([
-            'death_count' => $deathCount,
-        ])->save();
+        $this->travel($elapsed)->seconds();
+
+        if ($defeatBoss) {
+            $this->reportProgress($sessionId, $submissionToken, 'boss_defeated', [
+                'codexes_collected' => 18,
+                'total_codexes' => 18,
+            ])->assertOk();
+        }
+
+        if ($enterPortal) {
+            $this->reportProgress($sessionId, $submissionToken, 'quest_completed')->assertOk();
+        }
 
         return [$sessionId, $submissionToken];
     }

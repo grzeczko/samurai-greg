@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Phaser from 'phaser';
 import gameConfig, { GAMEPLAY_CAPTURE_KEYS } from '../game/config.js';
 import { LEVEL_POWERUP_IDS, Level1 } from '../game/scenes/Level1.js';
@@ -172,6 +173,7 @@ const EMPTY_RECORD_STATE = {
 };
 
 export default function GameContainer({ integrated = false, active = true, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
+  const navigate = useNavigate();
   const gameInstanceRef = useRef(null);
   const focusFrameRef = useRef(null);
   useEffect(() => () => {
@@ -190,6 +192,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   const lastHeroHoverAtRef = useRef(0);
   const pendingStartRef = useRef(false);
   const runSessionRef = useRef(null);
+  const recordingRef = useRef(false);
   const mobileDeviceRef = useRef(false);
   const landscapeRef = useRef(true);
   const [gamePhase, setGamePhase] = useState(integrated ? 'loading' : 'title');
@@ -236,7 +239,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
   }, [isHallOfFameOpen, loadHallOfFameScores]);
 
   useEffect(() => {
-    if (!completionRun?.completionTimeMs) {
+    if (GATE_PROBE_BUILD || !completionRun?.completionTimeMs) {
       return;
     }
 
@@ -256,7 +259,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
           }
 
           const scores = payload.scores || [];
-          const qualified = qualifiesForLeaderboard(scores, completionRun.completionTimeMs);
+          const qualified = qualifiesForLeaderboard(scores, completionRun.completionTimeMs, payload.qualification_limit);
           const provisionalRank = qualified
             ? getProvisionalRank(scores, completionRun.completionTimeMs)
             : null;
@@ -451,26 +454,33 @@ export default function GameContainer({ integrated = false, active = true, onRep
     return true;
   }, [getLevelScene]);
 
-  const reportRunProgress = useCallback(async (eventType, payload = {}) => {
-    const runSession = runSessionRef.current;
+  const reportRunProgress = useCallback((eventType, payload = {}) => {
+    const session = runSessionRef.current;
+    if (!session) return;
 
-    if (!runSession?.sessionId || !runSession?.submissionToken) {
-      return;
-    }
+    const report = session.progress.then(() => reportHighScoreSessionProgress({
+      sessionId: session.sessionId,
+      submissionToken: session.submissionToken,
+      eventType,
+      ...payload,
+    }));
 
-    try {
-      await reportHighScoreSessionProgress({
-        sessionId: runSession.sessionId,
-        submissionToken: runSession.submissionToken,
-        eventType,
-        codexesCollected: payload.codexesCollected,
-        totalCodexes: payload.totalCodexes,
-        deathCount: payload.deathCount,
-      });
-    } catch {
-      // Leave the run playable even if verification progress cannot be reported.
-    }
+    // Keep gameplay responsive and preserve event order when requests overlap.
+    session.progress = report.catch(() => {});
+    return report;
   }, []);
+
+  const reportQuestCompletion = useCallback(() => {
+    const session = runSessionRef.current;
+    if (!session) return;
+
+    session.completionReport ??= reportRunProgress('quest_completed').catch(error => {
+      session.completionReport = null;
+      throw error;
+    });
+
+    return session.completionReport;
+  }, [reportRunProgress]);
 
   const requestMobileFullscreen = useCallback(() => {
     if (!mobileDeviceRef.current || (GATE_PROBE_BUILD && gateProbeIsUnranked())) {
@@ -502,15 +512,12 @@ export default function GameContainer({ integrated = false, active = true, onRep
       return;
     }
 
-    const handleCollectibleCollected = (powerup) => {
+    const handleCollectibleCollected = (powerup, codexesCollected) => {
       setCurrentPowerup(powerup);
-      setCollectedPowerups((prev) => {
-        const next = prev.includes(powerup.id) ? prev : [...prev, powerup.id];
-        void reportRunProgress('codex_collected', {
-          codexesCollected: next.length,
-          totalCodexes: LEVEL_POWERUP_IDS.length,
-        });
-        return next;
+      setCollectedPowerups(prev => prev.includes(powerup.id) ? prev : [...prev, powerup.id]);
+      reportRunProgress('codex_collected', {
+        codexesCollected,
+        totalCodexes: LEVEL_POWERUP_IDS.length,
       });
     };
 
@@ -519,14 +526,14 @@ export default function GameContainer({ integrated = false, active = true, onRep
     };
 
     const handleBossDefeated = (payload = {}) => {
-      void reportRunProgress('boss_defeated', {
+      reportRunProgress('boss_defeated', {
         codexesCollected: Number(payload.codexes_collected ?? payload.codexesCollected ?? LEVEL_POWERUP_IDS.length),
         totalCodexes: Number(payload.total_codexes ?? payload.totalCodexes ?? LEVEL_POWERUP_IDS.length),
       });
     };
 
     const handlePlayerDied = ({ death_count: deathCount, deathCount: fallbackDeathCount } = {}) => {
-      void reportRunProgress('player_died', {
+      reportRunProgress('player_died', {
         deathCount: Number(deathCount ?? fallbackDeathCount ?? 0),
       });
     };
@@ -534,6 +541,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
     const handleQuestComplete = ({ powerups = [], ...payload } = {}) => {
       const completedIds = powerups.map(powerup => powerup.id);
       const run = normalizeCompletionRun(payload);
+      reportQuestCompletion()?.catch(() => {});
       setCurrentPowerup(null);
       setIsGameAudioPanelOpen(false);
       setCollectedPowerups(prev => (completedIds.length > 0 ? completedIds : prev));
@@ -554,7 +562,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
     };
 
     const handleHallOfFameOpen = () => {
-      setIsHallOfFameOpen(true);
+      void navigate('/hall-of-fame');
     };
 
     const handleTitleBegin = () => {
@@ -576,13 +584,19 @@ export default function GameContainer({ integrated = false, active = true, onRep
         return;
       }
 
+      if (GATE_PROBE_BUILD) {
+        runSessionRef.current = null;
+        eventBridge.emit('game:start');
+        return;
+      }
+
       try {
         const payload = await createHighScoreSession();
         if (disposed) return;
         runSessionRef.current = {
           sessionId: payload.session_id,
           submissionToken: payload.submission_token,
-          expiresAt: payload.expires_at,
+          progress: Promise.resolve(),
         };
       } catch {
         runSessionRef.current = null;
@@ -715,7 +729,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
         gameInstanceRef.current = null;
       }
     };
-  }, [integrated, reportRunProgress, focusGameArea]);
+  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea]);
 
   useEffect(() => {
     if (gamePhase !== 'rotate' || !isMobileGameDevice || !isLandscape) {
@@ -834,11 +848,13 @@ export default function GameContainer({ integrated = false, active = true, onRep
   }, [integrated, focusGameArea]);
 
   const handleRecordRun = useCallback(async ({ playerName, location }) => {
-    if (!completionRun?.completionTimeMs) {
+    if (!completionRun?.completionTimeMs || recordingRef.current) {
       return;
     }
 
     const runSession = runSessionRef.current;
+
+    if (runSession?.recorded) return;
 
     if (!runSession?.sessionId || !runSession?.submissionToken) {
       setRecordState({
@@ -848,12 +864,14 @@ export default function GameContainer({ integrated = false, active = true, onRep
       return;
     }
 
+    recordingRef.current = true;
     setRecordState({
       ...EMPTY_RECORD_STATE,
       submitting: true,
     });
 
     try {
+      await reportQuestCompletion();
       const payload = await submitHighScore({
         sessionId: runSession.sessionId,
         submissionToken: runSession.submissionToken,
@@ -883,28 +901,26 @@ export default function GameContainer({ integrated = false, active = true, onRep
         submitting: false,
         accepted: true,
         rank: payload.rank,
+        score: payload.score,
         message: payload.message || 'Your legend has been recorded.',
         error: '',
       });
-      runSessionRef.current = null;
+      runSession.recorded = true;
 
-      fetchHighScores()
-        .then((refreshed) => {
-          setCompletionLeaderboard(prev => ({
-            ...prev,
-            scores: refreshed.scores || prev.scores,
-            provisionalRank: payload.rank,
-          }));
-          setHallOfFameScores(refreshed.scores || []);
-        })
-        .catch(() => {});
+      fetchHighScores().then(refreshed => {
+        if (runSessionRef.current !== runSession) return;
+        setCompletionLeaderboard(prev => ({ ...prev, scores: refreshed.scores, provisionalRank: payload.rank }));
+        setHallOfFameScores(refreshed.scores);
+      }).catch(() => {});
     } catch (error) {
       setRecordState({
         ...EMPTY_RECORD_STATE,
         error: error.message || 'Your run could not be recorded. Please try again.',
       });
+    } finally {
+      recordingRef.current = false;
     }
-  }, [completionRun, isMobileGameDevice]);
+  }, [completionRun, isMobileGameDevice, reportQuestCompletion]);
 
   const helperCopy = isMobileGameDevice ? MOBILE_PHASE_HELPER_COPY : PHASE_HELPER_COPY;
   const controlsHelperText = gamePhase === 'title'
@@ -955,6 +971,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
         onActionHover={handleHeroActionHover}
         onActionPress={handleHeroActionPress}
         onPressStart={handleHeroPressStart}
+        preserveQuest={['playing', 'portal', 'complete'].includes(gamePhase)}
       />}
       {integrated && <div className="quest-entry">
         <h2>The Interactive Quest</h2>
@@ -1032,6 +1049,7 @@ export default function GameContainer({ integrated = false, active = true, onRep
                   completionRun={completionRun}
                   leaderboardState={completionLeaderboard}
                   recordState={recordState}
+                  unranked={GATE_PROBE_BUILD}
                   onRecordRun={handleRecordRun}
                   onPlayAgain={handlePlayAgain}
                 />

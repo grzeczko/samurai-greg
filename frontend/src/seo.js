@@ -40,6 +40,12 @@ const routeMeta = {
     type: 'profile'
   },
   '/press': pressPage,
+  '/hall-of-fame': {
+    title: 'Hall of Fame | Samurai Greg',
+    description: 'Honoring the warriors who defeated the Demon Samurai and recovered the Golden Résumé. Explore the Samurai Greg quest rankings.',
+    path: '/hall-of-fame',
+    type: 'website'
+  },
   '/contact': {
     title: 'Contact Gregory Rzeczko | Interactive Portfolio',
     description: 'Contact Gregory Rzeczko about software engineering, architecture leadership, product builds, and full-stack collaborations.',
