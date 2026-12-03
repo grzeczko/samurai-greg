@@ -1040,6 +1040,13 @@ body.game-mobile-viewport-lock {
 }
 
 .high-scores-table__name { overflow-wrap: anywhere; }
+.high-scores-table__location {
+  display: block;
+  color: rgba(255, 247, 223, 0.74);
+  font-size: .78rem;
+  font-weight: 400;
+  white-space: break-spaces;
+}
 .high-scores-table__row--recorded { border-color: #e4bd81; }
 
 .hall-of-fame-modal__archive {

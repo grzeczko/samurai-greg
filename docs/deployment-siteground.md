@@ -63,6 +63,10 @@ php artisan key:generate --show
 
 The workflow uploads the Laravel env secret as a temporary deploy payload and overwrites `$SITE_ROOT/backend/.env` on every deploy. The GitHub secret `LARAVEL_ENV_FILE` is the source of truth for the production Laravel environment.
 
+For Hall of Fame IP collection, leave `TRUSTED_PROXIES` unset when Apache passes the visitor address as `REMOTE_ADDR`. If Laravel receives a reverse proxy address as `REMOTE_ADDR`, verify the proxy chain and add only its verified IP addresses or CIDR ranges as a comma-separated `TRUSTED_PROXIES` value in `LARAVEL_ENV_FILE`. Configure the public ingress to overwrite client-supplied `X-Forwarded-For` or append the observed peer address, and ensure any other trusted hop preserves the chain and appends its peer. Laravel uses `X-Forwarded-For` only when the immediate peer is on the allowlist.
+
+Hall of Fame IP addresses are encrypted with Laravel's application encryption key. Restrict production data and key access to authorized administrators. Preserve the key, or retain the previous key through `APP_PREVIOUS_KEYS` when rotating it, so authorized administrators can decrypt stored addresses. The migration retains the column on application rollback.
+
 ## What The Workflow Does
 
 `.github/workflows/deploy-siteground.yml` runs on pushes to `main` and through `workflow_dispatch`.

@@ -144,7 +144,10 @@ export function CompletionScreen({
                 <div>
                   <p>Congratulations, warrior.</p>
                   <h3>You ranked #{leaderboardState.provisionalRank} in the Samurai Greg Hall of Fame.</h3>
-                  <span>Enter your name and location to record your quest. Only your display name appears on the board.</span>
+                  <span>
+                    Your display name and the location you enter will appear on the public leaderboard.
+                    When we record your entry, we collect your IP address for private administrative reference and abuse investigations.
+                  </span>
                 </div>
               </div>
 

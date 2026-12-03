@@ -21,6 +21,10 @@ const SAMPLE_MS = 5000;
 
 export const QUEST_DIAGNOSTICS_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'quest-diagnostics';
 
+export function questDiagnosticsRequested() {
+  return QUEST_DIAGNOSTICS_BUILD && new URLSearchParams(location.search).get('questDiagnostics') === '1';
+}
+
 let session;
 
 export function artworkMetrics(root) {
@@ -36,8 +40,7 @@ export function artworkMetrics(root) {
 }
 
 function startDiagnostics() {
-  const enabled = new URLSearchParams(location.search).get('questDiagnostics') === '1';
-  if (!enabled) return null;
+  if (!questDiagnosticsRequested()) return null;
 
   const query = new URLSearchParams(location.search);
   const variant = query.get('gateVariant') ?? 'full';

@@ -22,7 +22,10 @@ export default function HighScoresTable({ scores = [], compact = false, recorded
             ].filter(Boolean).join(' ')}
           >
             <span className="high-scores-table__rank">#{score.rank}</span>
-            <span className="high-scores-table__name"><bdi>{score.player_name}</bdi></span>
+            <span className="high-scores-table__name">
+              <bdi>{score.player_name}</bdi>
+              {score.location && <bdi className="high-scores-table__location">{score.location}</bdi>}
+            </span>
             <span className="high-scores-table__time" data-label="Time">{score.completion_time_display}</span>
             <span className="high-scores-table__codices" data-label="Codices">{formatCodices(score)}</span>
             <span className="high-scores-table__date" data-label="Date">{formatCompletionDate(score.completed_at)}</span>

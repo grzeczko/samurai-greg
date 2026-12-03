@@ -164,13 +164,31 @@ test('all 18 codexes, completion, mocked high-score submission and play-again pr
   expect(requests.indexOf(completionReport)).toBeLessThan(requests.indexOf(submission));
   await expect(page.getByRole('link', { name: 'View Hall of Fame' })).toHaveAttribute('target', '_blank');
   await expect(page.getByRole('link', { name: 'View Hall of Fame' })).toHaveAttribute('href', '/hall-of-fame#run-42');
-  expect(submission.body).toMatchObject({ codexes_collected: 18, total_codexes: 18, player_name: 'QA Warrior', session_id: 'local-test-session' });
+  expect(submission.body).toMatchObject({ codexes_collected: 18, total_codexes: 18, player_name: 'QA Warrior', location: 'Local Test', session_id: 'local-test-session' });
+  expect(submission.body).not.toHaveProperty('ip_address');
   await page.getByRole('button', { name: /Play Again/i }).click();
   await expect(page.locator('.game-phase-title')).toHaveCount(1);
   await expect(page.locator('#quest-game')).toBeFocused();
   await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene'));
   await expect(page.locator('.game-stage-progress')).toHaveText('Skills collected: 0 / 18');
   expect(await page.evaluate(() => window.__gameBoots)).toBe(1);
+});
+
+test('diagnostic completion never opens a ranked session or submits a score', async ({ page, isMobile }) => {
+  const requests = [];
+  await observeExperiences(page);
+  await mockGameApi(page, requests);
+  await page.goto('/?questDiagnostics=1');
+  if (isMobile) await page.setViewportSize({ width: 844, height: 390 });
+  await beginQuest(page);
+  await page.evaluate(async () => {
+    const { eventBridge } = await import('/src/game/events.js');
+    eventBridge.emit('quest:complete', { completion_time_ms: 60000, codexes_collected: 18, total_codexes: 18 });
+  });
+  await expect(page.getByRole('heading', { name: 'Resume Quest Complete', exact: true })).toBeVisible();
+  await expect(page.getByText('Diagnostic runs are unranked.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record My Run', exact: true })).toHaveCount(0);
+  expect(requests.filter(request => /\/api\/high-scores/.test(request.url))).toEqual([]);
 });
 
 test('keyboard and mobile controls retain ownership, rotation and manual pause', async ({ page, isMobile }) => {

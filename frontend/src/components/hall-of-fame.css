@@ -164,6 +164,15 @@
 .chronicle-spotlight--3 { --medal: #e2ae93; --medal-border: #956554; --medal-wash: #2c201e; }
 .chronicle-spotlight .chronicle-label { color: currentColor; }
 .chronicle-spotlight h3 { color: var(--ink); font-size: clamp(1.18rem, 2.7vw, 1.6rem); font-weight: 650; overflow-wrap: anywhere; }
+.chronicle-location {
+  display: block;
+  color: var(--muted);
+  font-size: .85em;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  white-space: break-spaces;
+}
+.chronicle-location--mobile { display: none; }
 .chronicle-time { font-size: 1.25rem; font-variant-numeric: tabular-nums; letter-spacing: .045em; }
 .chronicle-spotlight__details {
   display: flex;
@@ -194,9 +203,10 @@
   text-transform: uppercase;
 }
 .chronicle-table thead th:nth-child(1) { width: 9%; }
-.chronicle-table thead th:nth-child(3) { width: 17%; }
-.chronicle-table thead th:nth-child(4) { width: 14%; }
-.chronicle-table thead th:nth-child(5) { width: 21%; }
+.chronicle-table thead .chronicle-table__location { width: 23%; }
+.chronicle-table thead .chronicle-table__time { width: 15%; }
+.chronicle-table thead .chronicle-table__codices { width: 12%; }
+.chronicle-table thead .chronicle-table__completed { width: 19%; }
 .chronicle-table tbody tr { border-bottom: 1px solid var(--rule); background: var(--panel); }
 .chronicle-table tbody tr:nth-child(even) { background: #1b1718; }
 .chronicle-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
@@ -246,8 +256,10 @@
   .chronicle-table :is(th, td) { padding: .7rem .3rem; }
   .chronicle-table thead th { font-size: .62rem; letter-spacing: 0; }
   .chronicle-table thead th:nth-child(1) { width: 12%; }
-  .chronicle-table thead th:nth-child(3) { width: 20%; }
-  .chronicle-table thead th:nth-child(4) { width: 16%; }
-  .chronicle-table thead th:nth-child(5) { width: 23%; }
+  .chronicle-table thead .chronicle-table__time { width: 20%; }
+  .chronicle-table thead .chronicle-table__codices { width: 16%; }
+  .chronicle-table thead .chronicle-table__completed { width: 23%; }
+  .chronicle-table .chronicle-table__location { display: none; }
+  .chronicle-location--mobile { display: block; margin-top: .15rem; }
   .chronicle-stats dt svg { display: none; }
 }

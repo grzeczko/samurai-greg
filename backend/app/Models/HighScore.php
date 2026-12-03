@@ -24,9 +24,12 @@ class HighScore extends Model
         'game_version',
         'user_agent_hash',
         'ip_hash',
+        'ip_address',
         'is_verified',
         'is_flagged',
     ];
+
+    protected $hidden = ['ip_address', 'ip_hash', 'user_agent_hash'];
 
     protected function casts(): array
     {
@@ -38,6 +41,7 @@ class HighScore extends Model
             'total_codexes' => 'integer',
             'is_verified' => 'boolean',
             'is_flagged' => 'boolean',
+            'ip_address' => 'encrypted',
         ];
     }
 }
