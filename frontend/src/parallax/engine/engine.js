@@ -403,9 +403,18 @@ export function createParallaxEngine(root, options = {}) {
         // Adjacent strips share their edge offsets, keeping the cloth continuous as it bends.
         for (let i = 0; i < strips; i++) {
           const top = Math.round(i * h / strips), bottom = Math.round((i + 1) * h / strips), height = bottom - top;
-          const left = offset(top / h), slope = (offset(bottom / h) - left) / height;
-          ctx.setTransform(sx, 0, sx * slope, sy, sx * (CLOAK_PAD + left - slope * top), 0);
-          ctx.drawImage(img, 0, top, w, height, 0, top, w, height);
+          const left = offset(top / h), right = offset(bottom / h);
+          if (budget) {
+            // Fractional strip edges can expose the cleared bitmap between draws.
+            // Share whole backing rows while keeping the horizontal bend continuous.
+            const row = Math.round(top * sy), rows = Math.round(bottom * sy) - row;
+            ctx.setTransform(sx, 0, sx * (right - left) / rows, 1, sx * (CLOAK_PAD + left), row);
+            ctx.drawImage(img, 0, top, w, height, 0, 0, w, rows);
+          } else {
+            const slope = (right - left) / height;
+            ctx.setTransform(sx, 0, sx * slope, sy, sx * (CLOAK_PAD + left - slope * top), 0);
+            ctx.drawImage(img, 0, top, w, height, 0, top, w, height);
+          }
         }
         canvas.style.visibility = "visible";
         img.style.visibility = "hidden";
