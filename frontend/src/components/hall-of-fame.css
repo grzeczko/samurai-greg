@@ -111,6 +111,7 @@
 .chronicle-body--loading { min-height: 100svh; }
 
 .chronicle-body {
+  display: flow-root;
   width: min(67rem, calc(100% - 2 * clamp(1rem, 4vw, 2.5rem)));
   margin-inline: auto;
   padding-bottom: clamp(2.5rem, 6vw, 5rem);

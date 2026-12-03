@@ -855,6 +855,15 @@ body.game-mobile-viewport-lock {
   transform: scale(0.96);
 }
 
+@media (orientation: landscape) {
+  .game-shell--mobile .mobile-touch-controls__pause {
+    left: 33%;
+    right: auto;
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .hall-of-fame-modal,
 .pause-menu-overlay {
   position: absolute;
@@ -1616,6 +1625,8 @@ body.game-mobile-viewport-lock {
 
   .game-shell--mobile .mobile-touch-controls {
     padding: 0.45rem 0.65rem;
+    padding-inline: max(0.65rem, env(safe-area-inset-left)) max(0.65rem, env(safe-area-inset-right));
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
   }
 
   .game-shell--mobile .mobile-touch-controls__movement {

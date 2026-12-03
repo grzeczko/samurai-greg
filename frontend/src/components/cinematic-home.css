@@ -256,6 +256,10 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
 @media (orientation: landscape) and (max-height: 600px) {
   .cinematic-home[data-experience="game-active"] .quest-entry, .cinematic-home[data-experience="game-paused"] .quest-entry { display: none; }
   .cinematic-home .game-shell--integrated .game-stage-shell__frame { max-height: none; }
+  .cinematic-home .game-shell--integrated.game-shell--mobile:is(.game-phase-playing, .game-phase-portal) .game-shell__main { padding: 0; }
+  .cinematic-home .game-shell--integrated.game-shell--mobile:is(.game-phase-playing, .game-phase-portal) .game-stage-shell__frame {
+    height: calc(var(--game-visible-height, 100dvh) - var(--portfolio-header));
+  }
 }
 .quest-audio-gesture { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; padding: 4px 12px; background: #090c10f5; border: 1px solid #e2a45370; font-size: 12px; }
 .quest-audio-gesture button { min-height: 44px; margin-left: 8px; text-decoration: underline; color: #e2a453; cursor: pointer; }

@@ -45,5 +45,25 @@ for (const entry of ['direct', 'cinematic']) {
     // Coordinate tap avoids Playwright scrolling a clipped control into view.
     await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
     await expect(page.getByRole('button', { name: 'Move right', exact: true })).toBeVisible();
+
+    const stage = page.getByRole('group', { name: 'Samurai Greg game stage' });
+    await expect.poll(() => stage.evaluate(frame => {
+      const canvas = frame.querySelector('canvas').getBoundingClientRect();
+      const pause = frame.querySelector('[aria-label="Pause quest"]');
+      const jump = frame.querySelector('[aria-label="Jump"]');
+      const pauseRect = pause.getBoundingClientRect();
+      const jumpRect = jump.getBoundingClientRect();
+      const header = document.querySelector('.portfolio-nav').getBoundingClientRect();
+      return {
+        fillsAvailableHeight: canvas.height >= visualViewport.height - header.height - 2,
+        fullyVisible: canvas.top >= header.bottom - 1 && canvas.bottom <= visualViewport.height + 1,
+        controlsSeparate: pauseRect.right + 8 <= jumpRect.left,
+        pauseReachable: pause.contains(document.elementFromPoint(
+          pauseRect.x + pauseRect.width / 2, pauseRect.y + pauseRect.height / 2,
+        )),
+      };
+    })).toEqual({ fillsAvailableHeight: true, fullyVisible: true, controlsSeparate: true, pauseReachable: true });
+    await page.getByRole('button', { name: 'Pause quest', exact: true }).tap();
+    await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   });
 }
