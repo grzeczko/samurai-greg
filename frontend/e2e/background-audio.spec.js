@@ -88,10 +88,10 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
   await seek(page, 5.75, 5);
   await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.volume).toBe(.3);
   await seek(page, 4.07, 3);
-  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.paused, { timeout: 10000 }).toBe(true);
+  await expect.poll(async () => (await track(page, 'code-of-the-samurai'))?.paused, { timeout: 10000 }).toBe(isMobile ? undefined : true);
   expect(await track(page, 'dark-mystery')).toMatchObject({ paused: false, volume: .3, loop: true });
   await seek(page, 2.92, 2);
-  await expect.poll(async () => (await track(page, 'dark-mystery'))?.paused, { timeout: 10000 }).toBe(true);
+  await expect.poll(async () => (await track(page, 'dark-mystery'))?.paused, { timeout: 10000 }).toBe(isMobile ? undefined : true);
   expect(await track(page, 'bamboo-wind')).toMatchObject({ paused: false, volume: .3 });
   expect(await mediaState(page)).toHaveLength(2);
 
@@ -137,7 +137,10 @@ test('one gesture from an already active Chapter IV, preference restoration, aut
 
   await page.reload();
   await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(async () => (await track(page, 'bamboo-wind'))?.paused).toBe(true);
+  await expect.poll(async () => {
+    const players = await mediaState(page);
+    return players.length > 0 && players.every(player => player.paused);
+  }).toBe(true);
   await toggleAudio(page, isMobile);
   await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'true');
   await hidden(page, true);
@@ -266,7 +269,7 @@ test('mobile volume fallback switches native sources with one media element', as
   expect(await mediaState(page)).toHaveLength(1);
   await toggleAudio(page, isMobile);
   await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'false');
-  expect(await track(page, 'code-of-the-samurai')).toMatchObject({ paused: true, muted: true });
+  expect(await mediaState(page)).toEqual([expect.objectContaining({ src: '', paused: true, muted: true })]);
 });
 
 test('the katana sound plays on the forward strike and stays silent while muted or rewinding', async ({ page, isMobile }) => {

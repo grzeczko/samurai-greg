@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { exitFullscreenQuest, mockGameApi, primaryDestination } from './helpers/experience.js';
 
-const cinematicRequest = /\/parallax\/(?:assets|mobile)\/|\/src\/parallax\/(?:ParallaxExperience|engine\/)|ParallaxExperience-/;
+const cinematicRequest = /\/parallax\/(?:assets|mobile(?:-balanced|-low)?)\/|\/src\/parallax\/(?:ParallaxExperience|engine\/)|ParallaxExperience-/;
 const gameRequest = /GameContainer[.-]|\/src\/game\/|\/assets\/(?:characters|sounds)\//;
 const mobileOpening = '.mobile-opening';
 const play = page => page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true });
@@ -184,7 +184,7 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
     if (index === 2) await expect(story.locator('img[src*="s3_beam_"]')).toHaveCount(5);
     if (index === 3) {
       await expect(story.locator('[data-sg=set-w1] .fx-shade')).toBeAttached();
-      await expect(story.locator('img[src="/parallax/mobile/s4_04_demon_samurai.webp"]')).toBeVisible();
+      await expect(story.locator('img[src="/parallax/mobile-balanced/s4_04_demon_samurai.webp"]')).toBeVisible();
       expect(requests.some(url => /s4_03_storm_sky_lightning/.test(url))).toBe(false);
     }
   }
@@ -193,7 +193,7 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   await expect(story.locator('img[src*="s4_04_demon_samurai"]')).toHaveCount(0);
   await rail.nth(3).click();
   await expect(story.locator('.chapter').nth(3)).toHaveClass(/\bon\b/, { timeout: 10000 });
-  await expect(story.locator('img[src="/parallax/mobile/s4_04_demon_samurai.webp"]')).toBeVisible();
+  await expect(story.locator('img[src="/parallax/mobile-balanced/s4_04_demon_samurai.webp"]')).toBeVisible();
   await expect(story.locator('img[src*="s6_08_golden_resume"]')).toHaveCount(0);
   await rail.nth(6).click();
   await story.getByRole('button', { name: 'Draw Your Sword', exact: true }).tap();
@@ -218,19 +218,54 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
 });
 
 test('animated artwork failure selects the static preference without automatic retries', async ({ page }) => {
-  await page.route('**/parallax/mobile/s1_01_sky.webp', route => route.abort());
+  await page.route('**/parallax/mobile-balanced/s1_01_sky.webp', route => route.abort());
   await page.goto('/');
   await page.locator('.mobile-cinematic').evaluate(element => element.scrollIntoView({ block: 'start' }));
   await expect(page.getByText('The animated intro could not load.', { exact: false })).toBeVisible();
   await expect(page.locator('.sg-parallax')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Play animated intro' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry animated intro' })).toBeVisible();
   await page.reload();
   await expect(page.locator('.mobile-opening img')).toBeVisible();
   await expect(page.locator('.sg-parallax')).toHaveCount(0);
-  await page.unroute('**/parallax/mobile/s1_01_sky.webp');
+  await page.unroute('**/parallax/mobile-balanced/s1_01_sky.webp');
   await page.getByRole('button', { name: 'Play animated intro' }).click();
   await page.locator('.mobile-cinematic').evaluate(element => element.scrollIntoView({ block: 'start' }));
   await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
   await page.getByRole('button', { name: 'Use static view' }).click();
   await expect(page.locator('.sg-parallax')).toHaveCount(0);
+});
+
+test('interrupted mobile sessions recover to low-memory and static with an explicit retry', async ({ page }) => {
+  const key = 'samurai-greg-cinematic-recovery-v1';
+  await page.addInitScript(key => {
+    const sample = new URLSearchParams(location.search).get('simulateInterruption');
+    if (!sample) return;
+    sessionStorage.setItem(key, JSON.stringify({
+      version: 1, profile: sample === '1' ? 'balanced' : 'low',
+      session: 'interrupted-document-fixture', chapter: 4, lastActiveAt: Date.now(),
+      state: 'active', interruptions: Number(sample) - 1,
+    }));
+  }, key);
+  const marker = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), key);
+
+  await page.goto('/?simulateInterruption=1');
+  await expect(page.locator('.sg-parallax')).toHaveAttribute('data-mobile-budget', 'low');
+  await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+  expect(await marker()).toMatchObject({ interruptions: 1 });
+
+  await page.evaluate(() => history.replaceState(history.state, '', '/'));
+  await page.reload();
+  await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+  expect(await marker()).toMatchObject({ profile: 'low', interruptions: 1 });
+
+  await page.goto('/?simulateInterruption=2');
+  await expect(page.locator('.sg-parallax')).toHaveCount(0);
+  await expect(page.getByText(/may have been interrupted more than once/)).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Professional profiles' }).first()).toBeVisible();
+  expect(await marker()).toMatchObject({ profile: 'static', interruptions: 2, state: 'exit' });
+  await page.getByRole('button', { name: 'Retry animated intro' }).click();
+  await page.locator('.sg-parallax').evaluate(stage => stage.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+  await expect(page.locator('.sg-parallax')).toHaveAttribute('data-mobile-budget', 'low');
+  expect(await marker()).toMatchObject({ profile: 'low', interruptions: 0 });
 });

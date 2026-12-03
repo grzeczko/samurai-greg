@@ -1,14 +1,43 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import sharp from 'sharp';
+import { MOBILE_RENDERING } from '../src/parallax/engine/mobileBudget.js';
 
-// The committed demo is the only source of runtime art; no symlinks or export tools.
+// Build optimized mobile variants from the existing approved mobile WebPs.
 export function parallaxAssets() {
   const directory = resolve(import.meta.dirname, '../../parallax/parallax-demo/assets');
   const files = readdirSync(directory).filter(name => name.endsWith('.webp')).sort();
   if (files.length !== 78) throw new Error(`Expected 78 canonical WebPs, found ${files.length}`);
+  const mobileDir = resolve(import.meta.dirname, '../public/parallax/mobile');
+  const mobileFiles = readdirSync(mobileDir).filter(name => name.endsWith('.webp')).sort();
+  const variants = new Map();
+  function mobileVariant(profile, filename) {
+    const key = `${profile}/${filename}`;
+    if (!variants.has(key)) {
+      const image = sharp(resolve(mobileDir, filename));
+      const { artworkScale } = MOBILE_RENDERING[profile];
+      const encoded = image.metadata().then(({ width, height }) => image
+        .resize(Math.round(width * artworkScale), Math.round(height * artworkScale), { fit: 'fill' })
+        .webp({ quality: 88, alphaQuality: 100 })
+        .toBuffer());
+      variants.set(key, encoded);
+      encoded.catch(() => variants.delete(key));
+    }
+    return variants.get(key);
+  }
   return {
     name: 'canonical-parallax-assets',
     configureServer(server) {
+      for (const profile of Object.keys(MOBILE_RENDERING)) {
+        server.middlewares.use(`/parallax/mobile-${profile}/`, async (request, response, next) => {
+          const name = (request.url ?? '').split('?')[0].slice(1);
+          if (!mobileFiles.includes(name)) return next();
+          try {
+            response.setHeader('Content-Type', 'image/webp');
+            response.end(await mobileVariant(profile, name));
+          } catch (error) { next(error); }
+        });
+      }
       server.middlewares.use('/parallax/assets/', (request, response, next) => {
         const name = decodeURIComponent((request.url ?? '').split('?')[0].slice(1));
         if (!files.includes(name)) return next();
@@ -22,8 +51,13 @@ export function parallaxAssets() {
         response.end(readFileSync(resolve(directory, '..', name)));
       });
     },
-    generateBundle() {
+    async generateBundle() {
       for (const name of files) this.emitFile({ type: 'asset', fileName: `parallax/assets/${name}`, source: readFileSync(resolve(directory, name)) });
+      for (const profile of Object.keys(MOBILE_RENDERING)) {
+        for (const name of mobileFiles) {
+          this.emitFile({ type: 'asset', fileName: `parallax/mobile-${profile}/${name}`, source: await mobileVariant(profile, name) });
+        }
+      }
     },
   };
 }

@@ -11,6 +11,7 @@ import { GAME_HEADER_COPY as copy, PROFESSIONAL_TITLE } from './gameHeaderCopy.j
 import { resumeLinks } from '../data/resumeData.js';
 import { RESUME_FILES } from '../data/resumeFiles.js';
 import { CHAPTERS, QUEST_EPILOGUE } from '../data/cinematicStory.js';
+import { createMobileCinematicRecovery } from '../experience/mobileCinematicRecovery.js';
 import { mobileIntroPreference, reducedMotionQuery } from '../experience/renderingProfile.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
@@ -101,15 +102,21 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const transcript = useRef(null);
   const chapterProgress = useRef(null);
   const pendingJourney = useRef(false);
+  const focusAnimation = useRef(false);
   const { state: routeState, hash } = useLocation();
   const navigate = useNavigate();
+  const [recovery] = useState(() => lightweight ? createMobileCinematicRecovery(window) : null);
+  const [mobileProfile, setMobileProfile] = useState(() => recovery?.profile ?? 'balanced');
+  const [recoveryNotice, setRecoveryNotice] = useState(() => (recovery?.interruptions ?? 0) > 0);
   const [staticIntro, setStaticIntro] = useState(() => {
     if (!lightweight) return false;
     try { return localStorage.getItem(mobileIntroPreference) === 'static'; } catch { return false; }
   });
   const [reducedMotion, setReducedMotion] = useState(() => lightweight && matchMedia(reducedMotionQuery).matches);
   const [introFailed, setIntroFailed] = useState(false);
-  const mobileAnimated = lightweight && ParallaxExperience !== null && !staticIntro && !reducedMotion;
+  const mobileAnimated = lightweight && ParallaxExperience !== null &&
+    !staticIntro && !reducedMotion && mobileProfile !== 'static';
+  useEffect(() => recovery?.connect(), [recovery]);
   useEffect(() => {
     if (!lightweight) return;
     const media = matchMedia(reducedMotionQuery);
@@ -121,11 +128,20 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     setStaticIntro(value);
     try { localStorage.setItem(mobileIntroPreference, value ? 'static' : 'animated'); } catch { /* Keep the current session usable. */ }
   }, []);
+  const chooseAnimation = profile => {
+    recovery?.choose(profile);
+    focusAnimation.current = true;
+    setMobileProfile(profile);
+    setRecoveryNotice(false);
+    setIntroFailed(false);
+    setMobileStatic(false);
+  };
   const mobileIntroFailure = useCallback(() => {
+    recovery?.exit();
     setIntroFailed(true);
     setMobileStatic(true);
     document.getElementById('cinematic-intro')?.scrollIntoView({ block: 'start', behavior: 'instant' });
-  }, [setMobileStatic]);
+  }, [recovery, setMobileStatic]);
   const [state, dispatch] = useReducer(experienceReducer, initialExperience);
   const owner = useRef(state.owner);
   const entryFocus = useRef(null);
@@ -141,6 +157,11 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const attach = useCallback(value => {
     engine.current = value;
     if (value && owner.current !== 'cinematic') value.pause();
+    if (value && focusAnimation.current) {
+      focusAnimation.current = false;
+      stage.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      stage.current?.focus({ preventScroll: true });
+    }
     if (value && pendingJourney.current) {
       pendingJourney.current = false;
       value.goTo(1);
@@ -162,6 +183,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   }, [lightweight, mobileAnimated]);
   const enterGame = useCallback(() => {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-to-game');
+    recovery?.exit();
     engine.current?.pause();
     dispatch({ type: 'ENTER_GAME' });
     const game = document.getElementById('quest-section');
@@ -174,7 +196,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
         if (owner.current === 'game') focusQuestGame();
       });
     });
-  }, []);
+  }, [recovery]);
   useEffect(() => {
     if (routeState?.enterQuest) enterGame();
     else if (hash === '#quest-section' || hash === '#story-transcript') {
@@ -188,23 +210,26 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('return-to-cinematic');
     // Keep the existing Phaser session mounted while returning to the opening.
     pendingJourney.current = false;
+    recovery?.replay();
     dispatch({ type: 'REPLAY' });
     engine.current?.replay();
     document.getElementById(openingId)?.scrollIntoView({ block: 'start', behavior: 'instant' });
     const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax') ?? stage.current;
     target?.focus({ preventScroll: true });
-  }, [lightweight, openingId]);
+  }, [lightweight, openingId, recovery]);
   const showPortfolio = useCallback(() => {
+    recovery?.exit();
     const profile = document.getElementById('cinematic-intro');
     profile?.scrollIntoView({ block: 'start', behavior: 'instant' });
     profile?.focus({ preventScroll: true });
-  }, []);
+  }, [recovery]);
   const readFullStory = useCallback(() => {
+    recovery?.exit();
     const story = transcript.current;
     story.open = true;
     story.scrollIntoView({ block: 'start', behavior: 'instant' });
     story.querySelector('summary').focus({ preventScroll: true });
-  }, []);
+  }, [recovery]);
   const beginJourney = () => {
     if (lightweight && !mobileAnimated) {
       readFullStory();
@@ -235,7 +260,10 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const visible = useCallback(visible => dispatch({ type: 'GAME_VISIBILITY', visible }), []);
   const failure = useCallback(() => dispatch({ type: 'FAILURE' }), []);
   const retry = useCallback(() => dispatch({ type: 'RETRY' }), []);
-  const finale = useCallback(() => dispatch({ type: 'FINALE' }), []);
+  const finale = useCallback(() => {
+    recovery?.finish();
+    dispatch({ type: 'FINALE' });
+  }, [recovery]);
   return <div className={lightweight ? 'cinematic-home mobile-portfolio' : 'cinematic-home'} data-experience={experienceState(state)}>
     <SiteHeader onReplay={replay} replayHref={`#${openingId}`} onPlay={enterGame} preserveQuest={questInProgress || state.phase === 'complete'}
       progressRef={!lightweight || mobileAnimated ? chapterProgress : undefined} />
@@ -248,7 +276,9 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
               {state.owner === 'cinematic' && <>
                 <MobileIntroBoundary onFailure={mobileIntroFailure}>
                   <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-                    <ParallaxExperience integrated mobileDom progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale}
+                    <ParallaxExperience key={mobileProfile} integrated mobileDom mobileProfile={mobileProfile} progressRef={chapterProgress}
+                      onStageActive={recovery?.setStageActive} onSettled={recovery?.settle} onReplay={recovery?.replay}
+                      onEngine={attach} onProgress={progress} onComplete={finale}
                       onEnterGame={enterGame} onViewResume={viewResume} onReadFullStory={readFullStory} onExit={showPortfolio}
                       onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
                   </Suspense>
@@ -266,11 +296,21 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
                 <ProfessionalLinks />
               </> : <OpeningCopy onBegin={beginJourney} />}
               {ParallaxExperience && !reducedMotion && <div className="mobile-intro-controls">
-                <button onClick={() => { setIntroFailed(false); setMobileStatic(mobileAnimated); }}>
-                  {mobileAnimated ? 'Use static view' : 'Play animated intro'}
-                </button>
-                {mobileAnimated && <button onClick={replay}>Replay Intro</button>}
+                {mobileAnimated ? <>
+                  <button onClick={() => { recovery?.exit(); setRecoveryNotice(false); setMobileStatic(true); }}>Use static view</button>
+                  <button onClick={() => chooseAnimation(mobileProfile === 'low' ? 'balanced' : 'low')}>
+                    {mobileProfile === 'low' ? 'Use balanced animation' : 'Use low-memory animation'}
+                  </button>
+                  <button onClick={replay}>Replay Intro</button>
+                </> : <button onClick={() => chooseAnimation(introFailed || mobileProfile === 'static' ? 'low' : mobileProfile)}>
+                  {introFailed || mobileProfile === 'static' ? 'Retry animated intro' : 'Play animated intro'}
+                </button>}
               </div>}
+              {recoveryNotice && !introFailed && (mobileAnimated || mobileProfile === 'static') && <p role="status">
+                {mobileProfile === 'static'
+                  ? 'The cinematic may have been interrupted more than once. The static story is available.'
+                  : 'The previous cinematic session may have been interrupted. Low-memory animation is selected.'}
+              </p>}
               {introFailed && <p role="status">The animated intro could not load. The static portfolio is available.</p>}
             </div>
           </section>

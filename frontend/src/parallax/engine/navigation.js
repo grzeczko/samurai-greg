@@ -81,6 +81,7 @@ export function createNavigation(root, config) {
       n.play = { from: n.current, cut, start: performance.now(), blockedAt: null };
       n.target = to;
       n.stop = stop;
+      config.onDestination?.(stop);
       return true;
     },
     next() { return n.goTo(n.stop + 1); },

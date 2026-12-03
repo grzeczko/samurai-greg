@@ -18,7 +18,7 @@ class Media extends EventTarget {
 }
 
 let controller;
-function setup({ preference = null, storageBlocked = false, hidden = false, createPlayer = () => new Media(), allowPreload = false, connection, primeSpare = false } = {}) {
+function setup({ preference = null, storageBlocked = false, hidden = false, createPlayer = () => new Media(), allowPreload = false, connection, primeSpare = false, mobileBudget = false } = {}) {
   const storage = new Map([[AUDIO_PREFERENCE, preference]]);
   const document = Object.assign(new EventTarget(), { hidden });
   const clock = Object.assign(new EventTarget(), {
@@ -36,7 +36,7 @@ function setup({ preference = null, storageBlocked = false, hidden = false, crea
   const media = [];
   const onState = vi.fn();
   controller = createBackgroundAudio(onState, {
-    clock, document, primeSpare, allowPreload,
+    clock, document, primeSpare, allowPreload, mobileBudget,
     createAudio: () => { const player = createPlayer(); media.push(player); return player; },
   });
   const expose = (chapter = 0) => {
@@ -57,7 +57,7 @@ const settleToggle = () => advance(AUDIO_TIMING.toggle);
 const settleCrossfade = () => advance(AUDIO_TIMING.crossfade);
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }));
-afterEach(() => { controller?.destroy(); vi.useRealTimers(); });
+afterEach(() => { controller?.destroy(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('cinematic background audio', () => {
   it('creates no resources before opt-in and fades the default loop in and out', async () => {
@@ -80,6 +80,36 @@ describe('cinematic background audio', () => {
     expect(media[0].paused).toBe(true);
     expect(state().enabled).toBe(false);
     expect(storage.get(AUDIO_PREFERENCE)).toBeNull();
+  });
+
+  it('defers the mobile effects context and unloads faded music and unused cues', async () => {
+    const close = vi.fn(async () => {});
+    const contexts = vi.fn(function () {
+      return { state: 'running', close, suspend: vi.fn(async () => {}), decodeAudioData: vi.fn(async () => ({})) };
+    });
+    const fetch = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }));
+    vi.stubGlobal('AudioContext', contexts);
+    vi.stubGlobal('fetch', fetch);
+    const { media, expose } = setup({ mobileBudget: true });
+    expose(2);
+    controller.toggle();
+    await settleToggle();
+    expect(contexts).not.toHaveBeenCalled();
+    controller.setChapter(3);
+    await settleCrossfade();
+    expect(contexts).not.toHaveBeenCalled();
+    expect(media.map(player => player.src)).toEqual(['', TRACKS.darkness]);
+    controller.setChapter(4);
+    await settleCrossfade();
+    expect(contexts).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(media.map(player => player.src)).toEqual([TRACKS.samurai, '']);
+    controller.setChapter(0);
+    await settleCrossfade();
+    expect(close).toHaveBeenCalledOnce();
+    controller.toggle();
+    await settleToggle();
+    expect(media.every(player => !player.src && player.paused)).toBe(true);
   });
 
   it('starts directly with Darkness Falls and saves both explicit preferences', async () => {

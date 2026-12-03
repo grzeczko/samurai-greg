@@ -1,10 +1,10 @@
+import { mobileRecoveryKey, readMobileRecovery } from '../src/experience/mobileCinematicRecovery.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { canonicalUrl, getRouteMeta, getSeoTags, buildStructuredData, routes } from '../src/seo.js';
 import { resumeData } from '../src/data/resumeData.js';
 import { recognitionByDate, formatPublicationDate } from '../src/data/recognition.js';
 
-import { mobileOpeningUrls } from '../src/parallax/engine/mobileOpening.js';
 import { selectRenderingProfile, mobileIntroPreference, reducedMotionQuery } from '../src/experience/renderingProfile.js';
 
 const escape = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -108,23 +108,13 @@ function withOpeningPreloads(html, bundle) {
       const profile = selectProfile(window);
       let animated = profile === 'desktop' || !matchMedia(${JSON.stringify(reducedMotionQuery)}).matches;
       if (profile !== 'desktop') {
+        const readRecovery = ${readMobileRecovery.toString()};
+        animated &&= readRecovery(window, ${JSON.stringify(mobileRecoveryKey)}).profile !== 'static';
         try { animated &&= localStorage.getItem(${JSON.stringify(mobileIntroPreference)}) !== 'static'; } catch {}
       }
       const template = document.createElement('template');
       template.innerHTML = ${JSON.stringify(cinematic.join(''))} + (animated ? ${JSON.stringify(dependencies.join(''))} : '');
       document.head.append(template.content);
-      if (animated) {
-        if (profile !== 'desktop') {
-          for (const url of ${JSON.stringify(mobileOpeningUrls)}) {
-            const link = document.createElement('link');
-            link.rel = 'preload';
-            link.as = 'image';
-            link.fetchPriority = 'low';
-            link.href = url;
-            document.head.append(link);
-          }
-        }
-      }
     }
     </script>`;
   return html.replace('<!-- route-seo:start -->', () => `${script}
