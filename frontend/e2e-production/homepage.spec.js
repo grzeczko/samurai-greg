@@ -2,7 +2,8 @@ import process from 'node:process';
 import { test, expect } from '@playwright/test';
 
 const professionalTitle = 'Principal Software Architect & Engineer';
-const homepageTitle = 'Samurai Greg — The Quest for the Golden Résumé';
+const homepageTitle = 'Gregory Rzeczko — Principal Software Architect & Engineer';
+const homepageTitleHtml = homepageTitle.replace('&', '&amp;');
 const resumeTitle = 'Gregory W. Rzeczko — Professional Résumé';
 
 test('production flag, navigation, metadata, downloads and playable fallback', async ({ page }) => {
@@ -19,7 +20,7 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   await expect(audio).toHaveCount(enabled ? 1 : 0);
   expect(soundtrackRequests).toEqual([]);
   await expect(page.getByRole('heading', { name: 'SAMURAI GREG', exact: true, level: 1 })).toBeVisible();
-  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://rzeczko.com/');
   await expect(page).toHaveTitle(homepageTitle);
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', homepageTitle);
   await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', homepageTitle);
@@ -28,7 +29,7 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
   expect(JSON.parse(await structuredData.textContent())['@graph'].find(node => node['@type'] === 'Person').jobTitle)
     .toBe(professionalTitle);
   const html = await (await page.request.get('/')).text();
-  expect(html).toContain(`<title>${homepageTitle}</title>`);
+  expect(html).toContain(`<title>${homepageTitleHtml}</title>`);
   expect(html).toContain('<p>Gregory Rzeczko · Principal Software Architect &amp; Engineer</p>');
   expect(html).toContain('Chapter VII · Enter the Game');
   expect(html).toContain('Every legend begins with a single line of code.');
@@ -74,9 +75,9 @@ test('press reloads with its own crawler metadata and no game resources', async 
   const response = await page.request.get('/press');
   const html = await response.text();
   expect(response.ok()).toBe(true);
-  expect(html).toContain('<title>Press &amp; Recognition | Gregory Rzeczko</title>');
+  expect(html).toContain('<title>Gregory Rzeczko &amp; Samurai Greg — Press &amp; Recognition</title>');
   expect(html).toContain('property="og:url" content="https://rzeczko.com/press"');
-  expect(html).toContain('name="twitter:title" content="Press &amp; Recognition | Gregory Rzeczko"');
+  expect(html).toContain('name="twitter:title" content="Gregory Rzeczko &amp; Samurai Greg — Press &amp; Recognition"');
   expect(await (await page.request.get('/sitemap.xml')).text()).toContain('https://rzeczko.com/press');
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name: 'Press & Recognition' }).click();
@@ -99,8 +100,8 @@ test('homepage and résumé return distinct social metadata before JavaScript', 
     const response = await request.get(route, { headers: { 'User-Agent': 'Twitterbot/1.0' } });
     expect(response.ok()).toBe(true);
     const html = await response.text();
-    const canonical = `https://rzeczko.com${route === '/' ? '' : route}`;
-    expect(html).toContain(`<title>${title}</title>`);
+    const canonical = `https://rzeczko.com${route}`;
+    expect(html).toContain(`<title>${title.replace('&', '&amp;')}</title>`);
     expect(html).toContain(`rel="canonical" href="${canonical}"`);
     expect(html).toContain(`property="og:url" content="${canonical}"`);
     expect(html).toContain(`property="og:image" content="https://rzeczko.com/${image}"`);

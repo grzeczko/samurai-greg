@@ -33,6 +33,7 @@ export default function HallOfFamePage() {
   const main = useRef(null);
   const loading = request !== result?.request;
   const error = loading ? false : result?.error;
+  const loadingFirstPage = loading && request.page === 1;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -80,7 +81,9 @@ export default function HallOfFamePage() {
       </div>
     </section>
 
-    <div className="chronicle-body">
+    {loadingFirstPage ? <div className="chronicle-body chronicle-body--loading">
+      <p className="chronicle-status" role="status">Loading rankings…</p>
+    </div> : <div className="chronicle-body">
       {statistics && entries.length > 0 && <dl className="chronicle-stats" aria-label="Hall of Fame statistics">
         <div><dt><Trophy size={15} aria-hidden="true" /> Recorded runs</dt><dd>{statistics.recorded_runs.toLocaleString()}</dd></div>
         <div><dt><Timer size={15} aria-hidden="true" /> Fastest time</dt><dd>{statistics.fastest_time}</dd></div>
@@ -140,10 +143,10 @@ export default function HallOfFamePage() {
       <section className="chronicle-invitation" aria-labelledby="chronicle-invitation">
         <h2 id="chronicle-invitation">Will your name be remembered?</h2>
         <p>The Demon Samurai awaits.</p>
-        <Link className="chronicle-button chronicle-button--primary" to="/" state={{ enterQuest: true }}>
+        <Link className="chronicle-button chronicle-button--primary" to="/#quest-section" state={{ enterQuest: true }}>
           Begin your quest <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </section>
-    </div>
+    </div>}
   </main>;
 }

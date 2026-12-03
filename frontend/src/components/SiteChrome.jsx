@@ -74,7 +74,7 @@ export function PrimaryNavigation({ playAction, onPlay, className, onActionHover
         setExpanded(false);
         onPlay();
       }}>Play Game</button> : playAction ?? (
-        <Link to="/" state={{ enterQuest: true }} className="portfolio-play" {...linkEvents}>Play Game</Link>
+        <Link to="/#quest-section" state={{ enterQuest: true }} className="portfolio-play" {...linkEvents}>Play Game</Link>
       )}
     </nav>
   );

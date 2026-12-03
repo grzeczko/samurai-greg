@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { mockGameApi, observeExperiences } from './helpers/experience.js';
 
-const homepage = 'https://rzeczko.com';
-const resume = `${homepage}/resume`;
+const homepage = 'https://rzeczko.com/';
+const resume = new URL('/resume', homepage).href;
 
 test('global sharing uses canonical links, keyboard selection, clipboard feedback, and escape', async ({ page, browserName }) => {
   await page.addInitScript(() => {

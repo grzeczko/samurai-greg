@@ -1,19 +1,43 @@
 <IfModule mod_rewrite.c>
     Options -MultiViews -Indexes
     RewriteEngine On
+    ErrorDocument 404 /404.html
 
-    # Send clean API requests through a local PHP bridge inside public_html.
-    RewriteRule ^api/?$ api/index.php?__api_path= [L,QSA]
-    RewriteRule ^api/(.*)$ api/index.php?__api_path=/$1 [L,QSA]
+    # The hosting proxy owns the HTTP-to-HTTPS redirect. Normalize the public alias here.
+    RewriteCond %{HTTP_HOST} ^www\.rzeczko\.com$ [NC]
+    RewriteRule ^ https://rzeczko.com%{REQUEST_URI} [R=301,L,NE]
 
-    # Serve route-specific metadata to crawlers and direct visitors.
-    RewriteRule ^(press|resume)/?$ $1.html [L]
+    # Preserve the existing Laravel API bridge and let its endpoints set their own status.
+    RewriteRule ^api$ /api/ [R=308,L]
+    RewriteRule ^api/$ api/index.php?__api_path= [END,QSA]
+    RewriteRule ^api/(.*)$ api/index.php?__api_path=/$1 [END,QSA]
 
-    # Serve existing Vite assets and public files directly.
-    RewriteCond %{REQUEST_FILENAME} -f [OR]
-    RewriteCond %{REQUEST_FILENAME} -d
-    RewriteRule ^ - [L]
+    # Resolve filename, casing and trailing-slash aliases directly to the public route.
+    RewriteRule ^index\.html/*$ / [R=301,L,NC]
+    RewriteCond %{REQUEST_URI} !^/home$
+    RewriteRule ^home(?:\.html)?/*$ /home [R=301,L,NC]
+    RewriteCond %{REQUEST_URI} !^/resume$
+    RewriteRule ^resume(?:\.html)?/*$ /resume [R=301,L,NC]
+    RewriteCond %{REQUEST_URI} !^/press$
+    RewriteRule ^press(?:\.html)?/*$ /press [R=301,L,NC]
+    RewriteCond %{REQUEST_URI} !^/hall-of-fame$
+    RewriteRule ^hall-of-fame(?:\.html)?/*$ /hall-of-fame [R=301,L,NC]
+    RewriteCond %{REQUEST_URI} !^/contact$
+    RewriteRule ^contact(?:\.html)?/*$ /contact [R=301,L,NC]
+    RewriteRule ^(home|resume|press|hall-of-fame|contact)$ $1.html [END]
+    RewriteCond %{ENV:REDIRECT_STATUS} ^$
+    RewriteRule ^404\.html$ - [R=404,L]
+    RewriteRule ^404\.html$ - [END]
 
-    # React Router fallback.
-    RewriteRule ^ index.html [L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ - [R=404,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex" "expr=%{REQUEST_URI} =~ m#^/api(?:/|$)# || %{QUERY_STRING} =~ m#(?:^|&)questDiagnostics=#"
+</IfModule>
+
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
 </IfModule>

@@ -102,7 +102,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const transcript = useRef(null);
   const chapterProgress = useRef(null);
   const pendingJourney = useRef(false);
-  const { state: routeState } = useLocation();
+  const { state: routeState, hash } = useLocation();
   const navigate = useNavigate();
   const [staticIntro, setStaticIntro] = useState(() => {
     if (!lightweight) return false;
@@ -177,7 +177,12 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   }, []);
   useEffect(() => {
     if (routeState?.enterQuest) enterGame();
-  }, [routeState, enterGame]);
+    else if (hash === '#quest-section' || hash === '#story-transcript') {
+      const target = document.getElementById(hash.slice(1));
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [routeState, hash, enterGame]);
   const openingId = mobileAnimated ? 'mobile-cinematic' : 'cinematic-intro';
   const replay = useCallback(() => {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('return-to-cinematic');
