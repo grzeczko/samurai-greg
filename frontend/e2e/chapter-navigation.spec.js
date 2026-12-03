@@ -42,7 +42,7 @@ test('Previous, Next, and rail stay synchronized through all chapters and the fi
   await expect(next(page)).toBeDisabled();
   expect((await state(page)).sequence).toBe(0);
   await press(story(page).getByRole('button', { name: 'Draw Your Sword', exact: true }));
-  await expect(page.getByRole('button', { name: 'Begin the Quest' })).toBeVisible({ timeout: 20000 });
+  await expect(story(page).getByRole('button', { name: 'Begin the Quest' })).toBeVisible({ timeout: 20000 });
   await press(previous(page));
   await settled(page, 5);
   await expect(controls.nth(5)).toHaveAttribute('aria-current', 'step');

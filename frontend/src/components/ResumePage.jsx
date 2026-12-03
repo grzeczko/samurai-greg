@@ -102,8 +102,8 @@ function Hero() {
         <p className="folio-professional-title">{PROFESSIONAL_TITLE}</p>
         <p className="folio-tagline">{GAME_HEADER_COPY.tagline}</p>
       </div>
-      <div className="resume-no-print" role="group" aria-label="Résumé downloads">
-        <ResumeDownloadButtons variant="resume" />
+      <div className="resume-no-print" role="group" aria-label="Résumé downloads and sharing">
+        <ResumeDownloadButtons variant="resume" showShare />
       </div>
       <ProfessionalLinks />
     </header>

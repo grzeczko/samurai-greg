@@ -28,15 +28,15 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   background: linear-gradient(112deg, #1b181a, #111217 40%, #0d0e13 78%, #191619);
   box-shadow: inset 0 -1px var(--nav-border);
 }
-.portfolio-nav nav, .portfolio-nav-links { display: flex; align-items: center; gap: 24px; }
-.portfolio-nav a, .portfolio-nav button {
+.portfolio-nav nav, .portfolio-nav-links { display: flex; align-items: center; gap: 24px; min-width: 0; }
+.portfolio-nav a:not(dialog a), .portfolio-nav button:not(dialog button) {
   display: inline-flex;
   align-items: center;
   min-width: 44px;
   min-height: 44px;
   white-space: nowrap;
 }
-.portfolio-mark {
+:is(.portfolio-mark, .portfolio-footer-mark) {
   gap: 10px;
   color: #f3e5ce;
   font: 700 1rem/1 "SG Cinzel", Georgia, serif;
@@ -49,6 +49,8 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
 .portfolio-nav .portfolio-nav-links a {
   position: relative;
   color: #e8dac6;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font: 550 .875rem/1.25 system-ui, sans-serif;
   transition: color 140ms ease;
 }
@@ -64,12 +66,12 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
 }
 .portfolio-nav .portfolio-nav-links a:is(:focus-visible, [aria-current="page"]) { color: #f6d298; }
 .portfolio-nav .portfolio-nav-links a:is(:focus-visible, [aria-current="page"])::after { transform: scaleX(1); }
-.portfolio-nav .portfolio-play {
+:is(.portfolio-nav, .legacy-primary) .portfolio-play {
   justify-content: center;
   padding-inline: 16px;
   border: 1px solid #edcca0;
   border-radius: 3px;
-  background: var(--nav-gold);
+  background: var(--nav-gold, #d8b480);
   color: #181318;
   font: 700 .875rem/1 system-ui, sans-serif;
   cursor: pointer;
@@ -79,10 +81,15 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   .portfolio-nav .portfolio-nav-links a:hover { color: #f6d298; }
   .portfolio-nav .portfolio-nav-links a:hover::after { transform: scaleX(1); }
   .portfolio-mark:hover { color: #f6d298; }
-  .portfolio-nav .portfolio-play:hover { background: #eac99b; }
+  :is(.portfolio-nav, .legacy-primary) .portfolio-play:hover { background: #eac99b; }
 }
-.portfolio-nav .portfolio-play:active { background: #c4a06e; }
+:is(.portfolio-nav, .legacy-primary) .portfolio-play:active { background: #c4a06e; }
 .portfolio-nav .portfolio-menu-toggle { display: none; }
+@media (width <= 1050px) {
+  .portfolio-nav nav, .portfolio-nav-links { gap: 14px; }
+  .portfolio-nav .portfolio-share { padding-inline: 0; }
+  .portfolio-nav .portfolio-share span { display: none; }
+}
 .portfolio-progress {
   position: absolute;
   inset: 100% 0 auto;
@@ -106,6 +113,7 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   }
   .portfolio-mark { gap: 7px; font-size: clamp(.75rem, 3.5vw, 1rem); letter-spacing: .025em; }
   .portfolio-crest { width: 30px; height: 30px; }
+  .portfolio-nav .portfolio-mark { white-space: normal; }
   .portfolio-nav nav { gap: 6px; }
   .portfolio-nav .portfolio-play { padding-inline: 10px; font-size: .8125rem; }
   .portfolio-nav .portfolio-menu-toggle {
@@ -203,16 +211,6 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
   color: #ead0ac; font: 600 .75rem/1.3 system-ui, sans-serif;
   text-decoration: underline; text-underline-offset: 4px;
 }
-.portfolio-transcript {
-  max-width: 48rem; margin: 1rem auto; padding-inline: 1rem;
-  scroll-margin-top: calc(var(--portfolio-header) + 12px);
-}
-.portfolio-transcript summary { width: fit-content; padding: 12px 4px; cursor: pointer; color: #ead0ac; }
-.portfolio-transcript summary:focus-visible { outline: 2px solid #e2a453; }
-.portfolio-transcript section { margin-block: 1.5rem; padding-top: 1rem; border-top: 1px solid #d4ae7240; }
-.portfolio-transcript h2 { font: 600 1.35rem/1.3 "SG Cinzel", Georgia, serif; }
-.portfolio-transcript :is(p, blockquote) { margin-top: .5rem; line-height: 1.6; }
-.portfolio-transcript blockquote { font-style: italic; color: #ead0ac; }
 .quest-entry { text-align: center; padding: 32px 16px; }
 .quest-entry button { margin: 4px 8px 12px; min-height: 44px; }
 .cinematic-home #quest-game { scroll-margin-top: calc(var(--portfolio-header) + 16px); }
@@ -260,11 +258,6 @@ html:has(.cinematic-home) { scrollbar-color: #8e7757 #13151c; }
 .quest-audio-gesture { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; padding: 4px 12px; background: #090c10f5; border: 1px solid #e2a45370; font-size: 12px; }
 .quest-audio-gesture button { min-height: 44px; margin-left: 8px; text-decoration: underline; color: #e2a453; cursor: pointer; }
 
-.portfolio-footer { border-top: 1px solid #e2a45330; padding: 24px 16px 16px; }
-.portfolio-sharing { padding: 24px 16px 0; }
-.portfolio-sharing .game-header__share-shell { margin: 0 auto; }
-.portfolio-attribution { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; color: #d1c4b1; font-size: .875rem; }
-.portfolio-attribution a { display: inline-flex; align-items: center; min-height: 44px; color: #ffc479; text-decoration: underline; text-underline-offset: .25em; }
 .cinematic-home .sg-parallax:focus-visible { outline: 2px solid #ffc479; }
 dialog.quest-leave { margin: auto; max-width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; color: inherit; overflow: auto; }
 dialog.quest-leave::backdrop { background: #030508db; }
@@ -382,39 +375,6 @@ dialog.quest-leave::backdrop { background: #030508db; }
   .mobile-cinematic-portfolio { left: auto; right: max(148px, env(safe-area-inset-right) + 136px); }
 }
 
-.portfolio-recognition {
-  max-width: 46rem;
-  margin: 0 auto;
-  padding: 0 1.25rem 1.75rem;
-  text-align: center;
-}
-.portfolio-recognition h2 {
-  color: #ffc479;
-  font: 650 .75rem/1.5 "SG Inter", system-ui, sans-serif;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-}
-.portfolio-recognition li { margin-top: .65rem; }
-.recognition-byline {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 .75rem;
-  color: #d1c4b1;
-  font-size: .8125rem;
-}
-.portfolio-recognition a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding-block: .25rem;
-  color: #f6d7a9;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-}
-.portfolio-recognition p { color: #d1c4b1; font-size: .875rem; line-height: 1.6; }
-
 .portfolio-pages {
   min-height: 100svh;
 }
@@ -429,7 +389,7 @@ dialog.quest-leave::backdrop { background: #030508db; }
   outline-offset: 3px;
 }
 .legacy-primary .portfolio-nav-links { display: contents; }
-.legacy-primary a {
+.legacy-primary a:not(.portfolio-play, dialog a) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -439,7 +399,7 @@ dialog.quest-leave::backdrop { background: #030508db; }
   color: #f3ead8;
   font-size: .75rem;
 }
-.portfolio-recognition .recognition-more { color: #ffc479; font-size: .875rem; }
+
 
 .press-page {
   min-height: calc(100svh - var(--portfolio-header) - 86px);
@@ -496,4 +456,121 @@ dialog.quest-leave::backdrop { background: #030508db; }
 @media (max-width: 650px) {
   .press-entry { flex-direction: column; align-items: stretch; }
   .press-entry img { width: 100%; }
+}
+
+.portfolio-epilogue {
+  --epilogue-gutter: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  background: radial-gradient(ellipse at 50% 0%, #29201e, #121216 56%, #0d0e12 95%);
+  border-top: 1px solid #b694603d;
+  padding-block-end: clamp(1.5rem, 4vw, 3rem);
+}
+.epilogue-invitation {
+  padding: clamp(1.65rem, 4vw, 3.5rem) var(--epilogue-gutter) .5rem;
+  text-align: center;
+}
+.epilogue-ornament { display: flex; align-items: center; justify-content: center; gap: .65rem; margin-bottom: 1rem; }
+.epilogue-ornament::before, .epilogue-ornament::after {
+  content: "";
+  width: 3.25rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b9925b);
+}
+.epilogue-ornament::after { transform: rotate(180deg); }
+.epilogue-ornament span { width: .45rem; height: .45rem; transform: rotate(45deg); border: 1px solid #e0b780; }
+.epilogue-invitation h2 {
+  margin: .4rem 0;
+  color: #faecd4;
+  font: 650 clamp(1.9rem, 4.7vw, 3.7rem)/1.16 "SG Cinzel", Georgia, serif;
+  text-wrap: balance;
+}
+.epilogue-invitation h2 + p { color: #d8c9b6; max-width: 38rem; margin: .65rem auto; text-wrap: balance; }
+.epilogue-invitation .portfolio-actions { justify-content: center; margin-top: 1.15rem; }
+.epilogue-invitation .portfolio-actions button {
+  gap: .7rem;
+  min-height: 48px;
+  padding-inline: 1.15rem;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+.epilogue-secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 .85rem;
+  max-width: 48rem;
+  padding-inline: var(--epilogue-gutter);
+  margin: 0 auto;
+}
+.portfolio-transcript { grid-area: 1 / 1 / 2 / 3; scroll-margin-top: calc(var(--portfolio-header) + 12px); }
+.epilogue-secondary > a { grid-area: 1 / 2; place-self: start; z-index: 1; }
+.epilogue-secondary :is(summary, a), .recognition-actions a {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  color: #eccb9c;
+  font-size: .875rem;
+  cursor: pointer;
+  text-underline-offset: .24em;
+}
+.epilogue-secondary :is(summary, a) svg, .recognition-actions svg { flex: none; }
+.epilogue-secondary :is(summary, a):hover, .recognition-actions a:hover { color: #ffebb9; text-decoration: underline; }
+.portfolio-transcript summary { width: max-content; max-width: calc(50% - .45rem); margin-inline-start: auto; margin-inline-end: calc(50% + .45rem); list-style: none; }
+.portfolio-transcript summary::-webkit-details-marker { display: none; }
+.portfolio-transcript[open] summary { text-decoration: underline; }
+.portfolio-transcript-folio {
+  display: grid;
+  gap: 1.6rem;
+  margin: .75rem 0 0;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border: 1px solid #9c7c4f;
+  background: #1e1918;
+  color: #e8dbca;
+  box-shadow: inset 4px 0 #ad8450;
+}
+.portfolio-transcript-folio section + section { padding-top: 1.6rem; border-top: 1px solid #b6946055; }
+.portfolio-transcript h2 { font: 650 clamp(1.15rem, 3vw, 1.55rem)/1.3 "SG Cinzel", Georgia, serif; color: #ffead0; }
+.portfolio-transcript :is(p, blockquote) { margin-top: .5rem; line-height: 1.65; }
+.portfolio-transcript h2 + p { color: #d6b88f; font-size: .875rem; }
+.portfolio-transcript blockquote { border-inline-start: 2px solid #b69460; padding-inline-start: .7rem; color: #f0d4a8; font: italic 600 1.55rem/1.3 "SG Cormorant Garamond", Georgia, serif; }
+
+.epilogue-panels {
+  max-width: 72rem;
+  padding: 0 var(--epilogue-gutter);
+  margin: clamp(.85rem, 2vw, 1.4rem) auto 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .9rem;
+}
+.epilogue-panels > section {
+  min-width: 0;
+  border: 1px solid #b694605e;
+  background: linear-gradient(145deg, #221d1d, #141419 85%);
+  padding: clamp(.9rem, 2vw, 1.4rem);
+}
+.epilogue-panels h2 { color: #f3dfbf; font: 650 clamp(1.1rem, 2vw, 1.4rem)/1.3 "SG Cinzel", Georgia, serif; }
+.portfolio-sharing { text-align: center; }
+.portfolio-sharing > p { color: #d2c3b2; margin: .35rem 0 .9rem; font-size: .875rem; }
+.portfolio-recognition { display: grid; align-content: start; gap: .75rem; }
+.recognition-feature { display: grid; grid-template-columns: clamp(4.5rem, 11vw, 9rem) minmax(0, 1fr); align-items: center; gap: .75rem; }
+.recognition-feature img { width: 100%; height: auto; border: 1px solid #ac8a59; aspect-ratio: 3 / 2; object-fit: cover; }
+.recognition-feature h3 { margin-top: .25rem; color: #f2e2ce; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.recognition-byline { display: flex; flex-wrap: wrap; gap: 0 .65rem; color: #d9bd97; font-size: .8125rem; }
+.recognition-actions { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.recognition-actions a:first-child { font-weight: 700; }
+:is(.epilogue-secondary, .epilogue-invitation, .portfolio-recognition, .portfolio-footer) :is(a, button, summary):focus-visible {
+  outline: 2px solid #e2a453;
+  outline-offset: 3px;
+}
+
+.portfolio-footer { border-top: 1px solid #b6946055; background: #0d0e12; padding: 1.15rem max(1rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
+.portfolio-footer-inner { max-width: 70rem; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1.5rem; }
+.portfolio-footer-mark { display: inline-flex; align-items: center; min-height: 44px; }
+.portfolio-footer .portfolio-crest { width: 30px; height: 30px; color: #d8b480; }
+.portfolio-footer p, .portfolio-attribution { color: #d4c5b2; font-size: .875rem; }
+.portfolio-attribution { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; }
+.portfolio-attribution a { display: inline-flex; align-items: center; min-height: 44px; color: #e9c898; text-decoration: underline; text-underline-offset: .2em; }
+
+@media (width <= 720px) {
+  .epilogue-panels { grid-template-columns: 1fr; }
+  .portfolio-footer-inner { display: grid; gap: .45rem; }
 }

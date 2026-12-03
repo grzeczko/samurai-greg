@@ -794,9 +794,7 @@ html:has(.sg-parallax .story-dialog[open]) { overflow: hidden; scrollbar-gutter:
 .sg-parallax [data-sg="finale"] {
   position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 44px max(16px, env(safe-area-inset-right), env(safe-area-inset-left)) 62px; overflow: hidden; scrollbar-gutter: stable both-edges; scrollbar-width: thin; color-scheme: dark;
   background:
-    radial-gradient(ellipse at 50% 45%, rgba(120, 30, 30, .35), transparent 60%),
-    radial-gradient(ellipse at 50% 60%, rgba(226, 164, 83, .14), transparent 50%),
-    var(--ink);
+    radial-gradient(ellipse at 50% 20%, #2c2220, #131316 65%, #0d0e12);
 }
 .sg-parallax .finale-inner > * { opacity: 0; transform: translateY(16px); transition: opacity 1s ease, transform 1.2s cubic-bezier(.2, .7, .2, 1); }
 .sg-parallax [data-sg="finale"].live .finale-inner > * { opacity: 1; transform: none; }
@@ -814,17 +812,19 @@ html:has(.sg-parallax .story-dialog[open]) { overflow: hidden; scrollbar-gutter:
   font: 400 clamp(14px, min(1.45cqw, 4.4cqh), 18px)/1.45 var(--sans); color: #e8dcc9;
 }
 .sg-parallax .finale-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
-.sg-parallax .finale-actions :is(button, a) {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 44px; padding: 4px 16px; border: 1px solid #d4ae7280;
-  font: 650 13px var(--sans); text-decoration: none; cursor: pointer;
+.sg-parallax [data-sg="enter"] {
+  min-height: 48px; padding-inline: 18px; border: 1px solid #d4ae72; border-radius: 3px;
+  background: #dec193; color: #181319; font: 700 13px var(--sans);
+  letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
 }
-.sg-parallax [data-sg="enter"] { background: #dec193; color: #181319; }
-.sg-parallax [data-sg="resume"] { background: #141218; color: #f4d198; }
-.sg-parallax [data-sg="replay"] {
-  min-height: 44px; padding-inline: 12px; margin-top: 8px; background: none; border: 0;
-  color: #d6c9b6; text-decoration: underline; text-underline-offset: 4px; font-size: 13px; cursor: pointer;
+.sg-parallax [data-sg="enter"]:hover { background: #f0d4a7; }
+.sg-parallax .finale-secondary { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 14px; margin-top: 6px; }
+.sg-parallax .finale-secondary :is(a, button) {
+  display: inline-flex; align-items: center; min-height: 44px;
+  background: none; border: 0; color: #eccb9c;
+  font: 550 13px var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
 }
+.sg-parallax .finale-secondary :is(a, button):hover { color: #ffebb9; }
 .sg-parallax :is([data-sg="draw-sword"], .finale-inner button, .finale-inner a):focus-visible {
   outline: 2px solid var(--amber-hot); outline-offset: 2px;
 }
@@ -893,7 +893,7 @@ html:has(.sg-parallax .story-dialog[open]) { overflow: hidden; scrollbar-gutter:
   }
   .sg-parallax [data-sg="rail"] button { min-height: 32px; }
   .sg-parallax [data-sg="finale"] { padding-block: 38px 62px; }
-  .sg-parallax .finale-actions, .sg-parallax [data-sg="replay"] { margin-top: 6px; }
+  .sg-parallax .finale-actions { margin-top: 6px; }
 }
 @container (max-width: 360px) {
   .sg-parallax .chapter { --panel-top: var(--chapter-space-2); }

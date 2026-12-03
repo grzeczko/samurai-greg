@@ -185,7 +185,7 @@ for (const path of ['direct', 'cinematic', 'tablet']) {
           }, chapter);
         }
         await page.getByRole('button', { name: 'Draw Your Sword', exact: true }).click();
-        await page.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
+        await page.locator('.sg-parallax').getByRole('button', { name: 'Begin the Quest', exact: true }).click();
       } else await play(page).click();
       if (mobile) {
         await expect(page.getByRole('heading', { name: /Rotate your device/ })).toBeVisible();

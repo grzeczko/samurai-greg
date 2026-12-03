@@ -1,11 +1,16 @@
 import { PROFESSIONAL_TITLE } from './components/gameHeaderCopy.js';
 import { pressPage } from './data/pressPage.js';
-import { resumeLinks } from './data/resumeData.js';
+import { resumeData, resumeLinks } from './data/resumeData.js';
 
-const SITE_URL = 'https://rzeczko.com';
-const DEFAULT_OG_IMAGE = `${SITE_URL}/samurai-greg-og.png`;
-const DEFAULT_TITLE = `Samurai Greg | Gregory Rzeczko, ${PROFESSIONAL_TITLE}`;
-const DEFAULT_DESCRIPTION = `Gregory Rzeczko, ${PROFESSIONAL_TITLE}. Explore his résumé, seven cinematic chapters, and the playable Quest for the Golden Résumé.`;
+const SITE_URL = resumeLinks.interactiveResume;
+const DEFAULT_IMAGE = {
+  url: `${SITE_URL}/samurai-greg-social.jpg`,
+  alt: 'Samurai Greg and the illuminated Golden Résumé beside Gregory W. Rzeczko’s name and professional title',
+};
+const IMAGE_WIDTH = '1200';
+const IMAGE_HEIGHT = '630';
+const DEFAULT_TITLE = 'Samurai Greg — The Quest for the Golden Résumé';
+const DEFAULT_DESCRIPTION = `An interactive résumé and cinematic adventure showcasing ${resumeData.name}, ${PROFESSIONAL_TITLE}.`;
 
 const routeMeta = {
   '/': {
@@ -34,10 +39,14 @@ const routeMeta = {
     type: 'website'
   },
   '/resume': {
-    title: `Gregory Rzeczko Résumé | ${PROFESSIONAL_TITLE}`,
-    description: `Résumé of Gregory Rzeczko, ${PROFESSIONAL_TITLE}, with React, Laravel, cloud, AI, and full-stack delivery experience.`,
+    title: `${resumeData.name} — Professional Résumé`,
+    description: `Résumé of ${resumeData.name}, ${PROFESSIONAL_TITLE}, with React, Laravel, cloud, AI, and full-stack delivery experience.`,
     path: '/resume',
-    type: 'profile'
+    type: 'profile',
+    image: {
+      url: `${SITE_URL}/gregory-rzeczko-resume-social.jpg`,
+      alt: 'Gregory W. Rzeczko, Principal Software Architect & Engineer. Professional résumé at Rzeczko.com.',
+    }
   },
   '/press': pressPage,
   '/hall-of-fame': {
@@ -54,12 +63,42 @@ const routeMeta = {
   }
 };
 
-function absoluteUrl(path = '/') {
+export function canonicalUrl(path = '/') {
   if (!path || path === '/') {
     return SITE_URL;
   }
 
   return `${SITE_URL}${path}`;
+}
+
+export function getRouteMeta(pathname) {
+  return routeMeta[pathname.replace(/\/$/, '') || '/'] ?? routeMeta['/'];
+}
+
+export function getSeoTags(meta) {
+  const url = canonicalUrl(meta.path);
+  const image = meta.image ?? DEFAULT_IMAGE;
+
+  return [
+    ['name', 'description', meta.description],
+    ['name', 'robots', 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'],
+    ['name', 'keywords', (meta.keywords ?? routeMeta['/'].keywords).join(', ')],
+    ['property', 'og:title', meta.title],
+    ['property', 'og:description', meta.description],
+    ['property', 'og:image', image.url],
+    ['property', 'og:image:type', 'image/jpeg'],
+    ['property', 'og:image:width', IMAGE_WIDTH],
+    ['property', 'og:image:height', IMAGE_HEIGHT],
+    ['property', 'og:image:alt', image.alt],
+    ['property', 'og:type', meta.type],
+    ['property', 'og:url', url],
+    ['property', 'og:site_name', 'Rzeczko.com'],
+    ['name', 'twitter:card', 'summary_large_image'],
+    ['name', 'twitter:title', meta.title],
+    ['name', 'twitter:description', meta.description],
+    ['name', 'twitter:image', image.url],
+    ['name', 'twitter:image:alt', image.alt],
+  ];
 }
 
 function setMeta(name, content, attribute = 'name') {
@@ -87,7 +126,7 @@ function setLink(rel, href) {
 }
 
 function buildStructuredData(meta) {
-  const pageUrl = absoluteUrl(meta.path);
+  const pageUrl = canonicalUrl(meta.path);
 
   return {
     '@context': 'https://schema.org',
@@ -100,7 +139,7 @@ function buildStructuredData(meta) {
         jobTitle: PROFESSIONAL_TITLE,
         description: DEFAULT_DESCRIPTION,
         url: SITE_URL,
-        image: DEFAULT_OG_IMAGE,
+        image: DEFAULT_IMAGE.url,
         sameAs: [resumeLinks.github, resumeLinks.linkedIn, resumeLinks.stackOverflow],
         homeLocation: {
           '@type': 'Place',
@@ -137,7 +176,7 @@ function buildStructuredData(meta) {
         },
         genre: ['Interactive resume', 'Playable portfolio', 'Software engineer portfolio'],
         keywords: meta.keywords ?? routeMeta['/'].keywords,
-        image: DEFAULT_OG_IMAGE,
+        image: (meta.image ?? DEFAULT_IMAGE).url,
         isPartOf: {
           '@id': `${SITE_URL}#website`
         }
@@ -149,7 +188,7 @@ function buildStructuredData(meta) {
         applicationCategory: 'PortfolioApplication',
         operatingSystem: 'Web',
         url: SITE_URL,
-        image: DEFAULT_OG_IMAGE,
+        image: DEFAULT_IMAGE.url,
         description: 'A cinematic interactive portfolio game built with React, Phaser, and Laravel featuring resume power-ups, boss battles, and a Hall of Fame leaderboard.',
         author: {
           '@id': `${SITE_URL}#person`
@@ -169,27 +208,10 @@ function buildStructuredData(meta) {
 }
 
 export function applySeoForRoute(pathname) {
-  const meta = routeMeta[pathname.replace(/\/$/, '') || '/'] ?? routeMeta['/'];
-  const url = absoluteUrl(meta.path);
-
+  const meta = getRouteMeta(pathname);
   document.title = meta.title;
-
-  setMeta('description', meta.description);
-  setMeta('robots', 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1');
-  setMeta('keywords', (meta.keywords ?? routeMeta['/'].keywords).join(', '));
-  setMeta('og:title', meta.title, 'property');
-  setMeta('og:description', meta.description, 'property');
-  setMeta('og:image', DEFAULT_OG_IMAGE, 'property');
-  setMeta('og:image:alt', 'Samurai Greg interactive resume game preview', 'property');
-  setMeta('og:type', meta.type, 'property');
-  setMeta('og:url', url, 'property');
-  setMeta('og:site_name', 'Rzeczko.com', 'property');
-  setMeta('twitter:card', 'summary_large_image');
-  setMeta('twitter:title', meta.title);
-  setMeta('twitter:description', meta.description);
-  setMeta('twitter:image', DEFAULT_OG_IMAGE);
-  setMeta('twitter:image:alt', 'Samurai Greg interactive resume game preview');
-  setLink('canonical', url);
+  setLink('canonical', canonicalUrl(meta.path));
+  for (const [attribute, name, content] of getSeoTags(meta)) setMeta(name, content, attribute);
 
   let structuredDataScript = document.head.querySelector('script[data-seo="structured-data"]');
 

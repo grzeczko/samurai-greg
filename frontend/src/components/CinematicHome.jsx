@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useRef, useReducer, useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, Trophy } from 'lucide-react';
 import { Link, useBlocker, useBeforeUnload, useLocation, useNavigate } from 'react-router-dom';
 import GameSlot from './GameSlot.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
@@ -9,7 +10,7 @@ import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint } from '../experience/questDia
 import { GAME_HEADER_COPY as copy, PROFESSIONAL_TITLE } from './gameHeaderCopy.js';
 import { resumeLinks } from '../data/resumeData.js';
 import { RESUME_FILES } from '../data/resumeFiles.js';
-import { CHAPTERS } from '../data/cinematicStory.js';
+import { CHAPTERS, QUEST_EPILOGUE } from '../data/cinematicStory.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
 const ParallaxExperience = import.meta.env.VITE_PARALLAX_INTRO === 'true' ? lazy(() => import('../parallax/ParallaxExperience.jsx')) : null;
@@ -80,15 +81,17 @@ function OpeningCopy({ onBegin }) {
 
 function StoryTranscript({ disclosure }) {
   return <details ref={disclosure} id="story-transcript" className="portfolio-transcript">
-    <summary>Read the full story</summary>
-    {CHAPTERS.map(({ numeral, title, place, quote, paragraphs, motto, closing }) => <section key={numeral}>
-      <h2>Chapter {numeral} · {title}</h2>
-      <p>{place}</p>
-      <blockquote>“{quote}”</blockquote>
-      {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-      {motto && <p>{motto}</p>}
-      {closing && <p>{closing}</p>}
-    </section>)}
+    <summary><BookOpen size={17} aria-hidden="true" /> Read the Full Story</summary>
+    <div className="portfolio-transcript-folio">
+      {CHAPTERS.map(({ numeral, title, place, quote, paragraphs, motto, closing }) => <section key={numeral}>
+        <h2>Chapter {numeral} · {title}</h2>
+        <p>{place}</p>
+        <blockquote>“{quote}”</blockquote>
+        {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+        {motto && <p>{motto}</p>}
+        {closing && <p>{closing}</p>}
+      </section>)}
+    </div>
   </details>;
 }
 
@@ -191,12 +194,15 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     profile?.scrollIntoView({ block: 'start', behavior: 'instant' });
     profile?.focus({ preventScroll: true });
   }, []);
+  const readFullStory = useCallback(() => {
+    const story = transcript.current;
+    story.open = true;
+    story.scrollIntoView({ block: 'start', behavior: 'instant' });
+    story.querySelector('summary').focus({ preventScroll: true });
+  }, []);
   const beginJourney = () => {
     if (lightweight && !mobileAnimated) {
-      const story = transcript.current;
-      story.open = true;
-      story.scrollIntoView({ block: 'start', behavior: 'instant' });
-      story.querySelector('summary').focus({ preventScroll: true });
+      readFullStory();
       return;
     }
     dispatch({ type: 'VIEW_INTRO' });
@@ -238,7 +244,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
                 <MobileIntroBoundary onFailure={mobileIntroFailure}>
                   <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
                     <ParallaxExperience integrated mobileDom progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale}
-                      onEnterGame={enterGame} onViewResume={viewResume} onExit={showPortfolio}
+                      onEnterGame={enterGame} onViewResume={viewResume} onReadFullStory={readFullStory} onExit={showPortfolio}
                       onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
                   </Suspense>
                 </MobileIntroBoundary>
@@ -269,17 +275,39 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
           <div ref={opening} className="portfolio-opening"><OpeningCopy onBegin={beginJourney} /></div>
           <div ref={stage} className="portfolio-stage" tabIndex={-1}>
             <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-              <ParallaxExperience integrated progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} onViewResume={viewResume} />
+              <ParallaxExperience integrated progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} onViewResume={viewResume} onReadFullStory={readFullStory} />
             </Suspense>
           </div>
         </section>
       )}
-      <GameSlot requested={state.requested} active={gameActive} onEnterGame={enterGame} onReplayIntro={replay}
-        returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
-        onReady={ready} onPhaseChange={phase} onVisibilityChange={visible} onFailure={failure} onRetry={retry} />
-      <StoryTranscript disclosure={transcript} />
-      <div className="portfolio-sharing"><ShareQuestBar /></div>
-      <PortfolioRecognition />
+      <div className="portfolio-epilogue">
+        <GameSlot requested={state.requested} active={gameActive} invitation={
+          <div className="epilogue-invitation">
+            <div className="epilogue-ornament" aria-hidden="true"><span /></div>
+            <p className="portfolio-experience">{QUEST_EPILOGUE.eyebrow}</p>
+            <h2>{QUEST_EPILOGUE.heading}</h2>
+            <p>{QUEST_EPILOGUE.description}</p>
+            <div className="portfolio-actions">
+              <button type="button" onClick={enterGame}>{QUEST_EPILOGUE.action} <ArrowRight size={17} aria-hidden="true" /></button>
+            </div>
+          </div>}
+          onReplayIntro={replay} returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
+          onReady={ready} onPhaseChange={phase} onVisibilityChange={visible} onFailure={failure} onRetry={retry} />
+        <div className="epilogue-secondary">
+          <StoryTranscript disclosure={transcript} />
+          <Link to="/hall-of-fame" target={questInProgress ? '_blank' : undefined} rel={questInProgress ? 'noopener' : undefined}>
+            <Trophy size={17} aria-hidden="true" /> Hall of Fame
+          </Link>
+        </div>
+        <div className="epilogue-panels">
+          <section className="portfolio-sharing" aria-labelledby="epilogue-share">
+            <h2 id="epilogue-share">Pass the Story Onward</h2>
+            <p>Know someone who would appreciate a different kind of résumé?</p>
+            <ShareQuestBar />
+          </section>
+          <PortfolioRecognition />
+        </div>
+      </div>
     </main>
     <SiteFooter />
     {blocker.state === 'blocked' && <LeaveQuestDialog onStay={() => {

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Menu, Trophy, X } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { GAME_HEADER_COPY } from './gameHeaderCopy.js';
+import { ShareAction } from './ShareQuestBar.jsx';
 import './cinematic-home.css';
 
 export function PrimaryNavigation({ playAction, onPlay, className, onActionHover, onActionPress, collapsible = false, preserveQuest = false }) {
@@ -64,6 +66,10 @@ export function PrimaryNavigation({ playAction, onPlay, className, onActionHover
           {...linkEvents}><Trophy size={15} aria-hidden="true" /> Hall of Fame</NavLink>
         <NavLink to="/contact" {...linkEvents}>Contact</NavLink>
       </div>
+      <ShareAction className="portfolio-share" onActionHover={onActionHover} onActionPress={event => {
+        setExpanded(false);
+        onActionPress?.(event);
+      }} />
       {onPlay ? <button type="button" className="portfolio-play" onClick={() => {
         setExpanded(false);
         onPlay();
@@ -115,9 +121,15 @@ export function SiteHeader({ onReplay, replayHref, onPlay, progressRef, preserve
 export function SiteFooter() {
   return (
     <footer aria-label="Site footer" className="portfolio-footer resume-no-print">
-      <div className="portfolio-attribution">
-        Built with <a href="https://phaser.io" target="_blank" rel="noreferrer">Phaser 4</a>
-        <span className="mx-2" aria-hidden="true">|</span><a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer">GitHub Repo</a>
+      <div className="portfolio-footer-inner">
+        <div>
+          <div className="portfolio-footer-mark"><BrandMark /></div>
+          <p>{GAME_HEADER_COPY.tagline}</p>
+        </div>
+        <div className="portfolio-attribution">
+          <span>Built with <a href="https://phaser.io" target="_blank" rel="noreferrer">Phaser 4</a></span>
+          <a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer">GitHub Repo</a>
+        </div>
       </div>
     </footer>
   );
