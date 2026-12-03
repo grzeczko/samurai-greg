@@ -1,6 +1,6 @@
 # Rzeczko.com release readiness
 
-**Keep Phase 3 sign-off on hold.** The candidate fixes the short iPhone entry and opens a closable fullscreen quest on rotation. The remaining gates are physical iPhone gameplay and ranked replay, resolution or explicit acceptance of browser limits, the HTTP apex redirect, and founder approval. A merge to `main` triggers SiteGround deployment.
+**Keep Phase 3 sign-off on hold.** The candidate fixes the short iPhone entry and opens a closable fullscreen quest on rotation, verified by the founder on the affected phone. The remaining gates are a complete physical quest and ranked replay, resolution or explicit acceptance of browser limits, the HTTP apex redirect, and founder approval. A merge to `main` triggers SiteGround deployment.
 
 The Phase 2 runtime at `e498e8648d188611b5c6457da3a8d4b1a4047ed9` was already merged in PR #25 as `a224772cc0a593b975c194b4ed6f1809703539f5`. SiteGround deployment run 87 succeeded, and live résumé HTML matched the approved local build byte for byte. The Phase 3 candidate stays on local `feat/full-site-seo-optimization` and includes the verified compact gameplay entry change. The remote feature branch is gone following PR #25. [Merged PR](https://github.com/grzeczko/samurai-greg/pull/25), [SiteGround deployment run](https://github.com/grzeczko/samurai-greg/actions/runs/47040945649)
 
@@ -103,7 +103,7 @@ The Phase 2 report records the earlier physical Safari loading and the founder�
 | Direct Play Game, with audio disabled | Pending |
 | 18 codices, Demon Samurai, Golden Gate and Golden Résumé | Pending |
 | Resume Quest Complete, local Hall of Fame score, Play Again | Pending |
-| Automatic fullscreen on rotation, X, and separate Jump/Pause on the final build | Verified in iPhone-profile WebKit. Physical recheck requested. |
+| Automatic fullscreen on rotation, X, and separate Jump/Pause on the final build | Founder confirmed this check passed on the affected iPhone on December 3. It also passed both built-site entry tests in iPhone-profile WebKit. |
 
 Launch the static instrumented build from a fresh output directory on the approved branch. Substitute the current private IPv4 interface, port and iPhone address. Keep trace logs outside the served tree. [Diagnostic tooling](../../frontend/tools/prepare-quest-diagnostics.py)
 
