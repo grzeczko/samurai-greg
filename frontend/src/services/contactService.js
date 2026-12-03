@@ -27,7 +27,7 @@ export async function sendContactMessage(formData) {
   if (!response.ok || payload?.success === false || !isValidJsonSuccess) {
     const responseLooksLikeHtml = contentType.includes('text/html');
     const message = responseLooksLikeHtml
-      ? 'The contact endpoint is misconfigured in production and returned HTML instead of the API response.'
+      ? 'The contact service is temporarily unavailable. Please try again later.'
       : payload?.message
         || `The contact service returned an unexpected response (status ${response.status}). Please try again in a moment.`;
 
