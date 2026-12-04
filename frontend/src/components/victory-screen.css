@@ -363,6 +363,68 @@
   }
 }
 
+.game-shell--desktop.game-phase-complete:not([data-game-fullscreen]) .game-stage-shell {
+  scroll-margin-block-start: calc(var(--portfolio-header, 0px) + .5rem);
+}
+
+/* Inline play uses a dedicated layout so registration fits below the hero
+   inside the game's frame, even when the page around it also scrolls. */
+@container (min-width: 680px) {
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-hero-frame {
+    grid-template-columns: minmax(0, 1fr) auto;
+    display: grid;
+    align-items: center;
+    max-width: 59rem;
+    gap: .35rem 1.25rem;
+    padding-block: .75rem .55rem;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-hero h2 {
+    font-size: clamp(1.65rem, 3.8cqw, 2.6rem);
+    margin-block: .2rem;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-narrative {
+    font-size: 1.05rem;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-hero .epilogue-ornament {
+    display: none;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-art {
+    margin: 0;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-art img {
+    width: auto;
+    height: clamp(3.5rem, 15cqh, 5.25rem);
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-stats {
+    grid-column: 1 / -1;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-stats > div {
+    padding-block: .3rem;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-hof {
+    padding: .8rem 1rem;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-section-heading {
+    margin-block-end: .4rem;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: .85rem;
+    row-gap: .55rem;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-form > :is(.victory-rank-copy, .victory-fields, .victory-error) {
+    grid-column: 1 / -1;
+  }
+  .game-shell--desktop:not([data-game-fullscreen]) .victory-form .victory-privacy {
+    max-width: 70ch;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .victory *, .victory *::before, .victory *::after {
     animation: none !important;
