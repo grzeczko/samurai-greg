@@ -69,7 +69,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
   useEffect(() => { instance.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);
   return <>
     <section ref={root} className={mobileDom ? 'sg-parallax sg-parallax--mobile-dom' : 'sg-parallax'} data-mobile-budget={mobileDom ? mobileProfile : undefined} tabIndex={0} aria-label="Samurai Greg cinematic introduction" />
-    {audioState.visible && <AudioSign enabled={audioState.enabled} integrated={integrated}
+    {audioState.visible && <AudioSign enabled={audioState.enabled} starting={audioState.starting} integrated={integrated}
       reducedMotion={reducedMotion} onToggle={() => audio.current?.toggle()} />}
   </>;
 }

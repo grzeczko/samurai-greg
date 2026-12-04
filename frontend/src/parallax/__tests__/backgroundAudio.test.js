@@ -82,6 +82,54 @@ describe('cinematic background audio', () => {
     expect(storage.get(AUDIO_PREFERENCE)).toBeNull();
   });
 
+  it('requests mobile playback immediately and reports pending, playing, then off', async () => {
+    let finishStart;
+    const { media, expose, state } = setup({
+      mobileBudget: true,
+      createPlayer: () => {
+        const player = new Media();
+        player.play.mockImplementation(() => new Promise(resolve => {
+          finishStart = () => { player.paused = false; resolve(); };
+        }));
+        return player;
+      },
+    });
+    expose();
+    controller.toggle();
+    expect(media[0].play).toHaveBeenCalledOnce();
+    expect(media[0].volume).toBe(.3);
+    expect(state()).toEqual({ visible: true, enabled: false, starting: true });
+    finishStart();
+    await advance(0);
+    expect(state()).toEqual({ visible: true, enabled: true });
+    controller.toggle();
+    expect(media[0]).toMatchObject({ paused: true, src: '' });
+    expect(state()).toEqual({ visible: true, enabled: false });
+    controller.toggle();
+    expect(media).toHaveLength(1);
+    expect(media[0].play).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears the mobile starting state after a blocked play and accepts another tap', async () => {
+    const { media, expose, state } = setup({
+      mobileBudget: true,
+      createPlayer: () => {
+        const player = new Media();
+        player.play.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
+        return player;
+      },
+    });
+    expose();
+    controller.toggle();
+    expect(state().starting).toBe(true);
+    await advance(0);
+    expect(state()).toEqual({ visible: true, enabled: false });
+    expect(media[0].paused).toBe(true);
+    controller.toggle();
+    await advance(0);
+    expect(state()).toEqual({ visible: true, enabled: true });
+  });
+
   it('defers the mobile effects context and unloads faded music and unused cues', async () => {
     const close = vi.fn(async () => {});
     const contexts = vi.fn(function () {
