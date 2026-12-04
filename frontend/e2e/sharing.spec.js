@@ -145,7 +145,7 @@ for (const verified of [true, false]) {
       eventBridge.emit('quest:complete', { completion_time_ms: 10000, codexes_collected: 18, total_codexes: 18, score: 9000 });
     });
     await report;
-    await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed' })).toBeVisible();
     const share = page.getByRole('button', { name: 'Share Achievement' });
     if (!verified) {
       await expect(share).toHaveCount(0);

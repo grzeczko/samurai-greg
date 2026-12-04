@@ -223,7 +223,30 @@ test('boss progress, victory and the ranked submission survive fullscreen change
     const { player, portal } = window.__testGame.scene.keys.Level1;
     player.getSprite().body.reset(portal.x, portal.y);
   });
-  await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed' })).toBeVisible();
+  const victory = page.getByRole('region', { name: 'The Golden Résumé Reclaimed' });
+  const stats = victory.locator('.victory-stats');
+  await expect(stats).toContainText('18 / 18');
+  const officialTime = await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    return scene.runTimer.formatElapsedTime(scene.completionTimeMs);
+  });
+  await expect(stats).toContainText(officialTime);
+  await expect(stats).toContainText('Provisional rank');
+  await expect(victory.getByRole('img', { name: 'The recovered Golden Résumé scroll' })).toBeVisible();
+  expect(await victory.locator('.victory-art img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
+  const codices = victory.getByRole('region', { name: 'The Recovered Codices' });
+  await expect(codices.locator('.victory-folio')).toHaveCount(5);
+  await expect(codices.locator('.victory-entry')).toHaveCount(18);
+  await codices.locator('summary').filter({ hasText: 'Music Battle X / The Music Hutch' }).press('Enter');
+  const music = codices.getByRole('link', { name: 'Visit MusicBattleX', exact: true });
+  await expect(music).toBeVisible();
+  await expect(music).toHaveAttribute('href', 'https://musicbattlex.com/');
+  await expect(music).toHaveAttribute('target', '_blank');
+  const actions = victory.getByRole('navigation', { name: 'Victory actions' });
+  await expect(actions.getByRole('link', { name: 'View Professional Résumé' })).toHaveAttribute('href', '/resume');
+  await expect(actions.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('download', 'Gregory_Rzeczko_Resume_2026.pdf');
+  await expect(actions.getByRole('link', { name: 'Download DOCX' })).toHaveAttribute('download', 'Gregory_Rzeczko_Resume_2026.docx');
   const name = page.getByLabel('Display name');
   await name.fill('Fullscreen QA');
   await close(page).click();
@@ -232,12 +255,14 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   await page.getByLabel('Location', { exact: true }).fill('Private test');
   await page.getByRole('button', { name: 'Record My Run' }).click();
   await expect(page.getByText('Local QA run recorded.')).toBeVisible();
+  await expect(stats).toContainText('Hall of Fame rank');
+  await expect(actions.getByRole('link', { name: 'Hall of Fame', exact: true })).toHaveAttribute('href', '/hall-of-fame#run-42');
   const path = request => new URL(request.url).pathname;
   expect(requests.filter(request => request.method === 'POST' && path(request).endsWith('/session'))).toHaveLength(1);
   expect(requests.find(request => request.method === 'POST' && path(request).endsWith('/high-scores'))?.body)
     .toMatchObject({ session_id: 'local-test-session', player_name: 'Fullscreen QA', codexes_collected: 18 });
   await page.getByRole('button', { name: 'Play Again', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed' })).toHaveCount(0);
   await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene'));
   await expect(exitToggle(page)).toBeVisible();
   await page.getByRole('button', { name: 'Controls', exact: true }).click();

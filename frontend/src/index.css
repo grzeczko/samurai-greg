@@ -895,8 +895,7 @@ body.game-mobile-viewport-lock {
 }
 
 .hall-of-fame-modal__panel,
-.pause-menu-overlay__panel,
-.quest-completion-hof {
+.pause-menu-overlay__panel {
   position: relative;
   border: 1px solid rgba(243, 211, 139, 0.3);
   background:
@@ -979,9 +978,7 @@ body.game-mobile-viewport-lock {
 }
 
 .hall-of-fame-modal__status,
-.hall-of-fame-modal__error,
-.quest-completion-hof__status,
-.quest-completion-hof__error {
+.hall-of-fame-modal__error {
   margin: 0;
   border: 1px solid rgba(243, 211, 139, 0.14);
   border-radius: 10px;
@@ -991,8 +988,7 @@ body.game-mobile-viewport-lock {
   font-size: 0.86rem;
 }
 
-.hall-of-fame-modal__error,
-.quest-completion-hof__error {
+.hall-of-fame-modal__error {
   border-color: rgba(248, 113, 113, 0.28);
   color: #fecaca;
 }
@@ -1112,8 +1108,7 @@ body.game-mobile-viewport-lock {
   margin-top: 1.2rem;
 }
 
-.pause-menu-overlay__button,
-.quest-completion-hof__record {
+.pause-menu-overlay__button {
   display: inline-flex;
   min-height: 2.75rem;
   align-items: center;
@@ -1131,17 +1126,14 @@ body.game-mobile-viewport-lock {
     transform 160ms ease;
 }
 
-.pause-menu-overlay__button--primary,
-.quest-completion-hof__record {
+.pause-menu-overlay__button--primary {
   border-color: rgba(251, 191, 36, 0.64);
   background: linear-gradient(135deg, rgba(255, 226, 154, 0.95), rgba(245, 158, 11, 0.88));
   color: #170b05;
 }
 
 .pause-menu-overlay__button:hover,
-.pause-menu-overlay__button:focus-visible,
-.quest-completion-hof__record:hover,
-.quest-completion-hof__record:focus-visible {
+.pause-menu-overlay__button:focus-visible {
   transform: translateY(-1px);
   border-color: rgba(243, 211, 139, 0.72);
   outline: none;
@@ -1154,144 +1146,6 @@ body.game-mobile-viewport-lock {
   color: rgba(255, 247, 223, 0.72);
   font-size: 0.86rem;
   line-height: 1.5;
-}
-
-.quest-completion-time {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  margin-top: 0.95rem;
-  border: 1px solid rgba(243, 211, 139, 0.24);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.25);
-  padding: 0.55rem 0.9rem;
-}
-
-.quest-completion-time span {
-  color: rgba(251, 191, 36, 0.72);
-  font-size: 0.7rem;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.quest-completion-time strong {
-  color: #fff4cf;
-  font-variant-numeric: tabular-nums;
-}
-
-.quest-completion-hof {
-  margin-top: 1.15rem;
-  border-radius: 14px;
-  padding: 1rem;
-}
-
-.quest-completion-hof__form {
-  display: grid;
-  gap: 0.9rem;
-}
-
-.quest-completion-hof__copy,
-.quest-completion-hof__success,
-.quest-completion-hof__missed {
-  display: flex;
-  gap: 0.8rem;
-  align-items: flex-start;
-  border: 1px solid rgba(243, 211, 139, 0.14);
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.22);
-  padding: 0.85rem;
-  color: rgba(255, 247, 223, 0.82);
-}
-
-.quest-completion-hof__copy h3,
-.quest-completion-hof__copy p,
-.quest-completion-hof__copy span,
-.quest-completion-hof__success p,
-.quest-completion-hof__missed p {
-  margin: 0;
-}
-
-.quest-completion-hof__copy h3 {
-  margin-block: 0.15rem;
-  color: #fff4cf;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 1.15rem;
-}
-
-.quest-completion-hof__fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
-}
-
-.quest-completion-hof__fields label {
-  display: grid;
-  gap: 0.35rem;
-  color: rgba(251, 191, 36, 0.72);
-  font-size: 0.7rem;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.quest-completion-hof__fields input {
-  min-height: 2.6rem;
-  border: 1px solid rgba(243, 211, 139, 0.26);
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.34);
-  padding: 0.7rem 0.8rem;
-  color: #fff7df;
-  font-size: 1rem;
-  outline: none;
-}
-
-.quest-completion-hof__fields input:focus {
-  border-color: rgba(251, 191, 36, 0.7);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12);
-}
-
-.quest-completion-hof__record:disabled {
-  cursor: wait;
-  opacity: 0.68;
-}
-
-.quest-victory-overlay {
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
-  overscroll-behavior-y: contain;
-  touch-action: auto;
-  -webkit-user-select: text;
-  user-select: text;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  background: #0d0e12;
-}
-
-.quest-victory-overlay:focus-visible {
-  outline: 2px solid #e3c394;
-  outline-offset: -3px;
-}
-
-.quest-victory-overlay .quest-completion-panel {
-  flex: none;
-  margin: auto;
-  overflow-wrap: anywhere;
-}
-
-.game-shell--mobile[data-game-fullscreen] .quest-victory-overlay {
-  padding-block-start: calc(max(.65rem, env(safe-area-inset-top)) + 3.25rem);
-}
-
-.quest-victory-overlay :is(input, textarea) {
-  -webkit-user-select: text;
-  user-select: text;
-  font-size: 1rem;
-}
-
-.quest-victory-overlay .high-scores-table--compact {
-  max-height: none;
 }
 
 .game-hud-strip--mobile .game-hud-keycap {
@@ -1779,10 +1633,6 @@ body.game-mobile-viewport-lock {
     padding: 0.5rem;
   }
 
-  .game-shell--mobile .quest-completion-panel {
-    padding: 0.9rem;
-  }
-
 }
 
 @media (max-width: 640px) {
@@ -1922,20 +1772,6 @@ body.game-mobile-viewport-lock {
     content: attr(data-label);
     color: rgba(251, 191, 36, 0.58);
     font-weight: 800;
-  }
-
-  .quest-completion-hof {
-    padding: 0.75rem;
-  }
-
-  .quest-completion-hof__fields {
-    grid-template-columns: 1fr;
-  }
-
-  .quest-completion-hof__copy,
-  .quest-completion-hof__success,
-  .quest-completion-hof__missed {
-    padding: 0.75rem;
   }
 }
 

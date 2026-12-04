@@ -156,7 +156,7 @@ test('all 18 codexes, completion, mocked high-score submission and play-again pr
     const scene = window.__testGame.scene.keys.Level1;
     scene.onBossDefeated(); scene.openPortal(); scene.onPortalEntered();
   });
-  await expect(page.getByRole('heading', { name: 'Resume Quest Complete', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__testGame.scene.keys.Level1.score)).toBe(2800);
   await page.getByLabel('Display name', { exact: true }).fill('QA Warrior');
   await page.getByLabel('Location', { exact: true }).fill('Local Test');
@@ -166,8 +166,9 @@ test('all 18 codexes, completion, mocked high-score submission and play-again pr
   const completionReport = requests.find(request => request.body?.event_type === 'quest_completed');
   expect(completionReport).toBeDefined();
   expect(requests.indexOf(completionReport)).toBeLessThan(requests.indexOf(submission));
-  await expect(page.getByRole('link', { name: 'View Hall of Fame' })).toHaveAttribute('target', '_blank');
-  await expect(page.getByRole('link', { name: 'View Hall of Fame' })).toHaveAttribute('href', '/hall-of-fame#run-42');
+  const hallOfFame = page.getByRole('navigation', { name: 'Victory actions' }).getByRole('link', { name: 'Hall of Fame', exact: true });
+  await expect(hallOfFame).toHaveAttribute('target', '_blank');
+  await expect(hallOfFame).toHaveAttribute('href', '/hall-of-fame#run-42');
   expect(submission.body).toMatchObject({ codexes_collected: 18, total_codexes: 18, player_name: 'QA Warrior', location: 'Local Test', session_id: 'local-test-session' });
   expect(submission.body).not.toHaveProperty('ip_address');
   await page.getByRole('button', { name: /Play Again/i }).click();
@@ -187,10 +188,13 @@ test('diagnostic completion never opens a ranked session or submits a score', as
   await beginQuest(page);
   await page.evaluate(async () => {
     const { eventBridge } = await import('/src/game/events.js');
-    eventBridge.emit('quest:complete', { completion_time_ms: 60000, codexes_collected: 18, total_codexes: 18 });
+    eventBridge.emit('quest:complete', { completion_time_ms: 60000, codexes_collected: 17, total_codexes: 18 });
   });
-  await expect(page.getByRole('heading', { name: 'Resume Quest Complete', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed', exact: true })).toBeVisible();
   await expect(page.getByText('Diagnostic runs are unranked.')).toBeVisible();
+  await expect(page.locator('.victory-stats')).toContainText('17 / 18');
+  await expect(page.locator('.victory-stats')).toContainText('01:00.00');
+  await expect(page.locator('.victory-stats')).not.toContainText('rank');
   await expect(page.getByRole('button', { name: 'Record My Run', exact: true })).toHaveCount(0);
   expect(requests.filter(request => /\/api\/high-scores/.test(request.url))).toEqual([]);
 });

@@ -1,15 +1,15 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Mail, Play, RotateCcw, Trophy } from 'lucide-react';
+import {
+  BookOpen, BriefcaseBusiness, ChevronDown, Code2, Download, ExternalLink, FileText,
+  GraduationCap, Mail, Play, RotateCcw, Timer, Trophy,
+} from 'lucide-react';
+import { RESUME_FILES } from '../data/resumeFiles.js';
 import { getPowerupTheme } from '../data/resumePowerups.js';
 import HighScoresTable from './HighScoresTable.jsx';
-import ResumeDownloadButtons from './ResumeDownloadButtons.jsx';
 import { ShareAction } from './ShareQuestBar.jsx';
-
-const QUEST_LINKS = {
-  musicBattleX: 'https://musicbattlex.com',
-  contact: '/contact',
-};
+import '../parallax/fonts.css';
+import './victory-screen.css';
 
 function OverlayShell({ children }) {
   return (
@@ -48,6 +48,214 @@ export function StartScreen({ onStart, title, subtitle }) {
   );
 }
 
+const zones = [
+  { id: 'education', name: 'Education Foundation', Icon: GraduationCap, accent: '#d8b4fe' },
+  { id: 'skills', name: 'Core Technologies', Icon: Code2, accent: '#67e8f9' },
+  { id: 'experience', name: 'Professional Experience', Icon: BriefcaseBusiness, accent: '#fda4af' },
+  { id: 'earlier', name: 'Earlier Experience', Icon: BookOpen, accent: '#6ee7b7' },
+  { id: 'achievements', name: 'Achievements & References', Icon: Trophy, accent: '#fcd34d' },
+];
+
+const rarityColor = {
+  common: '#d0a27b', uncommon: '#cfca87', rare: '#9bc9f5', epic: '#c7a7f2', legendary: '#efc46b',
+};
+
+function Ornament() {
+  return <div className="epilogue-ornament" aria-hidden="true"><span /></div>;
+}
+
+function VictoryHero({ codicesCollected, totalCodices, completionTime, rank, recorded }) {
+  const hasRank = Number.isInteger(rank);
+  return (
+    <header className="victory-hero">
+      <div className="victory-scene" aria-hidden="true"
+        style={{ '--victory-temple-art': 'url("/parallax/assets/s6_06_temple_gate_stairs.webp")' }} />
+      <div className="victory-hero-frame">
+        <div className="victory-hero-copy">
+          <p className="victory-eyebrow">The quest is complete</p>
+          <h2 id="quest-victory-title">The Golden Résumé Reclaimed</h2>
+          <p className="victory-narrative">The darkness has fallen. The legacy lives on.</p>
+          <Ornament />
+        </div>
+        <div className="victory-art">
+          <img src="/parallax/assets/s6_08_golden_resume.webp" width="241" height="288" alt="The recovered Golden Résumé scroll" />
+        </div>
+        <dl className="victory-stats" data-has-rank={hasRank}>
+          <div>
+            <dt><BookOpen aria-hidden="true" /> Codices recovered</dt>
+            <dd>{codicesCollected}{totalCodices > 0 && <span> / {totalCodices}</span>}</dd>
+          </div>
+          <div>
+            <dt><Timer aria-hidden="true" /> Official time</dt>
+            <dd>{completionTime}</dd>
+          </div>
+          {hasRank && <div>
+            <dt><Trophy aria-hidden="true" /> {recorded ? 'Hall of Fame rank' : 'Provisional rank'}</dt>
+            <dd>#{rank}</dd>
+          </div>}
+        </dl>
+      </div>
+    </header>
+  );
+}
+
+function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRecordRun }) {
+  const [playerName, setPlayerName] = useState('');
+  const [location, setLocation] = useState('');
+  const privacyId = useId();
+  const success = useRef(null);
+  const showForm = leaderboard.checked && leaderboard.qualified && !record.accepted;
+  const showLeaderboard = record.accepted || (leaderboard.checked && leaderboard.qualified === false);
+
+  useEffect(() => {
+    if (record.accepted) success.current?.focus();
+  }, [record.accepted]);
+
+  return (
+    <section className="victory-hof" aria-labelledby="victory-hof-title">
+      <div className="victory-section-heading">
+        <Trophy aria-hidden="true" />
+        <h3 id="victory-hof-title">Claim Your Place in History</h3>
+      </div>
+      <div role="status" className="victory-status">
+        {unranked && <p>Diagnostic runs are unranked.</p>}
+        {leaderboard.loading && <p>Checking the Samurai Greg Hall of Fame…</p>}
+        {leaderboard.checked && leaderboard.qualified === false &&
+          <p>Your time fell outside the qualifying ranks. The quest is complete.</p>}
+      </div>
+      {leaderboard.error && <p role="alert" className="victory-error">{leaderboard.error}</p>}
+      {!showForm && record.error && <p role="alert" className="victory-error">{record.error}</p>}
+      {showForm && (
+        <form className="victory-form" onSubmit={event => {
+          event.preventDefault();
+          onRecordRun?.({ playerName, location });
+        }}>
+          <p className="victory-rank-copy">
+            Your run currently ranks <strong>#{leaderboard.provisionalRank}</strong> in the Samurai Greg Hall of Fame.
+          </p>
+          <div className="victory-fields">
+            <label>
+              Display name
+              <input value={playerName} onChange={event => setPlayerName(event.target.value)}
+                maxLength={40} required autoComplete="name" />
+            </label>
+            <label>
+              Location
+              <input value={location} onChange={event => setLocation(event.target.value)}
+                maxLength={60} required autoComplete="address-level2" />
+            </label>
+          </div>
+          <p className="victory-privacy" id={privacyId}>
+            Your display name and location appear on the public leaderboard. We collect your IP address when you submit
+            for private administrative reference and abuse investigations.
+          </p>
+          {record.error && <p role="alert" className="victory-error">{record.error}</p>}
+          <button type="submit" className="victory-button victory-button--primary" disabled={record.submitting} aria-describedby={privacyId}>
+            <Trophy aria-hidden="true" /> {record.submitting ? 'Recording…' : 'Record My Run'}
+          </button>
+        </form>
+      )}
+      {record.accepted && (
+        <div className="victory-success" ref={success} tabIndex={-1}>
+          <p>{record.message || 'Your legend has been recorded.'}</p>
+          <p>Rank #{record.rank} · {record.score?.completion_time_display || completionTime}</p>
+        </div>
+      )}
+      {showLeaderboard && <HighScoresTable scores={leaderboard.scores} compact recordedScore={record.score} />}
+    </section>
+  );
+}
+
+function codexDestination(value) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (['https:', 'http:'].includes(url.protocol)) return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function CodexEntry({ codex }) {
+  const theme = getPowerupTheme(codex.iconKey);
+  const title = codex.title || codex.label;
+  const subtitle = codex.subtitle || codex.type;
+  const detail = [...new Set([codex.description, codex.detail].filter(Boolean))];
+  const bullets = [...new Set([...(codex.bullets ?? []), ...(codex.resumeBullets ?? [])])];
+  const metadata = [...new Set([codex.category, codex.type, codex.dates].filter(value => value && value !== subtitle))];
+  const destination = codexDestination(codex.url);
+
+  return (
+    <details className="victory-entry">
+      <summary>
+        <span className="victory-entry-icon" aria-hidden="true"
+          style={{ '--icon-accent': theme.accent, '--rarity-accent': rarityColor[codex.rarity] }}>{theme.iconLabel}</span>
+        <span><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span>
+        <ChevronDown className="victory-chevron" aria-hidden="true" />
+      </summary>
+      <div className="victory-entry-content">
+        {metadata.length > 0 && <p className="victory-entry-meta">{metadata.join(' · ')}</p>}
+        {detail.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+        {bullets.length > 0 && <ul>{bullets.map(bullet => <li key={bullet}>{bullet}</li>)}</ul>}
+        {codex.technologies?.length > 0 && <p className="victory-entry-tech"><strong>Technologies studied</strong><br />
+          {codex.technologies.join(', ')}
+        </p>}
+        {destination && <a href={destination} target="_blank" rel="noreferrer" className="victory-codex-link">
+          <ExternalLink aria-hidden="true" /> {codex.urlLabel || `Visit ${title}`}
+        </a>}
+      </div>
+    </details>
+  );
+}
+
+function Codices({ collected }) {
+  return (
+    <section className="victory-codices" aria-labelledby="victory-codices-title">
+      <div className="victory-section-heading">
+        <BookOpen aria-hidden="true" />
+        <h3 id="victory-codices-title">The Recovered Codices</h3>
+      </div>
+      <div className="victory-folios">
+        {zones.map(({ id, name: zoneName, Icon, accent }) => {
+          const codices = collected.filter(codex => codex.zone === id);
+          if (!codices.length) return null;
+          return (
+            <details className="victory-folio" key={id} open={id === 'experience'} style={{ '--zone-accent': accent }}>
+              <summary>
+                <Icon className="victory-zone-icon" aria-hidden="true" />
+                <span>{zoneName}</span>
+                <small aria-label={`${codices.length} codices`}>{codices.length}</small>
+                <ChevronDown className="victory-chevron" aria-hidden="true" />
+              </summary>
+              <div className="victory-entries">{codices.map(codex => <CodexEntry key={codex.id} codex={codex} />)}</div>
+            </details>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function VictoryActions({ achievement, record, onPlayAgain }) {
+  return (
+    <nav className="victory-actions" aria-label="Victory actions">
+      <Link className="victory-button victory-button--primary" to="/resume"><FileText aria-hidden="true" /> View Professional Résumé</Link>
+      <div className="victory-secondary">
+        {Object.entries(RESUME_FILES).map(([format, file]) => (
+          <a key={format} className="victory-button" href={file.href} download={file.filename}>
+            <Download aria-hidden="true" /> Download {format.toUpperCase()}
+          </a>
+        ))}
+        {achievement && <ShareAction className="victory-button" achievement={achievement} />}
+        <Link className="victory-button" to={record.score?.id ? `/hall-of-fame#run-${record.score.id}` : '/hall-of-fame'}
+          target="_blank" rel="noopener"><Trophy aria-hidden="true" /> Hall of Fame</Link>
+        <button className="victory-button" type="button" disabled={record.submitting} onClick={onPlayAgain}><RotateCcw aria-hidden="true" /> Play Again</button>
+        <Link className="victory-button" to="/contact" aria-label="Contact Gregory about opportunities"><Mail aria-hidden="true" /> Contact</Link>
+      </div>
+    </nav>
+  );
+}
+
 export function CompletionScreen({
   collectedPowerups,
   completionRun,
@@ -60,8 +268,6 @@ export function CompletionScreen({
   onRevealComplete,
 }) {
   const overlay = useRef(null);
-  const [playerName, setPlayerName] = useState('');
-  const [location, setLocation] = useState('');
 
   useLayoutEffect(() => {
     const screen = overlay.current;
@@ -75,35 +281,9 @@ export function CompletionScreen({
     return () => reveal.cancel();
   }, [onRevealComplete]);
 
-  // Group powerups by zone
-  const groupedPowerups = {
-    education: collectedPowerups.filter(p => p.zone === 'education'),
-    skills: collectedPowerups.filter(p => p.zone === 'skills'),
-    experience: collectedPowerups.filter(p => p.zone === 'experience'),
-    earlier: collectedPowerups.filter(p => p.zone === 'earlier'),
-    achievements: collectedPowerups.filter(p => p.zone === 'achievements'),
-  };
-
-  const zoneLabels = {
-    education: 'Education Foundation',
-    skills: 'Core Technologies',
-    experience: 'Professional Experience',
-    earlier: 'Earlier Experience',
-    achievements: 'Achievements & References',
-  };
-
-  const zoneColors = {
-    education: 'text-purple-300',
-    skills: 'text-cyan-300',
-    experience: 'text-rose-300',
-    earlier: 'text-emerald-300',
-    achievements: 'text-amber-300',
-  };
-
-  const completionTime = completionRun?.completionTimeDisplay || '--:--.--';
-  const showRecordForm = leaderboardState?.checked && leaderboardState?.qualified && !recordState?.accepted;
-  const showLeaderboard = recordState?.accepted || (leaderboardState?.checked && leaderboardState?.qualified === false);
-
+  const completionTime = completionRun?.completionTimeDisplay || '—';
+  const rank = recordState.accepted ? recordState.rank
+    : leaderboardState.qualified ? leaderboardState.provisionalRank : null;
   const achievement = completionVerified && completionRun?.codexesCollected === completionRun?.totalCodexes
     && completionRun?.totalCodexes > 0 ? {
       title: 'The Quest for the Golden Résumé completed',
@@ -117,183 +297,23 @@ export function CompletionScreen({
       ].filter(Boolean).join(' '),
     } : null;
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    onRecordRun?.({
-      playerName,
-      location,
-    });
-  };
-
   return (
-    <section ref={overlay} className="quest-victory-overlay absolute inset-0 z-20 text-white"
+    <section ref={overlay} className="quest-victory-overlay victory"
       aria-labelledby="quest-victory-title" tabIndex={0}>
-      <div className="quest-completion-panel w-full max-w-4xl rounded-lg border border-emerald-300/40 bg-gray-900/95 px-8 py-7 shadow-2xl">
-        <div className="text-center">
-          <p className="mb-3 text-sm font-bold uppercase tracking-widest text-emerald-300">
-            Final portal reached
-          </p>
-          <h2 id="quest-victory-title" className="text-4xl font-bold text-white">Resume Quest Complete</h2>
-          <p className="mx-auto mt-3 max-w-xl text-gray-300">
-            You collected {collectedPowerups.length} resume powerups from {Object.values(groupedPowerups).filter(g => g.length > 0).length} zones.
-          </p>
-          <div className="quest-completion-time" aria-label={`Completion time ${completionTime}`}>
-            <span>Official Time</span>
-            <strong>{completionTime}</strong>
-          </div>
+      <VictoryHero codicesCollected={completionRun?.codexesCollected ?? collectedPowerups.length}
+        totalCodices={completionRun?.totalCodexes} completionTime={completionTime} rank={rank}
+        recorded={recordState.accepted} />
+      <div className="victory-body">
+        <div className="victory-content">
+          <VictoryHallOfFame completionTime={completionTime} leaderboard={leaderboardState} record={recordState}
+            unranked={unranked} onRecordRun={onRecordRun} />
+          <Codices collected={collectedPowerups} />
         </div>
-
-        <section className="quest-completion-hof" aria-label="Hall of Fame result">
-          {unranked && <p className="quest-completion-hof__status">Diagnostic runs are unranked.</p>}
-          {leaderboardState?.loading && (
-            <p className="quest-completion-hof__status">Checking the Samurai Greg Hall of Fame...</p>
-          )}
-
-          {leaderboardState?.error && (
-            <p className="quest-completion-hof__error">{leaderboardState.error}</p>
-          )}
-
-          {showRecordForm && (
-            <form className="quest-completion-hof__form" onSubmit={handleSubmit}>
-              <div className="quest-completion-hof__copy">
-                <Trophy size={24} aria-hidden="true" />
-                <div>
-                  <p>Congratulations, warrior.</p>
-                  <h3>You ranked #{leaderboardState.provisionalRank} in the Samurai Greg Hall of Fame.</h3>
-                  <span>
-                    Your display name and the location you enter will appear on the public leaderboard.
-                    When we record your entry, we collect your IP address for private administrative reference and abuse investigations.
-                  </span>
-                </div>
-              </div>
-
-              <div className="quest-completion-hof__fields">
-                <label>
-                  <span>Display name</span>
-                  <input
-                    value={playerName}
-                    onChange={(event) => setPlayerName(event.target.value)}
-                    maxLength={40}
-                    required
-                    autoComplete="name"
-                  />
-                </label>
-                <label>
-                  <span>Location</span>
-                  <input
-                    value={location}
-                    onChange={(event) => setLocation(event.target.value)}
-                    maxLength={60}
-                    required
-                    autoComplete="address-level2"
-                  />
-                </label>
-              </div>
-
-              {recordState?.error && <p className="quest-completion-hof__error">{recordState.error}</p>}
-
-              <button
-                type="submit"
-                disabled={recordState?.submitting}
-                className="quest-completion-hof__record"
-              >
-                {recordState?.submitting ? 'Recording...' : 'Record My Run'}
-              </button>
-            </form>
-          )}
-
-          {recordState?.accepted && (
-            <div className="quest-completion-hof__success">
-              <Trophy size={22} aria-hidden="true" />
-              <div>
-                <p>{recordState.message || 'Your legend has been recorded.'}</p>
-                <p>Rank #{recordState.rank} · {recordState.score?.completion_time_display || completionTime}</p>
-              </div>
-            </div>
-          )}
-
-          {leaderboardState?.checked && !leaderboardState.qualified && (
-            <div className="quest-completion-hof__missed">
-              <p>Your time fell outside the qualifying ranks. The quest is complete.</p>
-            </div>
-          )}
-
-          {showLeaderboard && (
-            <HighScoresTable scores={leaderboardState.scores} compact recordedScore={recordState.score} />
-          )}
-        </section>
-
-        <div className="mt-6 space-y-4">
-          {Object.entries(groupedPowerups).map(([zone, powerups]) => {
-            if (powerups.length === 0) return null;
-
-            return (
-              <div key={zone} className="rounded-lg border border-white/10 bg-white/5 p-4">
-                <h3 className={`mb-3 text-sm font-bold uppercase tracking-wide ${zoneColors[zone]}`}>
-                  {zoneLabels[zone]} ({powerups.length})
-                </h3>
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                  {powerups.map(powerup => {
-                    const theme = getPowerupTheme(powerup.iconKey);
-                    const displayLabel = powerup.title || powerup.label;
-
-                    return (
-                      <div key={powerup.id} className="flex items-center gap-3 rounded border border-white/5 bg-black/30 p-2">
-                        <span
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-xs font-bold"
-                          style={{ backgroundColor: theme.accent, color: '#000' }}
-                        >
-                          {theme.iconLabel}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-white">{displayLabel}</p>
-                          <p className="truncate text-xs text-gray-400">{powerup.subtitle || powerup.type || ''}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <ResumeDownloadButtons className="mt-6" showViewResume />
-
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
-          {achievement && <ShareAction achievement={achievement} />}
-          <Link to={recordState?.score?.id ? `/hall-of-fame#run-${recordState.score.id}` : '/hall-of-fame'}
-            target="_blank" rel="noopener"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-amber-200/50 bg-amber-200/10 px-6 py-3 font-bold text-amber-100 hover:bg-amber-200/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300">
-            <Trophy size={18} aria-hidden="true" /> View Hall of Fame
-          </Link>
-          <button
-            type="button"
-            disabled={recordState?.submitting}
-            onClick={onPlayAgain}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/20 bg-black/30 px-6 py-3 font-bold text-white transition hover:border-amber-200 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
-          >
-            <RotateCcw size={18} aria-hidden="true" />
-            Play Again
-          </button>
-          <Link
-            to={QUEST_LINKS.contact}
-            aria-label="Contact Gregory about opportunities"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-amber-200/60 bg-gradient-to-r from-amber-300 via-orange-400 to-rose-500 px-6 py-3 font-black text-slate-950 shadow-[0_0_34px_rgba(251,191,36,0.24)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
-          >
-            <Mail size={18} aria-hidden="true" />
-            Contact Gregory
-          </Link>
-          <a
-            href={QUEST_LINKS.musicBattleX}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/20 px-5 py-3 font-bold text-white transition hover:border-pink-300 hover:text-pink-200"
-          >
-            <ExternalLink size={18} aria-hidden="true" />
-            Visit MusicBattleX.com
-          </a>
-        </div>
+        <VictoryActions achievement={achievement} record={recordState} onPlayAgain={onPlayAgain} />
+        <footer className="victory-close">
+          <Ornament />
+          <p>Architect by discipline. Engineer by craft. Creator by nature.</p>
+        </footer>
       </div>
     </section>
   );
