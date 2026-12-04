@@ -462,6 +462,18 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       && !area.querySelector('[data-open-quest-controls]:focus')) area.focus({ preventScroll: true });
   }, [desktopFullscreen, integrated, ownsPage]);
 
+  useLayoutEffect(() => {
+    const frame = gameFrameRef.current;
+    if (!victoryVisible || !desktop || desktopFullscreen || !ownsPage || isFullscreenStage(frame)) return;
+    const shell = frame?.closest('.game-stage-shell');
+    if (!shell) return;
+    const { top, bottom } = shell.getBoundingClientRect();
+    const headerBottom = document.querySelector('.portfolio-nav')?.getBoundingClientRect().bottom ?? 0;
+    if (top < headerBottom || bottom > window.innerHeight) {
+      shell.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [desktop, desktopFullscreen, ownsPage, victoryVisible]);
+
   useEffect(() => {
     if (!desktop) return;
     const parent = gameFrameRef.current.querySelector('#phaser-container');
