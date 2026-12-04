@@ -167,6 +167,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const standaloneVictoryPaused = useRef(false);
   const runSessionRef = useRef(null);
   const recordingRef = useRef(false);
+  const completionRankingsRequest = useRef(null);
+  const hallOfFameRequest = useRef(null);
   const mobileDeviceRef = useRef(false);
   const landscapeRef = useRef(true);
   const [gamePhase, setGamePhase] = useState(integrated ? 'loading' : 'title');
@@ -218,16 +220,19 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [desktop]);
 
   const loadHallOfFameScores = useCallback(async () => {
+    hallOfFameRequest.current?.abort();
+    const request = new AbortController();
+    hallOfFameRequest.current = request;
     setHallOfFameLoading(true);
     setHallOfFameError('');
 
     try {
-      const payload = await fetchHighScores();
-      setHallOfFameScores(payload.scores || []);
+      const payload = await fetchHighScores(request.signal);
+      if (!request.signal.aborted) setHallOfFameScores(payload.scores);
     } catch (error) {
-      setHallOfFameError(error.message || 'The Hall of Fame could not be loaded.');
+      if (!request.signal.aborted) setHallOfFameError(error.message || 'The Hall of Fame could not be loaded.');
     } finally {
-      setHallOfFameLoading(false);
+      if (!request.signal.aborted) setHallOfFameLoading(false);
     }
   }, []);
 
@@ -240,15 +245,19 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       loadHallOfFameScores();
     }, 0);
 
-    return () => window.clearTimeout(loadTimer);
+    return () => {
+      window.clearTimeout(loadTimer);
+      hallOfFameRequest.current?.abort();
+    };
   }, [isHallOfFameOpen, loadHallOfFameScores]);
 
   useEffect(() => {
-    if (unranked || !completionRun?.completionTimeMs) {
+    if (!victoryVisible || unranked || !completionRun?.completionTimeMs) {
       return;
     }
 
-    let isActive = true;
+    const request = new AbortController();
+    completionRankingsRequest.current = request;
 
     const loadTimer = window.setTimeout(() => {
       setCompletionLeaderboard(prev => ({
@@ -257,13 +266,13 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         error: '',
       }));
 
-      fetchHighScores()
+      fetchHighScores(request.signal)
         .then((payload) => {
-          if (!isActive) {
+          if (request.signal.aborted) {
             return;
           }
 
-          const scores = payload.scores || [];
+          const { scores } = payload;
           const qualified = qualifiesForLeaderboard(scores, completionRun.completionTimeMs, payload.qualification_limit);
           const provisionalRank = qualified
             ? getProvisionalRank(scores, completionRun.completionTimeMs)
@@ -279,7 +288,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
           });
         })
         .catch((error) => {
-          if (!isActive) {
+          if (request.signal.aborted) {
             return;
           }
 
@@ -295,10 +304,35 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     }, 0);
 
     return () => {
-      isActive = false;
       window.clearTimeout(loadTimer);
+      completionRankingsRequest.current?.abort();
     };
-  }, [completionRun?.completionTimeMs, unranked]);
+  }, [completionRun, unranked, victoryVisible]);
+
+  const refreshRecordedLeaderboard = useCallback(async () => {
+    const runSession = runSessionRef.current;
+    if (!runSession?.recorded) return;
+
+    completionRankingsRequest.current?.abort();
+    const request = new AbortController();
+    completionRankingsRequest.current = request;
+    setCompletionLeaderboard(prev => ({ ...prev, scores: [], loading: true, error: '' }));
+
+    try {
+      const { scores } = await fetchHighScores(request.signal);
+      if (request.signal.aborted || runSessionRef.current !== runSession) return;
+      setCompletionLeaderboard(prev => ({ ...prev, scores, loading: false }));
+      setRecordState(prev => {
+        const rankedRun = scores.find(score => score.id === prev.score?.id && !score.is_placeholder);
+        return rankedRun && prev.accepted ? { ...prev, rank: rankedRun.rank } : prev;
+      });
+    } catch (error) {
+      if (request.signal.aborted || runSessionRef.current !== runSession) return;
+      setCompletionLeaderboard(prev => ({
+        ...prev, loading: false, error: error.message || 'The Hall of Fame could not be refreshed.',
+      }));
+    }
+  }, []);
 
   useEffect(() => {
     mobileDeviceRef.current = isMobileGameDevice;
@@ -1040,6 +1074,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
 
     try {
       await reportQuestCompletion();
+      if (runSessionRef.current !== runSession) return;
       const payload = await submitHighScore({
         sessionId: runSession.sessionId,
         submissionToken: runSession.submissionToken,
@@ -1051,6 +1086,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         codexesCollected: completionRun.codexesCollected,
         totalCodexes: completionRun.totalCodexes,
       });
+      if (runSessionRef.current !== runSession) return;
 
       if (!payload.accepted) {
         runSessionRef.current = null;
@@ -1075,12 +1111,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       });
       runSession.recorded = true;
 
-      fetchHighScores().then(refreshed => {
-        if (runSessionRef.current !== runSession) return;
-        setCompletionLeaderboard(prev => ({ ...prev, scores: refreshed.scores, provisionalRank: payload.rank }));
-        setHallOfFameScores(refreshed.scores);
-      }).catch(() => {});
+      void refreshRecordedLeaderboard();
     } catch (error) {
+      if (runSessionRef.current !== runSession) return;
       setRecordState({
         ...EMPTY_RECORD_STATE,
         error: error.message || 'Your run could not be recorded. Please try again.',
@@ -1088,7 +1121,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     } finally {
       recordingRef.current = false;
     }
-  }, [completionRun, isMobileGameDevice, reportQuestCompletion, unranked]);
+  }, [completionRun, isMobileGameDevice, refreshRecordedLeaderboard, reportQuestCompletion, unranked]);
 
   const helperCopy = isMobileGameDevice ? MOBILE_PHASE_HELPER_COPY : PHASE_HELPER_COPY;
   const controlsHelperText = gamePhase === 'title'
@@ -1247,6 +1280,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                   unranked={unranked}
                   completionVerified={!unranked && (completionVerified || recordState.accepted)}
                   onRecordRun={handleRecordRun}
+                  onRefreshRankings={refreshRecordedLeaderboard}
                   onPlayAgain={handlePlayAgain}
                   onRevealComplete={handleVictoryRevealComplete}
                 />
