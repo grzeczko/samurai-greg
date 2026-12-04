@@ -35,8 +35,9 @@ export function createBackgroundAudio(onState, {
   const publish = () => {
     const enabled = players.some(player => player.playing && !player.media.paused && player.gain > 0);
     const visible = ready && active && chapter !== null;
-    if (lastState?.enabled !== enabled || lastState?.visible !== visible) {
-      lastState = { enabled, visible };
+    const starting = mobileBudget && wanted && !enabled && players.some(player => player.pending);
+    if (lastState?.enabled !== enabled || lastState?.visible !== visible || Boolean(lastState?.starting) !== starting) {
+      lastState = starting ? { enabled, visible, starting } : { enabled, visible };
       onState(lastState);
     }
   };
@@ -228,7 +229,7 @@ export function createBackgroundAudio(onState, {
 
   function start(duration, gesture = false) {
     if (!wanted || !available()) return;
-    if (gesture) unlockEffects();
+    if (gesture && !mobileBudget) unlockEffects();
     const track = selected();
     const target = players.find(player => player.track === track) ??
       (nativeVolume ? getSpare() : players[0]);
@@ -247,11 +248,14 @@ export function createBackgroundAudio(onState, {
 
     if (target.track === track && target.playing && !target.media.paused) {
       fade(target, duration);
+      if (gesture && mobileBudget) unlockEffects();
       return;
     }
     if (target.track === track && target.pending && !gesture) return;
     mixRamp = null;
     loadTrack(target, track, 'none');
+    // An explicit mobile opt-in starts at listening volume. Chapter changes still crossfade.
+    if (mobileBudget && gesture && !players.some(player => player.playing)) setGain(target, AUDIO_VOLUMES.playback);
     clearPending(target);
     const request = {};
     target.pending = request;
@@ -279,6 +283,7 @@ export function createBackgroundAudio(onState, {
       reject(error);
     }
     if (gesture) {
+      if (mobileBudget) unlockEffects();
       try { prime(target); } catch { /* The spare can still be retried from a future gesture. */ }
     }
     publish();
@@ -385,11 +390,16 @@ export function createBackgroundAudio(onState, {
         start(AUDIO_TIMING.toggle, true);
         setDucking(false);
         prepareEffects();
+      } else if (mobileBudget) {
+        retryOnGesture = false;
+        cancelMix();
+        for (const player of players) stop(player, true);
+        effects.retain(-1);
+        publish();
       } else {
         retryOnGesture = false;
         duckRamp = null;
-        if (mobileBudget) effects.retain(-1);
-        else effects.suspend();
+        effects.suspend();
         for (const player of players) if (player.pending) stop(player, true);
         fade(null, AUDIO_TIMING.toggle, () => { duck = 1; });
       }
