@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   ArrowUp,
   ChevronLeft,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { gameControls } from '../game/input/controlsState.js';
 import { eventBridge } from '../game/events.js';
+import { usePreventNativeGameplayGestures } from '../hooks/usePreventNativeGameplayGestures.js';
 
 function TouchButton({ action, ariaLabel, className = '', children }) {
   const setPressed = useCallback((event, isDown) => {
@@ -41,6 +42,9 @@ function TouchButton({ action, ariaLabel, className = '', children }) {
 }
 
 export default function MobileTouchControls({ visible, onPause }) {
+  const surfaceRef = useRef(null);
+  usePreventNativeGameplayGestures(surfaceRef, visible);
+
   useEffect(() => {
     const resetTouchControls = () => gameControls.resetTouch();
 
@@ -68,9 +72,9 @@ export default function MobileTouchControls({ visible, onPause }) {
 
   return (
     <div
+      ref={surfaceRef}
       className="mobile-touch-controls"
       aria-label="Mobile game controls"
-      onContextMenu={(event) => event.preventDefault()}
     >
       <button
         type="button"

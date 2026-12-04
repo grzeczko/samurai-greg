@@ -9,6 +9,7 @@ import { eventBridge } from '../game/events.js';
 import { resumePowerups } from '../data/resumePowerups.js';
 import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
 import { useControlsInputGuard } from '../hooks/useControlsInputGuard.js';
+import { usePreventNativeGameplayGestures } from '../hooks/usePreventNativeGameplayGestures.js';
 import GameHeader from './GameHeader.jsx';
 import { SiteFooter } from './SiteChrome.jsx';
 import { focusQuestGame } from '../experience/focus.js';
@@ -158,6 +159,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   useEffect(() => { callbacks.current = { onReady, onPhaseChange, onVisibilityChange, onFailure }; });
   const gameAreaRef = useRef(null);
   const gameFrameRef = useRef(null);
+  const phaserContainerRef = useRef(null);
   const lastHeroHoverAtRef = useRef(0);
   const pendingStartRef = useRef(false);
   const runSessionRef = useRef(null);
@@ -1032,6 +1034,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     && !currentPowerup
     && !isGameAudioPanelOpen
     && !isPauseMenuOpen;
+  const mobileGameplayActive = mobileTouchControlsVisible && !rendererLost && !gameBootError;
+  usePreventNativeGameplayGestures(phaserContainerRef, mobileGameplayActive);
+
   const shellClasses = [
     'min-h-screen overflow-hidden bg-[#07080c] text-white',
     isMobileGameDevice ? 'game-shell--mobile' : 'game-shell--desktop',
@@ -1120,7 +1125,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
               role="group"
               aria-label="Samurai Greg game stage"
             >
-              {!gameBootError && <div id="phaser-container" className="h-full w-full bg-black" aria-hidden="true" />}
+              {!gameBootError && <div ref={phaserContainerRef} id="phaser-container" className="h-full w-full bg-black"
+                data-mobile-gameplay={mobileGameplayActive || undefined} aria-hidden="true" />}
               {mobileFullscreen && <button type="button" className="quest-fullscreen-close" aria-label="Exit fullscreen"
                 onClick={() => {
                   setFullscreenDismissed(true);
@@ -1175,7 +1181,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
               )}
               {!gameBootError && (
                 <MobileTouchControls
-                  visible={mobileTouchControlsVisible && !rendererLost}
+                  visible={mobileGameplayActive}
                   onPause={handlePauseRequest}
                 />
               )}
