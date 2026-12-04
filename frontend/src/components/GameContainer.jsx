@@ -189,6 +189,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, []);
   const lifecycleRef = useRef(null);
   const activeRef = useRef(active);
+  const bootReadyRef = useRef(false);
   const callbacks = useRef({});
   const [titleReady, setTitleReady] = useState(!integrated);
   const [loadProgress, setLoadProgress] = useState(0);
@@ -351,16 +352,21 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     return undefined;
   }, [gamePhase, integrated]);
 
+  const syncGameActivity = useCallback(() => {
+    // Phaser's scene updates dequeue the remaining preload files after the first batch.
+    lifecycleRef.current?.setActive(!bootReadyRef.current || activeRef.current);
+  }, []);
+
   useEffect(() => {
     activeRef.current = active && inView && !document.hidden;
-    lifecycleRef.current?.setActive(activeRef.current);
+    syncGameActivity();
     lifecycleRef.current?.setManualPause(isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate', {
       withCodexAudio: !!currentPowerup,
     });
     if (GATE_TRACE_BUILD && gamePhase === 'portal') {
       questCheckpoint('gate:ui-ownership', { active, inView, hidden: document.hidden, effectiveActive: activeRef.current });
     }
-  }, [active, inView, isPauseMenuOpen, isHallOfFameOpen, currentPowerup, gamePhase]);
+  }, [active, inView, isPauseMenuOpen, isHallOfFameOpen, currentPowerup, gamePhase, syncGameActivity]);
 
   useEffect(() => {
     if (!integrated) return;
@@ -372,7 +378,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     );
     const visibility = () => {
       activeRef.current = active && inView && !document.hidden;
-      lifecycleRef.current?.setActive(activeRef.current);
+      syncGameActivity();
     };
     document.addEventListener('focusin', focus);
     document.addEventListener('visibilitychange', visibility);
@@ -381,7 +387,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       document.removeEventListener('focusin', focus);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [active, inView, integrated]);
+  }, [active, inView, integrated, syncGameActivity]);
 
   useEffect(() => {
     if (!integrated) return;
@@ -425,7 +431,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     });
     observer.observe(parent);
     return () => observer.disconnect();
-  }, [desktop]);
+  }, [desktop, gameBootError]);
 
   useEffect(() => {
     const paused = rendererLost || isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate';
@@ -552,12 +558,13 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [integrated]);
 
   useEffect(() => {
-    let disposed = false, bootReady = false, bootTimer = null, ownedAudioContext;
+    let disposed = false, bootTimer = null, ownedAudioContext;
     let stopDiagnostics, stopObservingRenderer;
     // Only initialize if not already done
-    if (gameInstanceRef.current) {
+    if (gameBootError || gameInstanceRef.current) {
       return;
     }
+    bootReadyRef.current = false;
 
     const handleCollectibleCollected = (powerup, codexesCollected) => {
       setCurrentPowerup(powerup);
@@ -667,21 +674,22 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     eventBridge.on('game:pause-change', handlePauseChange);
     eventBridge.on('hall-of-fame:open', handleHallOfFameOpen);
 
-    const fail = () => {
-      if (!integrated || disposed || bootReady) return;
-      setGameBootError(new Error('The game could not finish loading.'));
+    const fail = (error = new Error('The game could not finish loading.')) => {
+      if (disposed || bootReadyRef.current) return;
+      window.clearTimeout(bootTimer);
+      setGameBootError(error);
       callbacks.current.onFailure?.();
     };
     const handleTitleReady = () => {
       if (disposed) return;
       window.clearTimeout(bootTimer);
-      if (integrated && !bootReady) {
+      if (integrated && !bootReadyRef.current) {
         setTitleReady(true);
         setGamePhase(mobileDeviceRef.current && !landscapeRef.current ? 'rotate' : 'objective');
         if (activeRef.current) focusGameArea();
       }
-      bootReady = true;
-      lifecycleRef.current?.sync();
+      bootReadyRef.current = true;
+      syncGameActivity();
       callbacks.current.onReady?.();
     };
     const handleLoadProgress = value => { if (!disposed) setLoadProgress(value); };
@@ -735,11 +743,11 @@ export default function GameContainer({ integrated = false, active = true, ownsP
               captureKeys: GAMEPLAY_CAPTURE_KEYS, resetControls: () => gameControls.resetAll(), audioContext: ownedAudioContext,
               onAudioBlocked: () => { if (!disposed) setAudioBlocked(true); },
             });
-            lifecycleRef.current.setActive(activeRef.current);
+            syncGameActivity();
             lifecycleRef.current.setFocused(document.activeElement === gameAreaRef.current);
           }));
-          bootTimer = window.setTimeout(fail, 30000);
         }
+        bootTimer = window.setTimeout(fail, 30000);
       } catch (error) {
         ownedAudioContext?.close().catch(() => {});
         if (!disposed) {
@@ -780,7 +788,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         gameInstanceRef.current = null;
       }
     };
-  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea, enterFullscreen, unranked]);
+  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea, enterFullscreen, unranked, syncGameActivity, gameBootError]);
 
   useEffect(() => {
     if (gamePhase !== 'rotate' || !isMobileGameDevice || !isLandscape) {
@@ -1095,12 +1103,13 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                 <X size={21} aria-hidden="true" />
               </button>}
               {gameBootError && (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#050607] px-6 text-center text-white">
+                <div role="alert" className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#050607] px-6 text-center text-white">
                   <p className="text-xs font-semibold uppercase tracking-[0.28em] text-amber-200/70">Game Unavailable</p>
                   <h2 className="max-w-xl text-2xl font-bold text-amber-50 sm:text-3xl">The interactive game failed to load on this device.</h2>
                   <p className="max-w-2xl text-sm leading-6 text-white/70 sm:text-base">
-                    Open the resume or contact page using the header actions while the game boot issue is investigated.
+                    Retry the game or open the résumé or contact page.
                   </p>
+                  <button type="button" className="quest-fullscreen-open" onClick={() => setGameBootError(null)}>Retry game</button>
                 </div>
               )}
               {integrated && audioBlocked && <div className="quest-audio-gesture" role="status">
