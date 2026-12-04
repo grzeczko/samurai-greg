@@ -10,6 +10,7 @@ let nextGradientId = 0;
 export function createParallaxEngine(root, options = {}) {
   const profile = options.mobileDom ? options.mobileProfile : null;
   const budget = Object.hasOwn(MOBILE_RENDERING, profile) ? MOBILE_RENDERING[profile] : null;
+  const boundMobileWorlds = options.mobileDom && Boolean(budget);
   const cadence = budget && createDrawCadence();
   const mobileArtwork = options.mobileDom ? createMobileArtwork(budget ? profile : null) : null;
   root.innerHTML = template;
@@ -492,6 +493,33 @@ export function createParallaxEngine(root, options = {}) {
     };
   }
 
+  // Build disjoint backing-pixel rectangles once. Merging intersecting windows
+  // keeps overdraw in atlas order without clipping a sprite or drawing it twice.
+  function cityPaintRegions(windows, box, canvas) {
+    const sx = canvas.width / box[2], sy = canvas.height / box[3];
+    const regions = [], byWindow = [];
+    windows.forEach(([x, y, w, h], index) => {
+      const area = {
+        left: Math.floor((x - box[0]) * sx) - 1, top: Math.floor((y - box[1]) * sy) - 1,
+        right: Math.ceil((x + w - box[0]) * sx) + 1, bottom: Math.ceil((y + h - box[1]) * sy) + 1,
+        windows: [index], dirty: false,
+      };
+      // A union can touch an earlier rectangle. Recheck until the union is isolated.
+      for (let i = 0; i < regions.length;) {
+        const other = regions[i];
+        if (area.left >= other.right || other.left >= area.right ||
+            area.top >= other.bottom || other.top >= area.bottom) { i++; continue; }
+        area.left = Math.min(area.left, other.left); area.top = Math.min(area.top, other.top);
+        area.right = Math.max(area.right, other.right); area.bottom = Math.max(area.bottom, other.bottom);
+        area.windows.push(...other.windows);
+        regions.splice(i, 1); i = 0;
+      }
+      regions.push(area);
+    });
+    for (const region of regions) for (const index of region.windows) byWindow[index] = region;
+    return { regions, byWindow };
+  }
+
   const GROUPS = {
     nycLights(inner, first) {
       const wins = NYC_LIGHTS.windows;
@@ -506,7 +534,8 @@ export function createParallaxEngine(root, options = {}) {
       const ctx = canvas.getContext("2d");
       if (budget) ctx.setTransform(canvas.width / box[2], 0, 0, canvas.height / box[3], 0, 0);
       const atlas = makeImg({ src: NYC_LIGHTS.src, box }, first);
-      return { canvas, ctx, atlas, box, alpha: new Float32Array(wins.length).fill(-1), drawn: false };
+      const paint = budget ? cityPaintRegions(wins, box, canvas) : null;
+      return { canvas, ctx, atlas, box, paint, alpha: new Float32Array(wins.length).fill(-1), drawn: false };
     },
     village(inner, first) {
       inner.appendChild(makeImg("s1_10_village_pagodas", first));
@@ -630,6 +659,11 @@ export function createParallaxEngine(root, options = {}) {
         }
         if (l.overlay === "shimmer") inner.appendChild(fxOverlay("fx-shimmer", l.a, false));
       }
+      // Only these sprite planes contain a single cropped image. The blade also owns
+      // a moving gleam, so its bounds must not be inferred from the image alone.
+      if (boundMobileWorlds && set === "char" && l.a && (l.id.startsWith("swing") || l.id === "slash" || l.id === "slashGlow")) {
+        rec.swordPaintBox = ASSETS[l.a].box;
+      }
       if (l.blend) d.style.mixBlendMode = l.blend;
       if (l.soft) {
         rec.o = l.soft;
@@ -682,6 +716,23 @@ export function createParallaxEngine(root, options = {}) {
     vw = width; vh = height; pixelRatio = dpr;
     const cover = Math.max(vw / CW, vh / CH) * OVERSCAN;
     artW = CW * cover; artH = CH * cover;
+    if (boundMobileWorlds) {
+      // Keep the SVG viewBox and both animated paths in their authored coordinates.
+      // The two trails never overlap. Bound each to its stroke, round cap and blur.
+      const trail = L.smear.parts;
+      trail.clips = trail.bounds.map(([x, y, w, h], i) => {
+        const bleed = (i === 0 ? 23 : 45) * cover + Math.max(1, cover) * (i === 0 ? 24 : 56) + 2;
+        return `rect(${Math.floor(y * cover - bleed)}px, ${Math.ceil((x + w) * cover + bleed)}px, ${Math.ceil((y + h) * cover + bleed)}px, ${Math.floor(x * cover - bleed)}px)`;
+      });
+      // The image boxes are in master artwork pixels. Preserve filter bleed in CSS pixels.
+      for (const layer of Object.values(L)) {
+        if (!layer.swordPaintBox) continue;
+        const [x, y, w, h] = layer.swordPaintBox;
+        const rect = `rect(${Math.floor(y * cover) - 12}px, ${Math.ceil((x + w) * cover) + 12}px, ${Math.ceil((y + h) * cover) + 12}px, ${Math.floor(x * cover) - 12}px)`;
+        S(layer.inner, "clip", rect);
+        S(layer.el, "clip", rect);
+      }
+    }
     maxShift = Math.max(0, (artW - vw) / 2);
     narrow = clamp(1.8 - vw / vh);           // 0 on landscape desktop → 1 on portrait phones
     const padding = getComputedStyle(stage);
@@ -727,6 +778,7 @@ export function createParallaxEngine(root, options = {}) {
       Math.max(...boxes.map(([, y, , h]) => y + h)) + pad,
     ];
     const { paths, arcPaths } = L.smear.parts;
+    if (boundMobileWorlds) L.smear.parts.bounds = [getPathBox(paths[0]), getPathBox(arcPaths[0])];
     const draw = [
       ...assets("char_25_samurai_greg", "s7_04_katana_blade", "s7_14_slash_frame_04", "s7_15_slash_frame_05"),
       getPathBox(paths[0]), [TIP[0], TIP[1], 0, 0],
@@ -761,6 +813,15 @@ export function createParallaxEngine(root, options = {}) {
     const d = r.depth;
     const x = cam.x * d * artW + dx * artW, y = cam.y * d * artH + dy * artH, s = 1 + cam.z * d + ds;
     const offset = `${x.toFixed(2)}px, ${y.toFixed(2)}px`;
+    if (boundMobileWorlds && r.set === "w6") {
+      r.planeX = x; r.planeY = y; r.planeScale = s;
+    }
+    if (clippingWorlds && r.set !== 'char' && o > .001) {
+      const worldScale = setScales[r.set];
+      const center = clipCameraX + worldScale * x, centerY = clipCameraY + worldScale * y, scale = worldScale * s;
+      boundPlane(r.el, center, centerY, scale);
+      if (id !== 'icons' && !r.windEl && r.inner.classList.contains('anim')) boundPlane(r.inner, center, centerY, scale, r.inner.classList.contains('drift'));
+    }
     S(r.el, "transform", `${budget ? `translate(${offset})` : `translate3d(${offset}, 0)`} scale(${s.toFixed(5)})`);
     if (r.artwork) {
       r.artwork.x = Number(x.toFixed(2));
@@ -1012,12 +1073,24 @@ export function createParallaxEngine(root, options = {}) {
     worldB.dataset.sg = "worldB"; worldB.className = "world";
     worldB.style.width = artW + "px"; worldB.style.height = artH + "px";
     for (const set of ["w6", "char"]) {
-      const c = setEls[set].cloneNode(true);
+      // The split starts after the strike trail has faded. Only the final pose and ink
+      // remain visible through both directions of this interval. Avoid cloning hidden
+      // poses, cloak canvases and SVG effects (and assigning their image sources).
+      const visibleCharacter = boundMobileWorlds && set === "char";
+      const original = setEls[set];
+      const c = original.cloneNode(!visibleCharacter);
+      if (visibleCharacter) {
+        for (const layer of original.children) {
+          if (layer.style.visibility !== "hidden") c.appendChild(layer.cloneNode(true));
+        }
+      }
       c.querySelectorAll('[data-sg-artwork]').forEach(n => n.remove());
       c.removeAttribute("data-sg");
       c.querySelectorAll("[data-sg], [id]").forEach(n => { n.removeAttribute("data-sg"); n.removeAttribute("id"); });
       worldB.appendChild(c);
-      const a = [setEls[set], ...setEls[set].querySelectorAll("*:not([data-sg-artwork])")], b = [c, ...c.querySelectorAll("*")];
+      const a = [original, ...original.querySelectorAll("*:not([data-sg-artwork])")].filter(node =>
+        !visibleCharacter || node.closest(".layer")?.style.visibility !== "hidden");
+      const b = [c, ...c.querySelectorAll("*")];
       a.forEach((n, i) => {
         splitLookup.set(n, b[i]);
         if (n.nodeName === "IMG" && n.previousElementSibling?.hasAttribute("data-sg-artwork")) b[i].style.display = "";
@@ -1040,6 +1113,42 @@ export function createParallaxEngine(root, options = {}) {
   let prevT = 0, scrollWind = 0, windTravel = 0, fogClock = 0;
   const vignetteEl = $("vignette"), particlesEl = $("particles");
   const setVisible = {};
+  // Source and stage geometry already computed by the camera. Reuse those values without forcing layout reads.
+  let clippingWorlds = false, clipCameraX = 0, clipCameraY = 0;
+  function boundPlane(element, projectedCenterX, projectedCenterY, scale, drift = false) {
+    // Include the largest retained CSS drift (under 2% of art width), half-pixel rounding, scene shake and filter edges.
+    // Snap the projection outward so tiny changes in the idle camera do not continually invalidate clip styles.
+    const guardX = 16 / scale + (drift ? artW * .025 : 0);
+    const guardY = 16 / scale + (drift ? artH * .01 : 0);
+    const left = Math.floor((artW / 2 + (-vw / 2 - projectedCenterX) / scale - guardX) / 8) * 8;
+    const right = Math.ceil((artW / 2 + (vw / 2 - projectedCenterX) / scale + guardX) / 8) * 8;
+    const stageTop = artH / 2 + (-vh / 2 - projectedCenterY) / scale;
+    const paddedTop = Math.floor((stageTop - guardY) / 8) * 8;
+    // A negative source top can make WebKit allocate the whole layer. Keep the visible area, drift and live shake inside the source before clamping.
+    const visibleTop = stageTop - (drift ? artH * .01 : 0);
+    const top = visibleTop * scale >= 2 + 14 * shakeT ? Math.max(0, paddedTop) : paddedTop;
+    const bottom = Math.ceil((artH / 2 + (vh / 2 - projectedCenterY) / scale + guardY) / 8) * 8;
+    S(element, 'clip', `rect(${top}px, ${right}px, ${bottom}px, ${left}px)`);
+  }
+  function clearWorldBounds() {
+    for (const set of worldSets) S(setEls[set], 'clip', '');
+    for (const id of order) {
+      const record = L[id];
+      if (record.set !== 'char') { S(record.el, 'clip', ''); S(record.inner, 'clip', ''); }
+    }
+    clippingWorlds = false;
+  }
+  function setWorldBounds(cameraX, cameraY, splitting) {
+    // Each moving half receives its own viewport clip during the split.
+    // Size the opening environment from the first rendered frame, including reverse and replay.
+    const apply = boundMobileWorlds && !splitting;
+    if (!apply && clippingWorlds) clearWorldBounds();
+    clippingWorlds = apply;
+    clipCameraX = cameraX; clipCameraY = cameraY;
+    if (apply) for (const set of worldSets) {
+      if (setVisible[set]) boundPlane(setEls[set], cameraX, cameraY, setScales[set]);
+    }
+  }
   const worldSets = ["w1", "w5", "w6"];
   const sets = [...worldSets, "char"];
   const setScales = {};
@@ -1055,6 +1164,8 @@ export function createParallaxEngine(root, options = {}) {
       viewportDirty = false;
       const previousWidth = vw;
       if ((layoutChanged = layout())) {
+        // The next required image can delay painting. Drop stale geometry as soon as the viewport changes.
+        if (clippingWorlds) clearWorldBounds();
         endDrag();
         if (!mobileArtwork || vw !== previousWidth) nav.release();
       }
@@ -1178,6 +1289,7 @@ export function createParallaxEngine(root, options = {}) {
     setScales.w5 = Number((1 + 0.06 * (1 - toW5)).toFixed(4));
     setScales.w6 = Number((1 + 0.06 * (1 - toW6)).toFixed(4));
     for (const set of worldSets) S(setEls[set], "transform", `scale(${setScales[set]})`);
+    if (boundMobileWorlds) setWorldBounds(baseX, baseY, splitP > 0);
 
     for (const id of order) {
       if (setVisible[L[id].set] && !MANAGED.has(id)) place(id, camI, { o: L[id].o ?? 1 });
@@ -1377,8 +1489,11 @@ export function createParallaxEngine(root, options = {}) {
       const sx = sh * (noise(time / 25, 5) - .5) * 2, sy = sh * (noise(time / 25, 9) - .5) * 2;
       S(scene, "transform", sh > 0.2 ? `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)` : "");
       const base = `translate(-50%, -50%) translate(${baseX.toFixed(1)}px, ${baseY.toFixed(1)}px)`;
-      if (p <= 0) {
-        S(world, "transform", base); S(world, "clipPath", "none"); S(world, "opacity", "1");
+      const splitFinished = boundMobileWorlds && p >= 1;
+      if (boundMobileWorlds) S(world, "display", splitFinished ? "none" : "");
+      if (p <= 0 || splitFinished) {
+        if (boundMobileWorlds) S(world, "clip", "");
+        S(world, "transform", base); S(world, "clipPath", "none"); S(world, "opacity", splitFinished ? "0" : "1");
         if (worldB && mobileArtwork) {
           worldB.remove();
           worldB = splitLookup = null;
@@ -1406,8 +1521,79 @@ export function createParallaxEngine(root, options = {}) {
         cutPose.angle = Number((p * 2.5).toFixed(2));
         cutPose.x = Number((n[0] * gap).toFixed(1));
         cutPose.y = Number((n[1] * gap).toFixed(1));
-        S(world, "clipPath", poly(-1));
-        S(worldB, "clipPath", poly(1));
+        if (boundMobileWorlds) {
+          clipSplitHalf(world, -1);
+          clipSplitHalf(worldB, 1);
+        } else {
+          S(world, "clipPath", poly(-1));
+          S(worldB, "clipPath", poly(1));
+        }
+
+        // Map the padded stage corners back into this half's untransformed art coordinates.
+        // Intersect with the authored cut line before giving WebKit a mask to rasterize.
+        function clipSplitHalf(half, side) {
+          const angle = -side * cutPose.angle * Math.PI / 180;
+          const cos = Math.cos(angle), sin = Math.sin(angle);
+          const hx = vw / 2 + 18, hy = vh / 2 + 18;
+          const corners = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([x, y]) => {
+            const dx = x - baseX - side * cutPose.x, dy = y - baseY - side * cutPose.y;
+            return [artW / 2 + cos * dx - sin * dy, artH / 2 + sin * dx + cos * dy];
+          });
+          const vertices = [];
+          const distance = ([x, y]) => side * ((x - P0[0]) * n[0] + (y - P0[1]) * n[1]);
+          let previous = corners[3], before = distance(previous);
+          for (const point of corners) {
+            const after = distance(point);
+            if ((before >= 0) !== (after >= 0)) {
+              const fraction = before / (before - after);
+              vertices.push([lerp(previous[0], point[0], fraction), lerp(previous[1], point[1], fraction)]);
+            }
+            if (after >= 0) vertices.push(point);
+            previous = point; before = after;
+          }
+          S(half, "display", vertices.length >= 3 ? "block" : "none");
+          if (vertices.length < 3) return;
+          const xs = vertices.map(point => point[0]), ys = vertices.map(point => point[1]);
+          const halfClip = `rect(${Math.floor(Math.min(...ys))}px, ${Math.ceil(Math.max(...xs))}px, ${Math.ceil(Math.max(...ys))}px, ${Math.floor(Math.min(...xs))}px)`;
+          S(half, "clip", halfClip);
+          if (profile === "low") {
+            // The temple set has identity geometry at the cut. Its backing can use
+            // the same padded bounds as its parent without changing the diagonal mask.
+            if (side < 0) S(setEls.w6, "clip", halfClip);
+            else splitLookup.get(setEls.w6).style.clip = halfClip;
+          }
+          // Both temple sets use scale 1 at the sword stop. Bound their actual raster planes
+          // independently, because the two halves expose different portions of the panorama.
+          const left = Math.min(...xs), top = Math.min(...ys);
+          const right = Math.max(...xs), bottom = Math.max(...ys);
+          for (const id of order) {
+            const layer = L[id];
+            if (layer.set !== "w6" || !layer.planeScale) continue;
+            const scale = layer.planeScale;
+            const cx = artW / 2 + layer.planeX, cy = artH / 2 + layer.planeY;
+            const padX = 16 / scale + artW * .025, padY = 16 / scale + artH * .01;
+            const x0 = Math.floor((artW / 2 + (left - cx) / scale - padX) / 8) * 8;
+            const y0 = Math.floor((artH / 2 + (top - cy) / scale - padY) / 8) * 8;
+            const x1 = Math.ceil((artW / 2 + (right - cx) / scale + padX) / 8) * 8;
+            const y1 = Math.ceil((artH / 2 + (bottom - cy) / scale + padY) / 8) * 8;
+            // As in the Mastery crop, avoid expanding a backing past its source edge
+            // when the complete visible region is already safely inside the source.
+            const visibleTop = artH / 2 + (top - cy) / scale - artH * .01;
+            const clipTop = visibleTop * scale >= 2 ? Math.max(0, y0) : y0;
+            const rect = `rect(${clipTop}px, ${x1}px, ${y1}px, ${x0}px)`;
+            const el = side < 0 ? layer.el : splitLookup.get(layer.el);
+            const inner = side < 0 ? layer.inner : splitLookup.get(layer.inner);
+            if (side > 0) {
+              // The clone's inline styles are synchronized from the original on each split frame.
+              el.style.clip = rect;
+              if (inner.classList.contains("anim") && !layer.windEl) inner.style.clip = rect;
+            } else {
+              S(el, "clip", rect);
+              if (inner.classList.contains("anim") && !layer.windEl) S(inner, "clip", rect);
+            }
+          }
+          S(half, "clipPath", poly(side));
+        }
         S(world, "transform", `${base} translate(${(-n[0] * gap).toFixed(1)}px, ${(-n[1] * gap).toFixed(1)}px) rotate(${(-p * 2.5).toFixed(2)}deg)`);
         S(worldB, "transform", `${base} translate(${(n[0] * gap).toFixed(1)}px, ${(n[1] * gap).toFixed(1)}px) rotate(${(p * 2.5).toFixed(2)}deg)`);
         // glowing seam along the cut, in screen space
@@ -1473,8 +1659,24 @@ export function createParallaxEngine(root, options = {}) {
     });
     if (!changed) return;
     const { ctx, box } = r;
-    ctx.clearRect(0, 0, box[2], box[3]);
+    const paint = r.paint;
+    if (paint && r.drawn) {
+      for (const region of paint.regions) region.dirty = false;
+      for (let i = 0; i < wins.length; i++) {
+        if (cityNext[i] !== r.alpha[i]) paint.byWindow[i].dirty = true;
+      }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      for (const region of paint.regions) if (region.dirty) {
+        ctx.clearRect(region.left, region.top, region.right - region.left, region.bottom - region.top);
+      }
+      ctx.restore();
+    } else {
+      ctx.clearRect(0, 0, box[2], box[3]);
+      if (paint) for (const region of paint.regions) region.dirty = true;
+    }
     for (let i = 0; i < wins.length; i++) {
+      if (paint && !paint.byWindow[i].dirty) continue;
       const a = r.alpha[i] = cityNext[i];
       if (a < 0.005) continue;
       const [x, y, w, h, ax, ay] = wins[i];
@@ -1566,6 +1768,14 @@ export function createParallaxEngine(root, options = {}) {
     const arcO = strikeP > 0 ? 1 - range(seq, 0.575, 0.635) : 0;
     const arcLen = Math.max(0, aHead - aTail) * sm.arcLen;
     sm.arcPaths.forEach(p => { S(p, "strokeDasharray", `${arcLen.toFixed(1)} ${sm.arcLen.toFixed(0)}`); S(p, "strokeDashoffset", (-aTail * sm.arcLen).toFixed(1)); });
+    if (boundMobileWorlds) {
+      const clip = sm.clips[arcO > 0 ? 1 : 0];
+      S(sm.draw, "display", drawO > 0 ? "" : "none");
+      S(sm.arc, "display", arcO > 0 ? "" : "none");
+      S(sm.draw.ownerSVGElement, "clip", clip);
+      S(L.smear.inner, "clip", clip);
+      S(L.smear.el, "clip", clip);
+    }
     S(sm.draw, "opacity", drawO.toFixed(3)); S(sm.arc, "opacity", arcO.toFixed(3));
     S(sm.arcPaths[1], "strokeWidth", accent ? (16 + 12 * accent).toFixed(1) : "");
     place("smear", cam, { o: drawO > 0 || arcO > 0 ? 1 : 0 });
