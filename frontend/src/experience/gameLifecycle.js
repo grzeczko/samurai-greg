@@ -21,6 +21,7 @@ export function resetGameInput(game, resetControls) {
 // scene, sound, keyboard and input APIs; the host owns focus and visibility.
 export function createGameLifecycle(game, { captureKeys, resetControls, audioContext, onAudioBlocked = () => {} }) {
   let active = false, focused = false, manualPause = false, codexOpen = false, controlsOpen = false;
+  let victory = false, victoryRevealed = false;
   let rendererAvailable = !game.renderer?.contextLost;
   let running = null, stepping = null, destroyed = false;
   let pausedSounds = [], contextWasRunning = false;
@@ -43,7 +44,7 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
   context?.addEventListener('statechange', guardContext);
   function keyboard() {
     if (destroyed) return;
-    const enabled = active && focused && !manualPause && !controlsOpen && rendererAvailable;
+    const enabled = active && focused && !manualPause && !controlsOpen && !victory && rendererAvailable;
     if (!game.input?.keyboard) return;
     game.input.keyboard.enabled = enabled;
     if (enabled) game.input.keyboard.addCapture(captureKeys);
@@ -56,10 +57,10 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
     if (destroyed) return;
     const shouldRun = active && !manualPause && rendererAvailable;
     keyboard();
-    const shouldStep = shouldRun && !controlsOpen;
-    game.input.enabled = shouldStep;
+    const shouldStep = shouldRun && !controlsOpen && !victoryRevealed;
+    game.input.enabled = shouldStep && !victory;
 
-    // Reading the guide freezes simulation while an active ranked clock and music continue.
+    // Guide reading and the victory overlay suspend frame work separately from audio.
     if (stepping !== shouldStep) {
       stepping = shouldStep;
       if (shouldStep) {
@@ -71,14 +72,14 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
       }
     }
     if (running === shouldRun) {
-      if (!shouldRun && !hasCodexAudio()) discardSoundEffects();
+      if (!shouldRun && !victory && !hasCodexAudio()) discardSoundEffects();
       guardContext();
       return;
     }
     running = shouldRun;
     if (!shouldRun) {
       scenes().forEach(scene => scene.runTimer?.pauseRun('experience-inactive'));
-      if (!hasCodexAudio()) discardSoundEffects();
+      if (!victory && !hasCodexAudio()) discardSoundEffects();
       // A one-shot may finish while the simulation is asleep. Resuming its
       // buffer after repeated pauses can leave Web Audio waiting for an end
       // event that never arrives. Only looping tracks need to keep their place.
@@ -97,6 +98,11 @@ export function createGameLifecycle(game, { captureKeys, resetControls, audioCon
     setActive(value) { active = value; sync(); },
     setFocused(value) { focused = value; keyboard(); },
     setControlsOpen(value) { controlsOpen = value; sync(); },
+    setVictory(visible, revealed = false) {
+      victory = visible;
+      victoryRevealed = visible && revealed;
+      sync();
+    },
     setRendererAvailable(value) { rendererAvailable = value; sync(); },
     setManualPause(value, { withCodexAudio = false } = {}) {
       manualPause = value;
