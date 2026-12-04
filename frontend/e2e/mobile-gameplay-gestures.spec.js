@@ -130,7 +130,7 @@ test('codex scrolling and score fields remain outside the mobile gesture guard',
     scene.openPortal();
     scene.onPortalEntered();
   });
-  await expect(page.getByRole('heading', { name: 'Resume Quest Complete', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed', exact: true })).toBeVisible();
   for (const label of ['Display name', 'Location']) {
     const field = page.getByLabel(label, { exact: true });
     await field.fill('Mobile QA');

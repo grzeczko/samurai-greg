@@ -23,7 +23,7 @@ for (const replayFullscreen of [true, false]) {
 
     const stage = page.locator('.game-stage-shell__frame');
     const shell = page.locator('.game-shell--integrated');
-    const overlay = stage.getByRole('region', { name: 'Resume Quest Complete' });
+    const overlay = stage.getByRole('region', { name: 'The Golden Résumé Reclaimed' });
     await expect(shell).toHaveAttribute('data-game-fullscreen', 'true');
 
     await page.evaluate(() => {
@@ -53,6 +53,7 @@ for (const replayFullscreen of [true, false]) {
     await page.setViewportSize(portrait);
     await expect(shell).toHaveClass(/game-shell--portrait/);
     await expect(overlay).toBeVisible();
+    expect((await overlay.boundingBox()).height).toBeGreaterThanOrEqual(300);
     await expect(name).toHaveValue('Mobile QA');
     await page.setViewportSize({ width: portrait.height, height: portrait.width });
     await expect(shell).toHaveAttribute('data-game-fullscreen', 'true');
@@ -112,7 +113,7 @@ test('victory audio plays and completes while desktop Phaser frames are suspende
     game.scene.keys.Level1.completeQuest();
   });
 
-  await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Exit Full Screen', exact: true })).toBeVisible();
   await page.waitForFunction(() => {
     const { loopedWithoutFrames, cueEndedWithoutFrames } = window.victoryAudioProbe;

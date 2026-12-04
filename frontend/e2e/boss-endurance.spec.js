@@ -137,7 +137,7 @@ async function fight(page, mobile, { retry = false } = {}) {
     scene.player.getSprite().body.reset(x, scene.portal.y);
     return x;
   });
-  const completed = page.getByRole('heading', { name: 'Resume Quest Complete' });
+  const completed = page.getByRole('heading', { name: 'The Golden Résumé Reclaimed' });
   if (mobile) {
     const move = page.getByRole('button', { name: 'Move right', exact: true });
     await move.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 1 });
