@@ -700,6 +700,17 @@ body.game-mobile-viewport-lock {
     0 0 20px rgba(245, 158, 11, 0.12);
 }
 
+#phaser-container[data-mobile-gameplay],
+#phaser-container[data-mobile-gameplay] canvas,
+.mobile-touch-controls,
+.mobile-touch-controls * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
 .mobile-touch-controls {
   position: absolute;
   inset: 0;
@@ -709,8 +720,6 @@ body.game-mobile-viewport-lock {
   justify-content: space-between;
   padding: clamp(0.55rem, 2.4vw, 1.15rem);
   pointer-events: none;
-  touch-action: none;
-  user-select: none;
 }
 
 .mobile-touch-controls__movement,
