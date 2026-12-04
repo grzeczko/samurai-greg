@@ -39,7 +39,9 @@ export async function beginQuest(page) {
   await page.locator('#quest-game').focus();
 }
 export async function exitFullscreenQuest(page) {
-  const exit = page.getByRole('button', { name: 'Exit fullscreen', exact: true });
+  const exit = page.getByRole('button', { name: 'Exit fullscreen', exact: true }).or(
+    page.getByRole('button', { name: 'Close fullscreen and return to inline game', exact: true }),
+  );
   if (await exit.isVisible()) {
     await exit.click();
     await expect(exit).toHaveCount(0);

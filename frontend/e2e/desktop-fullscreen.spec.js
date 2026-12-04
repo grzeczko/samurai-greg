@@ -1,0 +1,232 @@
+import { expect, test } from '@playwright/test';
+import { mockGameApi, observeExperiences } from './helpers/experience.js';
+
+const toggle = page => page.getByRole('button', { name: 'Full Screen', exact: true });
+const exitToggle = page => page.getByRole('button', { name: 'Exit Full Screen', exact: true });
+const close = page => page.getByRole('button', { name: 'Close fullscreen and return to inline game' });
+const play = page => page.getByRole('navigation', { name: 'Primary', exact: true }).getByText('Play Game', { exact: true });
+const stage = page => page.locator('.game-stage-shell__frame');
+const canvas = page => page.locator('#phaser-container canvas');
+
+test.beforeEach(async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop fullscreen only');
+  await mockGameApi(page);
+});
+
+for (const [path, entry] of [
+  ['/', play],
+  ['/#quest-section', page => page.locator('.epilogue-invitation').getByRole('button', { name: 'Play Game' })],
+  ['/resume', play], ['/press', play], ['/contact', play], ['/hall-of-fame', play],
+  ['/home', page => page.getByRole('link', { name: 'Play Resume Game' })],
+  ['/hall-of-fame', page => page.getByRole('link', { name: 'Begin your quest' })],
+]) {
+  test(`enters fullscreen from ${path} (${entry === play ? 'navigation' : 'invitation'})`, async ({ page }) => {
+    await page.addInitScript(() => {
+      Element.prototype.requestFullscreen = function () {
+        window.fullscreenRequests ??= [];
+        window.fullscreenRequests.push(navigator.userActivation?.isActive ?? true);
+        return Promise.reject(new DOMException('Fullscreen denied', 'NotAllowedError'));
+      };
+    });
+    await page.goto(path);
+    await entry(page).click();
+    await expect(page.locator('.objective-screen')).toBeVisible();
+    expect(await page.evaluate(() => window.fullscreenRequests)).toEqual([true]);
+    await expect(exitToggle(page)).toBeVisible();
+    await close(page).click();
+    await expect(toggle(page)).toBeVisible();
+    await expect(page.locator('.objective-screen')).toBeVisible();
+  });
+}
+
+test('cinematic finale requests fullscreen from its Begin the Quest click', async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = function () {
+      window.finalOpeningActivation = navigator.userActivation?.isActive ?? true;
+      return Promise.reject(new DOMException('Fullscreen denied', 'NotAllowedError'));
+    };
+  });
+  await page.goto('/');
+  await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+  await page.locator('[data-sg=rail] button').nth(6).click();
+  await page.getByRole('button', { name: 'Draw Your Sword', exact: true }).click();
+  await page.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
+  await expect(page.locator('.objective-screen')).toBeVisible();
+  await expect(exitToggle(page)).toBeVisible();
+  expect(await page.evaluate(() => window.finalOpeningActivation)).toBe(true);
+});
+
+test('native fullscreen and browser exit synchronize the existing game', async ({ page }) => {
+  await page.goto('/');
+  await play(page).click();
+  await expect(page.locator('.objective-screen')).toBeVisible();
+  const native = () => page.evaluate(() => Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+  await expect.poll(native).toBe(true);
+  const originalCanvas = await canvas(page).elementHandle();
+  await page.evaluate(() => (document.exitFullscreen || document.webkitExitFullscreen).call(document));
+  await expect(toggle(page)).toBeVisible();
+  await toggle(page).click();
+  await expect.poll(native).toBe(true);
+  await close(page).click();
+  await expect.poll(native).toBe(false);
+  await expect(toggle(page)).toBeVisible();
+  await toggle(page).click();
+  await expect.poll(native).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(native).toBe(false);
+  await expect(toggle(page)).toBeVisible();
+  expect(await originalCanvas.evaluate(node => node === document.querySelector('#phaser-container canvas'))).toBe(true);
+});
+
+test('viewport fallback fits the canvas below the controls and preserves the playing run and audio', async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = undefined;
+    Element.prototype.webkitRequestFullscreen = undefined;
+  });
+  await observeExperiences(page);
+  await page.goto('/');
+  await play(page).click();
+  await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
+  await page.waitForFunction(() => {
+    const game = window.__testGame;
+    return game?.scene.keys.Level1?.gameMusic?.isPlaying;
+  });
+  const readRun = () => page.evaluate(() => {
+    const game = window.__testGame;
+    const level = game.scene.keys.Level1;
+    return { boots: window.__gameBoots, x: level.player.getSprite().x, lives: level.lives };
+  });
+  await page.keyboard.down('ArrowRight');
+  const initialX = (await readRun()).x;
+  await expect.poll(async () => (await readRun()).x).toBeGreaterThan(initialX + 10);
+  await page.keyboard.up('ArrowRight');
+  await page.evaluate(() => {
+    const game = window.__testGame;
+    window.runBeforeToggle = game.scene.keys.Level1;
+    window.musicBeforeToggle = window.runBeforeToggle.gameMusic;
+    window.audioInterruptions = 0;
+    for (const event of ['pause', 'stop', 'destroy']) {
+      window.musicBeforeToggle.on(event, () => window.audioInterruptions++);
+    }
+  });
+  const before = await readRun();
+  for (const viewport of [{ width: 1010, height: 760 }, { width: 1300, height: 570 }]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(async () => {
+      const game = await canvas(page).boundingBox();
+      const controls = await close(page).boundingBox();
+      const frame = await stage(page).boundingBox();
+      return game.y >= controls.y + controls.height - 1 &&
+        Math.abs(game.width / game.height - 1024 / 600) < 0.01 &&
+        Math.abs(frame.y + frame.height - viewport.height) < 2 &&
+        Math.abs(game.y + game.height / 2 - frame.y - frame.height / 2) < 2 &&
+        controls.x + controls.width <= viewport.width;
+    }).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(toggle(page)).toBeVisible();
+    await expect(page.getByText('Quest Paused', { exact: true })).toHaveCount(0);
+    await toggle(page).click();
+    await expect(exitToggle(page)).toBeVisible();
+  }
+  await exitToggle(page).click();
+  await expect(toggle(page)).toBeVisible();
+  expect(await page.evaluate(() => ({
+    sameRun: window.runBeforeToggle === window.__testGame.scene.keys.Level1,
+    sameMusic: window.musicBeforeToggle.isPlaying && window.__testGame.sound.getAll().includes(window.musicBeforeToggle),
+    interruptions: window.audioInterruptions,
+  }))).toEqual({ sameRun: true, sameMusic: true, interruptions: 0 });
+  const after = await readRun();
+  expect(after).toMatchObject({ boots: 1, lives: before.lives });
+  expect(Math.abs(after.x - before.x)).toBeLessThan(20);
+});
+
+test('boss progress, victory and the ranked submission survive fullscreen changes and Play Again', async ({ page }) => {
+  test.setTimeout(90000);
+  const requests = [];
+  await mockGameApi(page, requests);
+  await observeExperiences(page);
+  await page.goto('/');
+  await play(page).click();
+  await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
+  const ready = () => page.waitForFunction(() => window.__testGame?.scene.keys.Level1?.isGameActive);
+  const read = () => page.evaluate(() => {
+    const { boss, lives, score, codexesCollected, isBossEncounterStarted } = window.__testGame.scene.keys.Level1;
+    return { hp: boss.hp, lives, score, codexesCollected, isBossEncounterStarted };
+  });
+  await ready();
+  for (let collected = 1; collected <= 18; collected++) {
+    await page.evaluate(() => {
+      const scene = window.__testGame.scene.keys.Level1;
+      const { x, y } = scene.collectibles[0].getSprite();
+      scene.player.getSprite().body.reset(x, y);
+    });
+    const next = page.getByRole('button', { name: 'Continue Journey' });
+    await expect(next).toBeVisible();
+    await page.evaluate(() => {
+      const { player, currentCheckpoint: { x, y } } = window.__testGame.scene.keys.Level1;
+      player.getSprite().body.reset(x, y);
+    });
+    await next.click();
+    await ready();
+  }
+  await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    scene.player.getSprite().body.reset(scene.bossTrigger.x, scene.boss.spawnY);
+    scene.isPlayerInvulnerable = true;
+  });
+  await page.waitForFunction(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    return scene.isBossEncounterStarted && !scene.isBossIntroPlaying;
+  });
+  await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    scene.isPlayerInvulnerable = true;
+    scene.damageBoss(scene.player.getSprite().x, 55, 'QA hit');
+  });
+  const combat = await read();
+  expect(combat).toMatchObject({ hp: 11, codexesCollected: 18, isBossEncounterStarted: true });
+  await close(page).click();
+  await expect(toggle(page)).toBeVisible();
+  await toggle(page).click();
+  await expect(exitToggle(page)).toBeVisible();
+  expect(await read()).toEqual(combat);
+
+  await page.waitForFunction(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    return scene.time.now >= scene.boss.nextDamageAt;
+  });
+  await page.evaluate(() => {
+    const scene = window.__testGame.scene.keys.Level1;
+    scene.boss.hp = 1;
+    scene.damageBoss(scene.player.getSprite().x, 55, 'QA final hit');
+  });
+  await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isPortalOpen);
+  await page.evaluate(() => {
+    const { player, portal } = window.__testGame.scene.keys.Level1;
+    player.getSprite().body.reset(portal.x, portal.y);
+  });
+  await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toBeVisible();
+  const name = page.getByLabel('Display name');
+  await name.fill('Fullscreen QA');
+  await close(page).click();
+  await expect(name).toHaveValue('Fullscreen QA');
+  await toggle(page).click();
+  await page.getByLabel('Location', { exact: true }).fill('Private test');
+  await page.getByRole('button', { name: 'Record My Run' }).click();
+  await expect(page.getByText('Local QA run recorded.')).toBeVisible();
+  const path = request => new URL(request.url).pathname;
+  expect(requests.filter(request => request.method === 'POST' && path(request).endsWith('/session'))).toHaveLength(1);
+  expect(requests.find(request => request.method === 'POST' && path(request).endsWith('/high-scores'))?.body)
+    .toMatchObject({ session_id: 'local-test-session', player_name: 'Fullscreen QA', codexes_collected: 18 });
+  await page.getByRole('button', { name: 'Play Again', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toHaveCount(0);
+  await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene'));
+  await expect(exitToggle(page)).toBeVisible();
+  await close(page).click();
+  await expect(toggle(page)).toBeVisible();
+  // The title canvas also has a Begin the Quest action bound to Enter.
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.objective-screen')).toBeVisible();
+  await expect(exitToggle(page)).toBeVisible();
+  expect(await page.evaluate(() => window.__gameBoots)).toBe(1);
+});

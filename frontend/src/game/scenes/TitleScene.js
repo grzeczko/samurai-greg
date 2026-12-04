@@ -1024,7 +1024,7 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
 
-    this.beginQuest();
+    this.beginQuest(false);
   }
 
   tryStartTitleMusic() {
@@ -1175,7 +1175,7 @@ export class TitleScene extends Phaser.Scene {
     }
   }
 
-  beginQuest() {
+  beginQuest(fromTitle = true) {
     if (this.menuStarted) {
       return;
     }
@@ -1189,7 +1189,7 @@ export class TitleScene extends Phaser.Scene {
     }
 
     playSfx(this, SFX_KEYS.MENU_CONFIRM, { volume: 0.22 });
-    eventBridge.emit('title:begin');
+    eventBridge.emit('title:begin', { fromTitle });
   }
 
   handleBeginJourney() {

@@ -9,6 +9,9 @@ import ResumePage from './components/ResumePage.jsx';
 import { PortfolioLayout } from './components/SiteChrome.jsx';
 import { applySeoForRoute } from './seo.js';
 import { selectRenderingProfile } from './experience/renderingProfile.js';
+import { getMobileGameDeviceState } from './hooks/useMobileGameDevice.js';
+import { useDesktopFullscreen } from './experience/fullscreen.js';
+import { DesktopFullscreenProvider } from './components/DesktopFullscreen.jsx';
 
 const CinematicHome = lazy(() => import('./components/CinematicHome.jsx'));
 const HallOfFamePage = lazy(() => import('./components/HallOfFamePage.jsx'));
@@ -18,6 +21,7 @@ const IntroPreview = import.meta.env.DEV ? lazy(() => import('./parallax/IntroPr
 // Keep the renderer stable when the device rotates or changes input accessories.
 const renderingProfile = selectRenderingProfile(window);
 const lightweightHome = renderingProfile !== 'desktop';
+const desktopFullscreen = !lightweightHome && !getMobileGameDeviceState().isMobileGameDevice;
 const homepage = lightweightHome || import.meta.env.VITE_PARALLAX_INTRO === 'true'
   ? <Suspense fallback={null}><CinematicHome lightweight={lightweightHome} tablet={renderingProfile === 'tablet'} /></Suspense>
   : <Suspense fallback={<p>Loading the quest…</p>}><LegacyGame /></Suspense>;
@@ -33,6 +37,11 @@ function SeoRouteEffects() {
 }
 
 function SiteLayout() {
+  const { pathname } = useLocation();
+  const { exit } = useDesktopFullscreen();
+  useEffect(() => {
+    if (pathname !== '/') exit();
+  }, [pathname, exit]);
   return <><SeoRouteEffects /><Outlet /></>;
 }
 
@@ -52,7 +61,10 @@ const router = createBrowserRouter([{
 }]);
 
 function App() {
-  return <>{QUEST_DIAGNOSTICS_BUILD && <QuestDiagnosticExport />}<RouterProvider router={router} /></>;
+  return <DesktopFullscreenProvider enabled={desktopFullscreen}>
+    {QUEST_DIAGNOSTICS_BUILD && <QuestDiagnosticExport />}
+    <RouterProvider router={router} />
+  </DesktopFullscreenProvider>;
 }
 
 export default App;

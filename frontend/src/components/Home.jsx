@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import QuestEntryLink from './QuestEntryLink.jsx';
 
 export default function Home() {
   return (
@@ -10,12 +10,11 @@ export default function Home() {
           React • Laravel • AWS • Azure • DevOps
         </p>
         
-        <Link
-          to="/#quest-section" state={{ enterQuest: true }}
+        <QuestEntryLink
           className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-bold py-4 px-8 rounded-lg text-lg transition duration-200 transform hover:scale-105"
         >
           Play Resume Game →
-        </Link>
+        </QuestEntryLink>
 
         <p className="text-gray-500 mt-8 text-sm">
           Navigate the platform, collect skills, and explore my projects!

@@ -47,6 +47,7 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
     await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game' }).click();
     await expect(audio).toHaveCount(0);
     await expect(page.locator('.objective-screen')).toBeVisible();
+    await page.getByRole('button', { name: 'Close fullscreen and return to inline game' }).click();
   }
   await expect(page.locator('#phaser-container canvas')).toBeVisible();
   expect(await page.evaluate(() => '__intro' in window || '__qaIntro' in window)).toBe(false);

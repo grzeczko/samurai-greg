@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Medal, Timer, Trophy } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { fetchChronicle, formatCodices, formatCompletionDate } from '../services/highScoreService.js';
+import QuestEntryLink from './QuestEntryLink.jsx';
 import './hall-of-fame.css';
 
 const placements = ['First place', 'Second place', 'Third place'];
@@ -143,9 +144,9 @@ export default function HallOfFamePage() {
       <section className="chronicle-invitation" aria-labelledby="chronicle-invitation">
         <h2 id="chronicle-invitation">Will your name be remembered?</h2>
         <p>The Demon Samurai awaits.</p>
-        <Link className="chronicle-button chronicle-button--primary" to="/#quest-section" state={{ enterQuest: true }}>
+        <QuestEntryLink className="chronicle-button chronicle-button--primary">
           Begin your quest <ArrowRight size={17} aria-hidden="true" />
-        </Link>
+        </QuestEntryLink>
       </section>
     </div>}
   </main>;

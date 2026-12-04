@@ -311,6 +311,45 @@ html:has([data-game-fullscreen]), body:has([data-game-fullscreen]) {
 .quest-fullscreen-open { margin: 0.75rem auto 0; padding-inline: 0.75rem; }
 .quest-fullscreen-close:focus-visible, .quest-fullscreen-open:focus-visible { outline: 2px solid #ffc479; }
 
+.quest-desktop-fullscreen-controls {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #050607;
+}
+.quest-desktop-fullscreen-controls :is(.quest-fullscreen-open, .quest-fullscreen-close) {
+  position: static;
+  margin: 0;
+  font: 600 .8125rem system-ui, sans-serif;
+}
+.quest-desktop-fullscreen-controls button:hover { border-color: #f5d38d; }
+
+.quest-slot[data-game-fullscreen] > .quest-loading,
+.game-shell--desktop:not(.game-shell--integrated)[data-desktop-fullscreen] .game-stage-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  background-color: #050607;
+}
+.quest-desktop-loading-controls { position: fixed; inset: 0 0 auto; z-index: 161; }
+.game-shell--desktop[data-desktop-fullscreen] .game-stage-shell {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0;
+}
+.game-shell--desktop[data-desktop-fullscreen] .game-stage-shell__frame {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  height: auto;
+  aspect-ratio: auto;
+}
+.game-shell--desktop[data-desktop-fullscreen] :is(.game-stage-progress, .game-hud-strip),
+.game-shell--desktop[data-desktop-fullscreen] > :is(header, footer) { display: none; }
+
 .quest-audio-gesture { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; padding: 4px 12px; background: #090c10f5; border: 1px solid #e2a45370; font-size: 12px; }
 .quest-audio-gesture button { min-height: 44px; margin-left: 8px; text-decoration: underline; color: #e2a453; cursor: pointer; }
 
