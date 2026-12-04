@@ -1,7 +1,8 @@
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
+import { ControlsButton, KeyboardGuide } from './DesktopControls.jsx';
 
-export default function PauseMenuOverlay({ open, isMobile, onResume, onRestartCheckpoint, onReplayIntro, returnLabel }) {
+export default function PauseMenuOverlay({ open, isMobile, onResume, onRestartCheckpoint, onReplayIntro, returnLabel, onOpenControls }) {
   const [showControls, setShowControls] = useState(false);
 
   if (!open) {
@@ -23,10 +24,11 @@ export default function PauseMenuOverlay({ open, isMobile, onResume, onRestartCh
             <RotateCcw size={18} aria-hidden="true" />
             Restart from Checkpoint
           </button>
+          {onOpenControls ? <ControlsButton className="pause-menu-overlay__button" label="View Controls" onClick={onOpenControls} /> :
           <button type="button" className="pause-menu-overlay__button" onClick={() => setShowControls(value => !value)}>
             <SlidersHorizontal size={18} aria-hidden="true" />
             View Controls
-          </button>
+          </button>}
         </div>
 
         {onReplayIntro && <button type="button" className="pause-menu-overlay__button" onClick={onReplayIntro}>{returnLabel ?? 'Return to the story — keep quest'}</button>}
@@ -36,7 +38,7 @@ export default function PauseMenuOverlay({ open, isMobile, onResume, onRestartCh
             {isMobile ? (
               <p>Use the left buttons to move. Use the right buttons to jump, strike, dash, throw, and guard.</p>
             ) : (
-              <p>Move with WASD or arrows. Space jumps, Shift/K dashes, X/J attacks, C/L throws, and S/Down defends.</p>
+              <KeyboardGuide compact />
             )}
           </div>
         )}

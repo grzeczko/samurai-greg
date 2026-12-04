@@ -162,6 +162,16 @@ test('boss progress, victory and the ranked submission survive fullscreen change
     });
     const next = page.getByRole('button', { name: 'Continue Journey' });
     await expect(next).toBeVisible();
+    if (collected === 1) {
+      const codexControls = page.locator('.codex-folio').getByRole('button', { name: 'Controls', exact: true });
+      await codexControls.press('Enter');
+      const guide = page.getByRole('dialog', { name: 'Keyboard controls' });
+      await expect(guide).toBeVisible();
+      await guide.getByRole('button', { name: 'Close keyboard controls' }).click();
+      await expect(codexControls).toBeFocused();
+      await expect(next).toBeVisible();
+      expect(await page.evaluate(() => window.__testGame.scene.keys.Level1.codexesCollected)).toBe(1);
+    }
     await page.evaluate(() => {
       const { player, currentCheckpoint: { x, y } } = window.__testGame.scene.keys.Level1;
       player.getSprite().body.reset(x, y);
@@ -185,6 +195,14 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   });
   const combat = await read();
   expect(combat).toMatchObject({ hp: 11, codexesCollected: 18, isBossEncounterStarted: true });
+  await page.getByRole('button', { name: 'Controls', exact: true }).click();
+  const guide = page.getByRole('dialog', { name: 'Keyboard controls' });
+  await expect(guide).toBeVisible();
+  const elapsedAtOpen = await page.evaluate(() => window.__testGame.scene.keys.Level1.runTimer.getElapsedMs());
+  await expect.poll(() => page.evaluate(() => window.__testGame.scene.keys.Level1.runTimer.getElapsedMs()))
+    .toBeGreaterThan(elapsedAtOpen + 100);
+  expect(await read()).toEqual(combat);
+  await guide.getByRole('button', { name: 'Close keyboard controls' }).click();
   await close(page).click();
   await expect(toggle(page)).toBeVisible();
   await toggle(page).click();
@@ -222,11 +240,18 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   await expect(page.getByRole('heading', { name: 'Resume Quest Complete' })).toHaveCount(0);
   await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene'));
   await expect(exitToggle(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Controls', exact: true }).click();
+  await expect(guide).toBeVisible();
+  await guide.getByRole('button', { name: 'Close keyboard controls' }).click();
+  expect(await page.evaluate(() => window.__testGame.scene.isActive('TitleScene'))).toBe(true);
   await close(page).click();
   await expect(toggle(page)).toBeVisible();
   // The title canvas also has a Begin the Quest action bound to Enter.
   await page.keyboard.press('Enter');
   await expect(page.locator('.objective-screen')).toBeVisible();
   await expect(exitToggle(page)).toBeVisible();
+  await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
+  await ready();
+  await expect(page.locator('.quest-controls-reminder')).toHaveCount(0);
   expect(await page.evaluate(() => window.__gameBoots)).toBe(1);
 });

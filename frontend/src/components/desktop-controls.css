@@ -1,0 +1,198 @@
+.quest-controls-button.quest-fullscreen-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+}
+
+.quest-controls-button:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.quest-controls-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(46rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: hidden;
+  border: 1px solid #e2b66b99;
+  border-radius: .65rem;
+  color: #fff1cf;
+  background: radial-gradient(ellipse at top, #231712, #090b11 70%);
+  box-shadow: 0 20px 65px #000b, inset 0 1px #f8d69533;
+}
+
+.quest-controls-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.quest-controls-dialog::backdrop { background: #040508c4; }
+
+.quest-controls-dialog > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .8rem 1.25rem;
+  border-bottom: 1px solid #d4ac6340;
+}
+
+.quest-controls-dialog > header .quest-fullscreen-open {
+  flex: none;
+  margin: 0;
+  padding-inline: 0;
+}
+
+.quest-controls-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font: 700 clamp(1.1rem, 2.8vw, 1.6rem)/1.2 'SG Cinzel', Georgia, serif;
+  color: #f4cc85;
+}
+
+.quest-controls-dialog__reader {
+  min-height: 0;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1.2rem;
+  scrollbar-color: #b58c53 #0b0d13;
+}
+
+.quest-controls-dialog__reader:focus-visible { outline: 2px solid #ffc479; outline-offset: -4px; }
+
+.quest-controls-dialog__clock {
+  margin-top: .8rem;
+  color: #dcc7a1;
+  font: 500 .78rem/1.4 system-ui, sans-serif;
+}
+
+.codex-folio__footer:has([data-open-quest-controls]) { flex-wrap: wrap; }
+
+.keyboard-guide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem 1.1rem;
+}
+
+.game-hud-strip__keyboard { margin-top: .8rem; }
+
+.keyboard-guide section {
+  min-width: 0;
+  padding: .7rem .8rem;
+  border: 1px solid #bd91592e;
+  border-radius: .35rem;
+  background: #0c0e15a6;
+}
+
+.keyboard-guide h3 {
+  margin-bottom: .4rem;
+  color: #efc980;
+  font: 700 .84rem/1.3 'SG Cinzel', Georgia, serif;
+}
+
+.keyboard-guide__command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .65rem;
+  padding-block: .27rem;
+  border-bottom: 1px solid #d4ac6324;
+  color: #f1e4ce;
+  font: 500 .78rem/1.35 system-ui, sans-serif;
+  text-align: left;
+}
+
+.keyboard-guide__command:last-child { border-bottom: 0; }
+.keyboard-guide__note { color: #c1ae90; font-size: .7rem; }
+
+.keyboard-guide__command dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .25rem;
+}
+
+.keyboard-guide__command kbd {
+  display: inline-grid;
+  min-width: 1.45rem;
+  place-items: center;
+  padding: .15rem .29rem;
+  border: 1px solid #c5a2637a;
+  border-radius: .25rem;
+  background: #1b1713;
+  color: #ffe4ac;
+  font: 650 .72rem/1.15 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.objective-screen[data-keyboard-briefing] .objective-screen__briefing {
+  display: block;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.objective-screen[data-keyboard-briefing] .objective-screen__story {
+  min-height: 0;
+  max-height: clamp(6rem, 24dvh, 15rem);
+}
+
+.objective-screen[data-keyboard-briefing] .objective-screen__button { flex-shrink: 0; }
+
+.objective-keyboard-guide {
+  margin: 0 clamp(.75rem, 3vw, 2rem) .8rem;
+  padding: .5rem .65rem;
+  border: 1px solid #bd91594d;
+  border-radius: .35rem;
+  background: #0b0c12ad;
+}
+
+.objective-keyboard-guide h3 {
+  margin-bottom: .22rem;
+  color: #f3d294;
+  font: 700 .77rem/1.25 'SG Cinzel', Georgia, serif;
+}
+
+.keyboard-guide__compact {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: .9rem;
+}
+
+.keyboard-guide__compact .keyboard-guide__command {
+  flex-wrap: wrap;
+  border-bottom: 0;
+  padding-block: .2rem;
+}
+
+.quest-controls-reminder {
+  position: absolute;
+  z-index: 60;
+  bottom: .85rem;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  transform: translateX(-50%);
+  padding: .5rem .75rem;
+  border: 1px solid #e2b66b99;
+  border-radius: .35rem;
+  background: #090b11f2;
+  color: #fff1cf;
+  font: 600 .83rem/1.3 system-ui, sans-serif;
+  pointer-events: none;
+  text-align: center;
+}
+
+@media (max-width: 620px) {
+  .keyboard-guide { grid-template-columns: 1fr; }
+  .keyboard-guide__compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1200px) {
+  .game-hud-strip__keyboard .keyboard-guide { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

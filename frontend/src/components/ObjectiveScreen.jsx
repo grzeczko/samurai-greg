@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
+import { KeyboardGuide } from './DesktopControls.jsx';
 
 const STORY_PARAGRAPHS = [
   'Long ago, in the lands of Connecticut, a young warrior named Samurai Greg began his journey mastering the ancient arts of logic, code, and creation.',
@@ -22,7 +23,7 @@ const OBJECTIVES = [
   'Restore Honor to the Realm',
 ];
 
-export default function ObjectiveScreen({ onBeginJourney, onBeginJourneyGesture }) {
+export default function ObjectiveScreen({ onBeginJourney, onBeginJourneyGesture, showKeyboardGuide = false }) {
   const [isLeaving, setIsLeaving] = useState(false);
   const transitionTimeoutRef = useRef(null);
 
@@ -47,6 +48,7 @@ export default function ObjectiveScreen({ onBeginJourney, onBeginJourneyGesture 
   return (
     <section
       className={`objective-screen ${isLeaving ? 'objective-screen--leaving' : ''}`}
+      data-keyboard-briefing={showKeyboardGuide || undefined}
       aria-labelledby="objective-heading"
       aria-describedby="objective-story"
     >
@@ -61,6 +63,11 @@ export default function ObjectiveScreen({ onBeginJourney, onBeginJourneyGesture 
               The Quest Begins
             </h2>
           </header>
+
+          {showKeyboardGuide && <section className="objective-keyboard-guide" aria-labelledby="objective-keyboard-heading">
+            <h3 id="objective-keyboard-heading">Keyboard controls</h3>
+            <KeyboardGuide compact />
+          </section>}
 
           <div id="objective-story" className="objective-screen__story" tabIndex={0}>
             {STORY_PARAGRAPHS.map((paragraph, index) => (

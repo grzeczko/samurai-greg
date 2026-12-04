@@ -65,7 +65,7 @@ export function DesktopFullscreenProvider({ enabled, children }) {
       if (event.target === document.documentElement || event.target === document) pending.current = false;
     };
     const escape = event => {
-      if (event.key !== 'Escape' || !requested.current) return;
+      if (event.key !== 'Escape' || !requested.current || document.querySelector('[data-quest-controls-dialog][open]')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       exit();
@@ -85,11 +85,12 @@ export function DesktopFullscreenProvider({ enabled, children }) {
   </DesktopFullscreenContext.Provider>;
 }
 
-export function DesktopFullscreenControls() {
+export function DesktopFullscreenControls({ children }) {
   const fullscreen = useDesktopFullscreen();
   if (!fullscreen?.enabled) return null;
   const { expanded, enter, exit } = fullscreen;
   return <div className="quest-desktop-fullscreen-controls">
+    {children}
     <button type="button" className="quest-fullscreen-open" onClick={expanded ? exit : enter}>
       {expanded ? 'Exit Full Screen' : 'Full Screen'}
     </button>

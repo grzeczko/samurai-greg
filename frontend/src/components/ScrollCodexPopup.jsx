@@ -5,6 +5,7 @@ import {
   ShoppingBag, Smartphone, Sparkles, Trophy, Tv, UserRound,
 } from 'lucide-react';
 import { eventBridge } from '../game/events.js';
+import { ControlsButton } from './DesktopControls.jsx';
 import './codex-folio.css';
 
 const rarities = {
@@ -123,10 +124,11 @@ function isContinueShortcut(event) {
   return (event.key === 'Enter' || event.key === ' ')
     && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
     && !event.nativeEvent.isComposing
+    && !event.target.closest('[data-open-quest-controls]')
     && !(event.key === 'Enter' && event.target.closest('a[href]'));
 }
 
-export default function ScrollCodexPopup({ powerup, onContinue }) {
+export default function ScrollCodexPopup({ powerup, onContinue, onOpenControls }) {
   const dialogRef = useRef(null);
   const readerRef = useRef(null);
   const continueKey = useRef(null);
@@ -251,6 +253,7 @@ export default function ScrollCodexPopup({ powerup, onContinue }) {
         <span className="codex-folio__scroll-cue" aria-hidden="true">
           <ChevronDown size={16} /> <span>More below</span>
         </span>
+        {onOpenControls && <ControlsButton onClick={onOpenControls} />}
         {destination && (
           <a className="codex-folio__site" href={destination} target="_blank" rel="noreferrer"
             onClick={() => confirm('visit-site')} onFocus={hover} onPointerEnter={hover}>
