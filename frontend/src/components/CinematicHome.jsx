@@ -177,8 +177,10 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   useEffect(() => {
     const visibility = () => dispatch({ type: 'FOREGROUND', visible: !document.hidden });
     visibility(); document.addEventListener('visibilitychange', visibility);
-    const observer = lightweight && !mobileAnimated ? null : new IntersectionObserver(entries => {
-      if (entries[0].intersectionRatio >= .6) dispatch({ type: 'VIEW_INTRO' });
+    const observer = lightweight && !mobileAnimated ? null : new IntersectionObserver(([entry]) => {
+      // The fullscreen layout hides the desktop cinematic without removing its geometry.
+      if (!lightweight && getComputedStyle(entry.target).visibility === 'hidden') return;
+      if (entry.intersectionRatio >= .6) dispatch({ type: 'VIEW_INTRO' });
     }, { threshold: [.6] });
     observer?.observe(stage.current);
     return () => { document.removeEventListener('visibilitychange', visibility); observer?.disconnect(); };
