@@ -65,7 +65,7 @@ export function DesktopFullscreenProvider({ enabled, children }) {
       if (event.target === document.documentElement || event.target === document) pending.current = false;
     };
     const escape = event => {
-      if (event.key !== 'Escape' || !requested.current || document.querySelector('[data-quest-controls-dialog][open]')) return;
+      if (event.key !== 'Escape' || !requested.current || document.querySelector(':is([data-quest-controls-dialog], .share-dialog)[open]')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       exit();

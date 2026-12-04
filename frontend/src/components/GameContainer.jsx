@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import Phaser from 'phaser';
 import gameConfig, { GAMEPLAY_CAPTURE_KEYS } from '../game/config.js';
+import { SFX_KEYS } from '../game/assets.js';
 import { LEVEL_POWERUP_IDS, Level1 } from '../game/scenes/Level1.js';
 import { TitleScene } from '../game/scenes/TitleScene.js';
 import { eventBridge } from '../game/events.js';
@@ -162,11 +163,15 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const phaserContainerRef = useRef(null);
   const lastHeroHoverAtRef = useRef(0);
   const pendingStartRef = useRef(false);
+  const preserveReplayPresentation = useRef(false);
+  const standaloneVictoryPaused = useRef(false);
   const runSessionRef = useRef(null);
   const recordingRef = useRef(false);
   const mobileDeviceRef = useRef(false);
   const landscapeRef = useRef(true);
   const [gamePhase, setGamePhase] = useState(integrated ? 'loading' : 'title');
+  const [victoryRevealed, setVictoryRevealed] = useState(false);
+  const [replayMobileTitle, setReplayMobileTitle] = useState(false);
   const [fullscreenDismissed, setFullscreenDismissed] = useState(false);
   const [gameBootError, setGameBootError] = useState(null);
   const [rendererLost, setRendererLost] = useState(false);
@@ -186,8 +191,10 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const [completionLeaderboard, setCompletionLeaderboard] = useState(EMPTY_COMPLETION_LEADERBOARD);
   const [recordState, setRecordState] = useState(EMPTY_RECORD_STATE);
   const { isMobileGameDevice, isLandscape } = useMobileGameDevice();
+  const victoryVisible = gamePhase === 'complete';
+  const mobileReplayTitle = gamePhase === 'title' && replayMobileTitle;
   const canFillViewport = integrated && isMobileGameDevice && isLandscape
-    && ['objective', 'playing', 'portal', 'complete'].includes(gamePhase);
+    && (mobileReplayTitle || ['objective', 'playing', 'portal', 'complete'].includes(gamePhase));
   const mobileFullscreen = canFillViewport && ownsPage && !fullscreenDismissed;
 
   useEffect(() => {
@@ -299,7 +306,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [isMobileGameDevice, isLandscape]);
 
   useEffect(() => {
-    const lockViewport = !integrated && isMobileGameDevice && gamePhase !== 'title';
+    const lockViewport = !integrated && isMobileGameDevice && (gamePhase !== 'title' || mobileReplayTitle);
     document.documentElement.classList.toggle('game-mobile-viewport-lock', lockViewport);
     document.body.classList.toggle('game-mobile-viewport-lock', lockViewport);
 
@@ -311,20 +318,24 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       document.documentElement.classList.remove('game-mobile-viewport-lock');
       document.body.classList.remove('game-mobile-viewport-lock');
     };
-  }, [gamePhase, isMobileGameDevice, integrated]);
+  }, [gamePhase, isMobileGameDevice, integrated, mobileReplayTitle]);
 
   useEffect(() => {
     if (integrated) return;
-    const keyboard = gameInstanceRef.current?.input?.keyboard;
+    const game = gameInstanceRef.current;
+    const keyboard = game?.input?.keyboard;
 
     if (!keyboard) {
       return;
     }
 
-    if (gamePhase === 'complete') {
+    if (victoryVisible) {
+      game.input.enabled = false;
       keyboard.removeCapture?.(GAMEPLAY_CAPTURE_KEYS);
       keyboard.enabled = false;
+      resetGameInput(game, () => gameControls.resetAll());
       return () => {
+        game.input.enabled = true;
         keyboard.enabled = true;
         keyboard.addCapture?.(GAMEPLAY_CAPTURE_KEYS);
       };
@@ -334,7 +345,51 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     keyboard.addCapture?.(GAMEPLAY_CAPTURE_KEYS);
 
     return undefined;
-  }, [gamePhase, integrated]);
+  }, [gamePhase, victoryVisible, integrated]);
+
+  useLayoutEffect(() => {
+    if (integrated) {
+      lifecycleRef.current?.setVictory(victoryVisible, victoryRevealed);
+      return;
+    }
+    const game = gameInstanceRef.current;
+    const shouldSleep = victoryVisible && victoryRevealed;
+    if (!game || standaloneVictoryPaused.current === shouldSleep) return;
+    standaloneVictoryPaused.current = shouldSleep;
+    if (shouldSleep) {
+      game.pause();
+      game.loop.sleep();
+    } else {
+      if (!controlsOpenRef.current && !game.renderer?.contextLost) game.resume();
+      game.loop.wake();
+    }
+  }, [integrated, victoryVisible, victoryRevealed]);
+
+  const handleVictoryRevealComplete = useCallback(() => {
+    // These tracks belong to gameplay. The portal cue and any victory audio
+    // can finish on the sound manager after the canvas has stopped stepping.
+    const sound = gameInstanceRef.current?.sound;
+    sound?.stopByKey(SFX_KEYS.GAME_BGM);
+    sound?.stopByKey(SFX_KEYS.BOSS_BGM);
+    setVictoryRevealed(true);
+  }, []);
+
+  useEffect(() => {
+    if (!victoryVisible || !victoryRevealed) return;
+    const game = gameInstanceRef.current;
+    if (!game?.sound) return;
+    let lastUpdate = performance.now();
+    // Phaser normally advances its sound manager in PRE_STEP. Give audio its
+    // own clock while sleeping so effects complete and looping tracks can loop.
+    const audioClock = window.setInterval(() => {
+      const now = performance.now();
+      if (!game.loop.running && !document.hidden && (!integrated || activeRef.current)) {
+        game.sound.update(now, now - lastUpdate);
+      }
+      lastUpdate = now;
+    }, 50);
+    return () => window.clearInterval(audioClock);
+  }, [integrated, victoryVisible, victoryRevealed]);
 
   const syncGameActivity = useCallback(() => {
     // Phaser's scene updates dequeue the remaining preload files after the first batch.
@@ -467,9 +522,10 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [desktop, desktopFullscreen, focusGameArea, integrated, routeState]);
 
   useEffect(() => {
+    if (victoryVisible) return;
     if (mobileFullscreen) focusGameArea(true);
     else if (integrated && gamePhase === 'playing') focusGameArea();
-  }, [integrated, mobileFullscreen, gamePhase, focusGameArea]);
+  }, [integrated, mobileFullscreen, gamePhase, victoryVisible, focusGameArea]);
 
   useEffect(() => {
     if (!integrated) return;
@@ -526,7 +582,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [reportRunProgress]);
 
   const requestMobileFullscreen = useCallback(() => {
-    if (integrated || !mobileDeviceRef.current || (GATE_PROBE_BUILD && gateProbeIsUnranked())) {
+    if (integrated || preserveReplayPresentation.current || !mobileDeviceRef.current || (GATE_PROBE_BUILD && gateProbeIsUnranked())) {
       return;
     }
 
@@ -588,6 +644,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         if (!disposed && runSessionRef.current === session) setCompletionVerified(result.success === true);
       }).catch(() => {});
       setCurrentPowerup(null);
+      setVictoryRevealed(false);
       setIsGameAudioPanelOpen(false);
       setCollectedPowerups(prev => (completedIds.length > 0 ? completedIds : prev));
       setCompletionPowerups(powerups);
@@ -611,7 +668,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     };
 
     const handleTitleBegin = ({ fromTitle } = {}) => {
-      if (fromTitle) enterFullscreen();
+      if (fromTitle && !preserveReplayPresentation.current) enterFullscreen();
       setGamePhase(
         mobileDeviceRef.current && !landscapeRef.current
           ? 'rotate'
@@ -706,7 +763,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
               const timer = game.scene.getScene('Level1')?.runTimer;
               if (available) {
                 timer?.resumeRun('webgl-context-lost');
-                if (!controlsOpenRef.current) game.resume();
+                if (!controlsOpenRef.current && !standaloneVictoryPaused.current) game.resume();
               } else {
                 timer?.pauseRun('webgl-context-lost');
                 gameControls.resetAll();
@@ -846,6 +903,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       return;
     }
 
+    preserveReplayPresentation.current = false;
+    setReplayMobileTitle(false);
     setGamePhase('playing');
     pendingStartRef.current = true;
     eventBridge.emit('objective:begin-journey');
@@ -891,7 +950,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       const { paused, keyboardEnabled } = standaloneControlsPause.current;
       standaloneControlsPause.current = null;
       game.input.keyboard.enabled = keyboardEnabled;
-      if (!paused && !game.renderer?.contextLost) game.resume();
+      if (!paused && !standaloneVictoryPaused.current && !game.renderer?.contextLost) game.resume();
     }
     lifecycleRef.current?.setControlsOpen(false);
     const returnToGame = ['playing', 'portal'].includes(gamePhase) && !isPauseMenuOpen
@@ -920,8 +979,12 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [onReplayIntro]);
 
   const handlePlayAgain = useCallback(() => {
+    // Desktop fullscreen already deduplicates requests. Keep the title's
+    // existing entry behavior if the player later exits that presentation.
+    preserveReplayPresentation.current = !desktopFullscreen;
+    setReplayMobileTitle(integrated ? canFillViewport : isMobileGameDevice);
     setGamePhase('title');
-    setFullscreenDismissed(false);
+    setVictoryRevealed(false);
     setCurrentPowerup(null);
     setIsPauseMenuOpen(false);
     setIsGameAudioPanelOpen(false);
@@ -933,10 +996,12 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     setRecordState(EMPTY_RECORD_STATE);
     runSessionRef.current = null;
     pendingStartRef.current = false;
-    gameInstanceRef.current?.scene.stop('Level1');
-    gameInstanceRef.current?.scene.start('TitleScene');
-    if (integrated) focusGameArea();
-  }, [integrated, focusGameArea]);
+    const game = gameInstanceRef.current;
+    game?.sound.stopByKey(SFX_KEYS.PORTAL);
+    game?.scene.stop('Level1');
+    game?.scene.start('TitleScene');
+    focusGameArea();
+  }, [canFillViewport, desktopFullscreen, integrated, isMobileGameDevice, focusGameArea]);
 
   const handleRecordRun = useCallback(async ({ playerName, location }) => {
     if (unranked || !completionRun?.completionTimeMs || recordingRef.current) {
@@ -1042,6 +1107,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     isMobileGameDevice ? 'game-shell--mobile' : 'game-shell--desktop',
     isLandscape ? 'game-shell--landscape' : 'game-shell--portrait',
     `game-phase-${gamePhase}`,
+    mobileReplayTitle ? 'game-replay-title' : '',
     integrated ? 'game-shell--integrated' : '',
   ].join(' ');
 
@@ -1170,6 +1236,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                   completionVerified={!unranked && (completionVerified || recordState.accepted)}
                   onRecordRun={handleRecordRun}
                   onPlayAgain={handlePlayAgain}
+                  onRevealComplete={handleVictoryRevealComplete}
                 />
               )}
               {!gameBootError && currentPowerup && (
@@ -1205,7 +1272,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                   onRefresh={loadHallOfFameScores}
                 />
               )}
-              {rendererLost && <div className="quest-loading quest-loading--overlay" role="status">
+              {rendererLost && !victoryVisible && <div className="quest-loading quest-loading--overlay" role="status">
                 <h2>Game graphics interrupted</h2>
                 <p>The quest will resume when your browser restores graphics.</p>
                 <button onClick={() => window.location.reload()}>Reload game</button>

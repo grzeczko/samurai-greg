@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Mail, Play, RotateCcw, Trophy } from 'lucide-react';
 import { getPowerupTheme } from '../data/resumePowerups.js';
@@ -57,9 +57,24 @@ export function CompletionScreen({
   completionVerified,
   onRecordRun,
   onPlayAgain,
+  onRevealComplete,
 }) {
+  const overlay = useRef(null);
   const [playerName, setPlayerName] = useState('');
   const [location, setLocation] = useState('');
+
+  useLayoutEffect(() => {
+    const screen = overlay.current;
+    screen.focus({ preventScroll: true });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !screen.animate) {
+      onRevealComplete();
+      return;
+    }
+    const reveal = screen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 510, easing: 'ease-out' });
+    reveal.finished.then(onRevealComplete, () => {});
+    return () => reveal.cancel();
+  }, [onRevealComplete]);
+
   // Group powerups by zone
   const groupedPowerups = {
     education: collectedPowerups.filter(p => p.zone === 'education'),
@@ -111,13 +126,14 @@ export function CompletionScreen({
   };
 
   return (
-    <OverlayShell>
+    <section ref={overlay} className="quest-victory-overlay absolute inset-0 z-20 text-white"
+      aria-labelledby="quest-victory-title" tabIndex={0}>
       <div className="quest-completion-panel w-full max-w-4xl rounded-lg border border-emerald-300/40 bg-gray-900/95 px-8 py-7 shadow-2xl">
         <div className="text-center">
           <p className="mb-3 text-sm font-bold uppercase tracking-widest text-emerald-300">
             Final portal reached
           </p>
-          <h2 className="text-4xl font-bold text-white">Resume Quest Complete</h2>
+          <h2 id="quest-victory-title" className="text-4xl font-bold text-white">Resume Quest Complete</h2>
           <p className="mx-auto mt-3 max-w-xl text-gray-300">
             You collected {collectedPowerups.length} resume powerups from {Object.values(groupedPowerups).filter(g => g.length > 0).length} zones.
           </p>
@@ -207,7 +223,7 @@ export function CompletionScreen({
           )}
         </section>
 
-        <div className="mt-6 max-h-80 space-y-4 overflow-y-auto pr-2">
+        <div className="mt-6 space-y-4">
           {Object.entries(groupedPowerups).map(([zone, powerups]) => {
             if (powerups.length === 0) return null;
 
@@ -279,6 +295,6 @@ export function CompletionScreen({
           </a>
         </div>
       </div>
-    </OverlayShell>
+    </section>
   );
 }

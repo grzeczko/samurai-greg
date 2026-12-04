@@ -66,6 +66,34 @@ describe('public Phaser lifecycle coordination', () => {
     expect(game.input.enabled).toBe(true);
     expect(playing.resume).toHaveBeenCalledOnce();
   });
+  it('drops gameplay input during the victory fade and sleeps frames without muting victory audio', () => {
+    const context = new EventTarget();
+    context.state = 'running';
+    context.suspend = vi.fn();
+    const { game, playing, effect, lifecycle } = setup(context);
+    lifecycle.setActive(true);
+    lifecycle.setFocused(true);
+    lifecycle.setVictory(true);
+    expect(game.input.enabled).toBe(false);
+    expect(game.input.keyboard.enabled).toBe(false);
+    expect(game.loop.sleep).not.toHaveBeenCalled();
+
+    lifecycle.setVictory(true, true);
+    lifecycle.setControlsOpen(true);
+    lifecycle.setControlsOpen(false);
+    expect(game.loop.sleep).toHaveBeenCalledOnce();
+    expect(game.input.enabled).toBe(false);
+    expect(playing.pause).not.toHaveBeenCalled();
+    expect(game.sound.remove).not.toHaveBeenCalledWith(effect);
+    expect(context.suspend).not.toHaveBeenCalled();
+    expect(game.destroy).not.toHaveBeenCalled();
+
+    game.loop.wake.mockClear();
+    lifecycle.setVictory(false);
+    expect(game.loop.wake).toHaveBeenCalledOnce();
+    expect(game.input.enabled).toBe(true);
+    expect(game.input.keyboard.enabled).toBe(true);
+  });
   it('destroys once and drains deferred destruction while the loop is asleep', () => {
     const { game, lifecycle } = setup();
     lifecycle.setActive(false); lifecycle.destroy(); lifecycle.destroy(); lifecycle.setActive(true);
