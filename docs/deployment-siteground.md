@@ -148,3 +148,13 @@ Production should enforce a single canonical host on HTTPS. The metadata layer p
 ## Manual Deploy
 
 Open the GitHub Actions tab, choose **Deploy to SiteGround**, and run the workflow manually. The same workflow also runs automatically after pushes to `main`.
+
+## Mobile Safari stability release
+
+The accepted baseline and rollback revision is `ab542fb04b2677ad9371bbe6386a17af188ce686`. The release changes the cinematic engine only. Balanced and Low-memory each passed ten full replays on a physical iPhone 14 with zero observed foreground WebContent or shared GPU terminations. Physical iPad testing is deferred with founder approval. Native Windows rendering remains unverified.
+
+1. After founder approval, merge `release/mobile-safari-stability` into `main`. The push to `main` starts **Deploy to SiteGround**. Confirm that the workflow runs against the intended merge revision and that the production frontend configuration enables `VITE_PARALLAX_INTRO=true`.
+2. Once the workflow succeeds, verify that the public homepage serves the new build. On iPhone Safari, check the cinematic entry, a forward and reverse chapter transition, the sword finale, audio and **Begin the Quest**. Check desktop Full Cinematic and game entry.
+3. If rollback is required, revert the release merge or squash commit on `main` through the normal review process. Preserve any later unrelated work. The revert push deploys using the same workflow. Verify the workflow conclusion and confirm the previous cinematic behavior on the public site. The release adds no database migration or server configuration change.
+
+For a frontend-only local preview, build from the release checkout using `VITE_PARALLAX_INTRO=true npm run build` and run `npm run preview -- --host 127.0.0.1` from `frontend`. Production API integration and deployment credentials belong to the hosting environment.
