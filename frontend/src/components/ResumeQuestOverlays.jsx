@@ -99,7 +99,7 @@ function VictoryHero({ codicesCollected, totalCodices, completionTime, rank, rec
   );
 }
 
-function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRecordRun, onRefreshRankings, showForm, headingRef, formRef }) {
+function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, mobile, onRecordRun, onRefreshRankings, showForm, headingRef, formRef }) {
   const [playerName, setPlayerName] = useState('');
   const [location, setLocation] = useState('');
   const privacyId = useId();
@@ -146,8 +146,9 @@ function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRe
             </label>
           </div>
           <p className="victory-privacy" id={privacyId}>
-            Your display name and location appear on the public leaderboard. We collect your IP address when you submit
-            for private administrative reference and abuse investigations.
+            {mobile
+              ? 'Your display name and location are public on the leaderboard. We collect your IP address at submission for private administration and abuse investigations.'
+              : 'Your display name and location appear on the public leaderboard. We collect your IP address when you submit for private administrative reference and abuse investigations.'}
           </p>
           {record.error && <p role="alert" className="victory-error">{record.error}</p>}
           <button type="submit" className="victory-button victory-button--primary" disabled={record.submitting} aria-describedby={privacyId}>
@@ -268,6 +269,7 @@ export function CompletionScreen({
   recordState,
   unranked,
   completionVerified,
+  mobile = false,
   onRecordRun,
   onRefreshRankings,
   onPlayAgain,
@@ -297,28 +299,45 @@ export function CompletionScreen({
     if (!showForm) return;
     const screen = overlay.current;
     const form = registration.current;
+    const viewport = window.visualViewport;
     const measure = () => {
-      // Measure against the initial viewport, independent of scrolling and of
-      // the space the shortcut itself adds above the form.
-      const shortcutHeight = shortcut.current?.getBoundingClientRect().height ?? 0;
-      const formEnd = form.getBoundingClientRect().bottom - screen.getBoundingClientRect().top
-        + screen.scrollTop - shortcutHeight;
-      setNeedsRegistrationShortcut(formEnd > screen.clientHeight - 8);
+      if (mobile && form.contains(document.activeElement) && document.activeElement.matches('input')) return;
+      const frame = screen.getBoundingClientRect();
+      const panel = form.closest('.victory-hof').getBoundingClientRect();
+      const besideHero = mobile && panel.left >= intro.current.getBoundingClientRect().right - 1;
+      const shortcutHeight = besideHero ? 0 : shortcut.current?.getBoundingClientRect().height ?? 0;
+      const formEnd = form.getBoundingClientRect().bottom - frame.top + screen.scrollTop - shortcutHeight;
+      const visibleHeight = mobile && viewport
+        ? Math.min(screen.clientHeight, viewport.offsetTop + viewport.height - frame.top)
+        : screen.clientHeight;
+      const bottomInset = mobile ? (parseFloat(getComputedStyle(screen).scrollPaddingBottom) || 8) : 8;
+      setNeedsRegistrationShortcut(formEnd > visibleHeight - bottomInset);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(screen);
     observer.observe(intro.current);
     observer.observe(form);
+    if (mobile) {
+      viewport?.addEventListener('resize', measure);
+      window.addEventListener('scroll', measure);
+    }
     measure();
-    return () => observer.disconnect();
-  }, [showForm]);
+    return () => {
+      observer.disconnect();
+      if (mobile) {
+        viewport?.removeEventListener('resize', measure);
+        window.removeEventListener('scroll', measure);
+      }
+    };
+  }, [mobile, showForm]);
 
   const revealRegistration = () => {
     const screen = overlay.current;
     const heading = registrationHeading.current;
     const top = heading.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop;
     heading.focus({ preventScroll: true });
-    screen.scrollTo({ top: top - 16, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    const inset = mobile ? Math.max(16, parseFloat(getComputedStyle(screen).scrollPaddingTop) || 0) : 16;
+    screen.scrollTo({ top: top - inset, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
 
   const completionTime = completionRun?.completionTimeDisplay || '—';
@@ -339,34 +358,36 @@ export function CompletionScreen({
 
   return (
     <section ref={overlay} className="quest-victory-overlay victory"
-      aria-labelledby="quest-victory-title" tabIndex={0}>
-      <div ref={intro} className="victory-intro">
-        <VictoryHero codicesCollected={completionRun?.codexesCollected ?? collectedPowerups.length}
-          totalCodices={completionRun?.totalCodexes} completionTime={completionTime} rank={rank}
-          recorded={recordState.accepted} />
-        {showForm && needsRegistrationShortcut && (
-          <div ref={shortcut} className="victory-registration-entry">
-            <button type="button" className="victory-button victory-button--primary victory-register-shortcut"
-              aria-controls="victory-hof" onClick={revealRegistration}>
-              <Trophy aria-hidden="true" />
-              Claim Your Place in History
-              <ChevronDown aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </div>
-      <div className="victory-body">
-        <div className="victory-content">
-          <VictoryHallOfFame completionTime={completionTime} leaderboard={leaderboardState} record={recordState}
-            unranked={unranked} onRecordRun={onRecordRun} onRefreshRankings={onRefreshRankings} showForm={showForm}
-            headingRef={registrationHeading} formRef={registration} />
-          <Codices collected={collectedPowerups} />
+      aria-labelledby="quest-victory-title" tabIndex={0} data-mobile-victory={mobile || undefined}>
+      <div className="victory-layout" data-registration={showForm || undefined}>
+        <div ref={intro} className="victory-intro">
+          <VictoryHero codicesCollected={completionRun?.codexesCollected ?? collectedPowerups.length}
+            totalCodices={completionRun?.totalCodexes} completionTime={completionTime} rank={rank}
+            recorded={recordState.accepted} />
+          {showForm && needsRegistrationShortcut && (
+            <div ref={shortcut} className="victory-registration-entry">
+              <button type="button" className="victory-button victory-button--primary victory-register-shortcut"
+                aria-controls="victory-hof" onClick={revealRegistration}>
+                <Trophy aria-hidden="true" />
+                {mobile ? 'Record My Run' : 'Claim Your Place in History'}
+                <ChevronDown aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
-        <VictoryActions achievement={achievement} record={recordState} onPlayAgain={onPlayAgain} />
-        <footer className="victory-close">
-          <Ornament />
-          <p>Architect by discipline. Engineer by craft. Creator by nature.</p>
-        </footer>
+        <div className="victory-body">
+          <div className="victory-content">
+            <VictoryHallOfFame completionTime={completionTime} leaderboard={leaderboardState} record={recordState}
+              unranked={unranked} mobile={mobile} onRecordRun={onRecordRun} onRefreshRankings={onRefreshRankings} showForm={showForm}
+              headingRef={registrationHeading} formRef={registration} />
+            <Codices collected={collectedPowerups} />
+          </div>
+          <VictoryActions achievement={achievement} record={recordState} onPlayAgain={onPlayAgain} />
+          <footer className="victory-close">
+            <Ornament />
+            <p>Architect by discipline. Engineer by craft. Creator by nature.</p>
+          </footer>
+        </div>
       </div>
     </section>
   );

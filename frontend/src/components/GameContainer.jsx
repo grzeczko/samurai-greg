@@ -498,7 +498,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
 
   useLayoutEffect(() => {
     const frame = gameFrameRef.current;
-    if (!victoryVisible || !desktop || desktopFullscreen || !ownsPage || isFullscreenStage(frame)) return;
+    const mobilePortrait = integrated && isMobileGameDevice && !isLandscape;
+    if (!victoryVisible || (!desktop && !mobilePortrait) || desktopFullscreen || !ownsPage || isFullscreenStage(frame)) return;
     const shell = frame?.closest('.game-stage-shell');
     if (!shell) return;
     const { top, bottom } = shell.getBoundingClientRect();
@@ -506,7 +507,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     if (top < headerBottom || bottom > window.innerHeight) {
       shell.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
-  }, [desktop, desktopFullscreen, ownsPage, victoryVisible]);
+  }, [desktop, desktopFullscreen, integrated, isLandscape, isMobileGameDevice, ownsPage, victoryVisible]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -1279,6 +1280,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                   recordState={recordState}
                   unranked={unranked}
                   completionVerified={!unranked && (completionVerified || recordState.accepted)}
+                  mobile={isMobileGameDevice}
                   onRecordRun={handleRecordRun}
                   onRefreshRankings={refreshRecordedLeaderboard}
                   onPlayAgain={handlePlayAgain}
