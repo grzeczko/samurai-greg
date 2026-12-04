@@ -1177,12 +1177,12 @@ export default function GameContainer({ integrated = false, active = true, ownsP
             Play an interactive resume game built with React and Phaser. Explore the world, collect resume power-ups,
             defeat boss battles, and unlock portfolio details powered by a Laravel backend.
           </p>
-          <div className="game-stage-progress mb-3 text-center text-sm text-gray-400">
+          {!victoryVisible && <div className="game-stage-progress mb-3 text-center text-sm text-gray-400">
             Skills collected: {collectedPowerups.length} / {LEVEL_POWERUP_IDS.length}
-          </div>
+          </div>}
           <div className="game-stage-shell relative overflow-hidden rounded-[1.65rem] border border-orange-200/12 bg-[#050607] shadow-[0_28px_95px_rgba(0,0,0,0.62),0_0_65px_rgba(251,146,60,0.08)]">
             {desktop && <DesktopFullscreenControls>
-              <ControlsButton onClick={openControls} disabled={!titleReady || !!gameBootError || rendererLost} />
+              {!victoryVisible && <ControlsButton onClick={openControls} disabled={!titleReady || !!gameBootError || rendererLost} />}
             </DesktopFullscreenControls>}
             <div
               ref={gameFrameRef}
@@ -1289,7 +1289,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
               Fullscreen
             </button>}
 
-            <aside
+            {!victoryVisible && <aside
               aria-labelledby="quest-controls-heading"
               className={`game-hud-strip relative border-t border-white/6 px-3 py-3 sm:px-4 sm:py-3.5 lg:px-5 ${isMobileGameDevice ? 'game-hud-strip--mobile' : 'game-hud-strip--desktop'}`}
             >
@@ -1329,7 +1329,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                   </ul>
                 ) : <div className="game-hud-strip__keyboard"><KeyboardGuide /></div>}
               </div>
-            </aside>
+            </aside>}
           </div>
         </section>
       </GameContent>

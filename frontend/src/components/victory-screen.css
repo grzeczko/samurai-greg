@@ -18,7 +18,7 @@
   color: var(--ivory);
   color-scheme: dark;
   font-family: "SG Inter", system-ui, sans-serif;
-  container-type: inline-size;
+  container-type: size;
   -webkit-user-select: text;
   user-select: text;
   touch-action: auto;
@@ -259,6 +259,14 @@
 .victory-hero-frame { text-align: center; }
 .victory-art { margin-block: .25rem .5rem; }
 .victory-stats { margin-inline: auto; background: #0d0e12b0; }
+.victory-intro { display: flex; flex-direction: column; }
+.victory-registration-entry {
+  display: flex;
+  justify-content: center;
+  padding: .15rem max(var(--gutter), env(safe-area-inset-right)) .85rem
+    max(var(--gutter), env(safe-area-inset-left));
+}
+.victory-register-shortcut { min-width: min(100%, 16rem); }
 .victory-hof {
   align-self: start;
   border: 1px solid var(--line);
@@ -281,12 +289,8 @@
   aspect-ratio: auto;
 }
 
-.game-shell--desktop:not([data-game-fullscreen]) .victory-hero-frame {
-  padding-block-end: 1.35rem;
-}
-
-.game-shell--desktop:not([data-game-fullscreen]) .victory-art img {
-  width: clamp(7rem, 15cqw, 10rem);
+.cinematic-home .game-shell--desktop.game-phase-complete:not([data-game-fullscreen]) .game-stage-shell__frame {
+  min-height: 12rem;
 }
 
 @container (max-width: 530px) {
@@ -300,17 +304,63 @@
   .victory-actions > .victory-button { width: 100%; }
 }
 
-@media (orientation: landscape) and (max-height: 520px) {
+@container (min-width: 625px) {
+  .victory-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-height: 920px) {
   .victory-hero-frame {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(7rem, .35fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: .55rem;
-    padding-block: max(1.1rem, env(safe-area-inset-top)) 1rem;
+    column-gap: clamp(.45rem, 2cqw, 1.5rem);
+    row-gap: .7rem;
+    max-width: 62rem;
+    padding-block: max(1.25rem, env(safe-area-inset-top)) 1.25rem;
   }
   .victory-stats { grid-column: 1 / -1; }
-  .victory-hero h2 { font-size: clamp(1.6rem, 5.8cqw, 2.5rem); }
-  .victory-art img { width: clamp(6rem, 14cqw, 9rem); }
+  .victory-hero h2 { font-size: clamp(1.4rem, 5.2cqw, 3.25rem); }
+  .victory-narrative { font-size: clamp(.95rem, 2.3cqw, 1.25rem); }
+  .victory-hero .epilogue-ornament { margin-block-start: .7rem; }
+  .victory-art img { width: auto; height: clamp(5rem, 17cqh, 10rem); max-width: 24cqw; object-fit: contain; }
+}
+
+@container (max-height: 610px) {
+  .victory-hero-frame {
+    row-gap: .5rem;
+    padding-block: max(.9rem, env(safe-area-inset-top)) .8rem;
+  }
+  .victory-hero h2 { margin-block: .35rem; font-size: clamp(1.35rem, 5cqw, 2.75rem); }
+  .victory-hero .epilogue-ornament { margin-block-start: .5rem; }
+  .victory-stats > div { padding-block: .45rem; }
+  .victory-art img { height: clamp(4rem, 18cqh, 7rem); }
+  .victory-hof { padding: 1rem; }
+  .victory-hof .victory-section-heading { margin-block-end: .65rem; }
+  .victory-hof h3 { font-size: clamp(1.1rem, 2.2cqw, 1.35rem); }
+  .victory-form { gap: .65rem; }
+}
+
+@container (min-width: 750px) and (max-height: 610px) {
+  .victory-content { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-height: 365px) {
+  .victory-hero h2 { font-size: clamp(1.2rem, 4.7cqw, 2.15rem); }
+  .victory-hero .epilogue-ornament { display: none; }
+  .victory-art img { height: clamp(3.5rem, 21cqh, 4.75rem); }
+}
+
+@container (max-height: 265px) {
+  .victory-registration-entry {
+    order: -1;
+    padding-block: max(.5rem, env(safe-area-inset-top)) .15rem;
+  }
+  .game-shell--mobile[data-game-fullscreen] .victory-registration-entry {
+    padding-block-start: calc(max(.65rem, env(safe-area-inset-top)) + 3.25rem);
+  }
+  .game-shell--mobile[data-game-fullscreen] .victory-intro:has(.victory-registration-entry) .victory-hero-frame {
+    padding-block-start: .65rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

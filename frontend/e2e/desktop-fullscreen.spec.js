@@ -226,6 +226,10 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed' })).toBeVisible();
   const victory = page.getByRole('region', { name: 'The Golden Résumé Reclaimed' });
   const stats = victory.locator('.victory-stats');
+  expect(await victory.evaluate(screen => screen.scrollTop)).toBe(0);
+  await expect(victory.locator('.victory-form')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Controls', exact: true })).toHaveCount(0);
+  await expect(page.locator('.game-hud-strip')).toHaveCount(0);
   await expect(stats).toContainText('18 / 18');
   const officialTime = await page.evaluate(() => {
     const scene = window.__testGame.scene.keys.Level1;
@@ -271,6 +275,7 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   expect(await page.evaluate(() => window.__testGame.scene.isActive('TitleScene'))).toBe(true);
   await close(page).click();
   await expect(toggle(page)).toBeVisible();
+  await expect(page.locator('.game-hud-strip')).toBeVisible();
   // The title canvas also has a Begin the Quest action bound to Enter.
   await page.keyboard.press('Enter');
   await expect(page.locator('.objective-screen')).toBeVisible();

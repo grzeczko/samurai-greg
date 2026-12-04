@@ -99,12 +99,11 @@ function VictoryHero({ codicesCollected, totalCodices, completionTime, rank, rec
   );
 }
 
-function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRecordRun }) {
+function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRecordRun, showForm, headingRef, formRef }) {
   const [playerName, setPlayerName] = useState('');
   const [location, setLocation] = useState('');
   const privacyId = useId();
   const success = useRef(null);
-  const showForm = leaderboard.checked && leaderboard.qualified && !record.accepted;
   const showLeaderboard = record.accepted || (leaderboard.checked && leaderboard.qualified === false);
 
   useEffect(() => {
@@ -112,10 +111,10 @@ function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRe
   }, [record.accepted]);
 
   return (
-    <section className="victory-hof" aria-labelledby="victory-hof-title">
+    <section id="victory-hof" className="victory-hof" aria-labelledby="victory-hof-title">
       <div className="victory-section-heading">
         <Trophy aria-hidden="true" />
-        <h3 id="victory-hof-title">Claim Your Place in History</h3>
+        <h3 id="victory-hof-title" ref={headingRef} tabIndex={-1}>Claim Your Place in History</h3>
       </div>
       <div role="status" className="victory-status">
         {unranked && <p>Diagnostic runs are unranked.</p>}
@@ -126,7 +125,7 @@ function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRe
       {leaderboard.error && <p role="alert" className="victory-error">{leaderboard.error}</p>}
       {!showForm && record.error && <p role="alert" className="victory-error">{record.error}</p>}
       {showForm && (
-        <form className="victory-form" onSubmit={event => {
+        <form ref={formRef} className="victory-form" onSubmit={event => {
           event.preventDefault();
           onRecordRun?.({ playerName, location });
         }}>
@@ -268,6 +267,12 @@ export function CompletionScreen({
   onRevealComplete,
 }) {
   const overlay = useRef(null);
+  const intro = useRef(null);
+  const shortcut = useRef(null);
+  const registration = useRef(null);
+  const registrationHeading = useRef(null);
+  const [needsRegistrationShortcut, setNeedsRegistrationShortcut] = useState(false);
+  const showForm = leaderboardState.checked && leaderboardState.qualified && !recordState.accepted;
 
   useLayoutEffect(() => {
     const screen = overlay.current;
@@ -280,6 +285,34 @@ export function CompletionScreen({
     reveal.finished.then(onRevealComplete, () => {});
     return () => reveal.cancel();
   }, [onRevealComplete]);
+
+  useLayoutEffect(() => {
+    if (!showForm) return;
+    const screen = overlay.current;
+    const form = registration.current;
+    const measure = () => {
+      // Measure against the initial viewport, independent of scrolling and of
+      // the space the shortcut itself adds above the form.
+      const shortcutHeight = shortcut.current?.getBoundingClientRect().height ?? 0;
+      const formEnd = form.getBoundingClientRect().bottom - screen.getBoundingClientRect().top
+        + screen.scrollTop - shortcutHeight;
+      setNeedsRegistrationShortcut(formEnd > screen.clientHeight - 8);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(screen);
+    observer.observe(intro.current);
+    observer.observe(form);
+    measure();
+    return () => observer.disconnect();
+  }, [showForm]);
+
+  const revealRegistration = () => {
+    const screen = overlay.current;
+    const heading = registrationHeading.current;
+    const top = heading.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop;
+    heading.focus({ preventScroll: true });
+    screen.scrollTo({ top: top - 16, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  };
 
   const completionTime = completionRun?.completionTimeDisplay || '—';
   const rank = recordState.accepted ? recordState.rank
@@ -300,13 +333,26 @@ export function CompletionScreen({
   return (
     <section ref={overlay} className="quest-victory-overlay victory"
       aria-labelledby="quest-victory-title" tabIndex={0}>
-      <VictoryHero codicesCollected={completionRun?.codexesCollected ?? collectedPowerups.length}
-        totalCodices={completionRun?.totalCodexes} completionTime={completionTime} rank={rank}
-        recorded={recordState.accepted} />
+      <div ref={intro} className="victory-intro">
+        <VictoryHero codicesCollected={completionRun?.codexesCollected ?? collectedPowerups.length}
+          totalCodices={completionRun?.totalCodexes} completionTime={completionTime} rank={rank}
+          recorded={recordState.accepted} />
+        {showForm && needsRegistrationShortcut && (
+          <div ref={shortcut} className="victory-registration-entry">
+            <button type="button" className="victory-button victory-button--primary victory-register-shortcut"
+              aria-controls="victory-hof" onClick={revealRegistration}>
+              <Trophy aria-hidden="true" />
+              Claim Your Place in History
+              <ChevronDown aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
       <div className="victory-body">
         <div className="victory-content">
           <VictoryHallOfFame completionTime={completionTime} leaderboard={leaderboardState} record={recordState}
-            unranked={unranked} onRecordRun={onRecordRun} />
+            unranked={unranked} onRecordRun={onRecordRun} showForm={showForm}
+            headingRef={registrationHeading} formRef={registration} />
           <Codices collected={collectedPowerups} />
         </div>
         <VictoryActions achievement={achievement} record={recordState} onPlayAgain={onPlayAgain} />
