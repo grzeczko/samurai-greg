@@ -12,7 +12,7 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'chromium-webgl', grep: /context loss/, use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }, viewport: { width: 1440, height: 900 } } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
-    { name: 'firefox', testMatch: ['**/codex.spec.js', '**/polish.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js', '**/boss-endurance.spec.js', '**/desktop-fullscreen.spec.js', '**/game-loading.spec.js'], use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
+    { name: 'firefox', testMatch: ['**/codex.spec.js', '**/polish.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js', '**/boss-endurance.spec.js', '**/desktop-fullscreen.spec.js', '**/desktop-controls.spec.js', '**/game-loading.spec.js'], use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } },
     { name: 'mobile-chromium', testMatch: ['**/codex.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js', '**/parallax-resize.spec.js', '**/boss-endurance.spec.js', '**/game-loading.spec.js'], use: { ...devices['Pixel 7'] } },
   ],

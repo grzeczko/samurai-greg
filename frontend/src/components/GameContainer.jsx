@@ -8,12 +8,14 @@ import { TitleScene } from '../game/scenes/TitleScene.js';
 import { eventBridge } from '../game/events.js';
 import { resumePowerups } from '../data/resumePowerups.js';
 import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
+import { useControlsInputGuard } from '../hooks/useControlsInputGuard.js';
 import GameHeader from './GameHeader.jsx';
 import { SiteFooter } from './SiteChrome.jsx';
 import { focusQuestGame } from '../experience/focus.js';
 import { exitNativeFullscreen, fullscreenChangeEvents, fullscreenElement, fullscreenRequestFor, useDesktopFullscreen } from '../experience/fullscreen.js';
 import { DesktopFullscreenControls } from './DesktopFullscreen.jsx';
-import { createGameLifecycle, destroyGame } from '../experience/gameLifecycle.js';
+import { ControlsButton, ControlsDialog, KeyboardGuide } from './DesktopControls.jsx';
+import { createGameLifecycle, destroyGame, resetGameInput } from '../experience/gameLifecycle.js';
 import { GATE_PROBE_BUILD, gateProbeIsUnranked } from '../experience/gateProbe.js';
 import { QUEST_DIAGNOSTICS_BUILD, QUEST_DIAGNOSTICS_BUILD as GATE_TRACE_BUILD, observeQuestGame, questCheckpoint, questDiagnosticsRequested } from '../experience/questDiagnostics.js';
 import { createQuestAudioContext, authorizeQuestAudio } from '../experience/audioContext.js';
@@ -36,54 +38,7 @@ import {
   submitHighScore,
 } from '../services/highScoreService.js';
 
-const CONTROL_GROUPS = [
-  {
-    id: 'movement',
-    label: 'Move',
-    keys: [
-      { label: 'WASD', wide: true },
-      { label: 'Arrows', wide: true },
-    ],
-  },
-  {
-    id: 'jump',
-    label: 'Jump',
-    keys: [{ label: 'Space', wide: true }],
-  },
-  {
-    id: 'dash',
-    label: 'Dash',
-    keys: [
-      { label: 'Shift', wide: true },
-      { label: 'K' },
-    ],
-  },
-  {
-    id: 'attack',
-    label: 'Attack',
-    keys: [
-      { label: 'X' },
-      { label: 'J' },
-    ],
-  },
-  {
-    id: 'throw',
-    label: 'Throw',
-    note: '5 / life',
-    keys: [
-      { label: 'C' },
-      { label: 'L' },
-    ],
-  },
-  {
-    id: 'defend',
-    label: 'Defend',
-    keys: [
-      { label: 'S' },
-      { label: '↓' },
-    ],
-  },
-];
+const CONTROLS_REMINDER_KEY = 'samurai-greg-desktop-controls-seen';
 
 const MOBILE_CONTROL_GROUPS = [
   {
@@ -190,8 +145,13 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const lifecycleRef = useRef(null);
   const activeRef = useRef(active);
   const bootReadyRef = useRef(false);
+  const controlsOpenRef = useRef(false);
+  const controlsOpener = useRef(null);
+  const standaloneControlsPause = useRef(null);
+  const controlsReminderShown = useRef(false);
+  const blockHeldKeys = useControlsInputGuard(desktop, controlsOpenRef);
   const callbacks = useRef({});
-  const [titleReady, setTitleReady] = useState(!integrated);
+  const [titleReady, setTitleReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [inView, setInView] = useState(true);
@@ -210,6 +170,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const [rendererLost, setRendererLost] = useState(false);
   const [isGameAudioPanelOpen, setIsGameAudioPanelOpen] = useState(false);
   const [isPauseMenuOpen, setIsPauseMenuOpen] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [showControlsReminder, setShowControlsReminder] = useState(false);
   const [isHallOfFameOpen, setIsHallOfFameOpen] = useState(false);
   const [hallOfFameScores, setHallOfFameScores] = useState([]);
   const [hallOfFameLoading, setHallOfFameLoading] = useState(false);
@@ -225,6 +187,26 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const canFillViewport = integrated && isMobileGameDevice && isLandscape
     && ['objective', 'playing', 'portal', 'complete'].includes(gamePhase);
   const mobileFullscreen = canFillViewport && ownsPage && !fullscreenDismissed;
+
+  useEffect(() => {
+    if (!desktop) return;
+    let timer;
+    const showReminder = () => {
+      if (controlsReminderShown.current) return;
+      controlsReminderShown.current = true;
+      try {
+        if (localStorage.getItem(CONTROLS_REMINDER_KEY)) return;
+        localStorage.setItem(CONTROLS_REMINDER_KEY, '1');
+      } catch { /* The reminder still appears once per mounted game. */ }
+      setShowControlsReminder(true);
+      timer = window.setTimeout(() => setShowControlsReminder(false), 4500);
+    };
+    eventBridge.on('game:start', showReminder);
+    return () => {
+      eventBridge.off('game:start', showReminder);
+      window.clearTimeout(timer);
+    };
+  }, [desktop]);
 
   const loadHallOfFameScores = useCallback(async () => {
     setHallOfFameLoading(true);
@@ -418,7 +400,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       area.scrollIntoView({ block: integrated ? 'start' : 'center', behavior: 'instant' });
     }
     // An open codex or victory form can keep its focused field through the change.
-    if (!gameFrameRef.current.contains(document.activeElement)) area.focus({ preventScroll: true });
+    const focused = document.activeElement;
+    if (!controlsOpenRef.current && !gameFrameRef.current.contains(focused)
+      && !area.querySelector('[data-open-quest-controls]:focus')) area.focus({ preventScroll: true });
   }, [desktopFullscreen, integrated, ownsPage]);
 
   useEffect(() => {
@@ -440,6 +424,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [gamePhase, isPauseMenuOpen, isHallOfFameOpen, currentPowerup, rendererLost]);
 
   const focusGameArea = useCallback((realign = false) => {
+    if (controlsOpenRef.current) return;
     if (integrated && !realign && !activeRef.current) return;
     if (mobileDeviceRef.current && !integrated) {
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
@@ -450,6 +435,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     if (focusFrameRef.current !== null) window.cancelAnimationFrame(focusFrameRef.current);
     const applyFocus = () => {
       focusFrameRef.current = null;
+      if (controlsOpenRef.current) return;
       const frame = gameFrameRef.current;
       if (isFullscreenStage(frame)) {
         frame.focus({ preventScroll: true });
@@ -683,8 +669,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     const handleTitleReady = () => {
       if (disposed) return;
       window.clearTimeout(bootTimer);
+      setTitleReady(true);
       if (integrated && !bootReadyRef.current) {
-        setTitleReady(true);
         setGamePhase(mobileDeviceRef.current && !landscapeRef.current ? 'rotate' : 'objective');
         if (activeRef.current) focusGameArea();
       }
@@ -718,7 +704,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
               const timer = game.scene.getScene('Level1')?.runTimer;
               if (available) {
                 timer?.resumeRun('webgl-context-lost');
-                game.resume();
+                if (!controlsOpenRef.current) game.resume();
               } else {
                 timer?.pauseRun('webgl-context-lost');
                 gameControls.resetAll();
@@ -876,6 +862,43 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     eventBridge.emit('game:pause-request');
   }, []);
 
+  const openControls = event => {
+    const game = gameInstanceRef.current;
+    if (!game || !bootReadyRef.current || controlsOpenRef.current) return;
+    controlsOpener.current = event.currentTarget;
+    controlsOpenRef.current = true;
+    blockHeldKeys();
+    if (lifecycleRef.current) {
+      lifecycleRef.current.setControlsOpen(true);
+    } else {
+      const keyboard = game.input.keyboard;
+      standaloneControlsPause.current = { paused: game.isPaused, keyboardEnabled: keyboard.enabled };
+      keyboard.enabled = false;
+      resetGameInput(game, () => gameControls.resetAll());
+      game.pause();
+    }
+    setShowControlsReminder(false);
+    setControlsOpen(true);
+  };
+
+  const closeControls = () => {
+    const game = gameInstanceRef.current;
+    controlsOpenRef.current = false;
+    setControlsOpen(false);
+    if (game && standaloneControlsPause.current) {
+      const { paused, keyboardEnabled } = standaloneControlsPause.current;
+      standaloneControlsPause.current = null;
+      game.input.keyboard.enabled = keyboardEnabled;
+      if (!paused && !game.renderer?.contextLost) game.resume();
+    }
+    lifecycleRef.current?.setControlsOpen(false);
+    const returnToGame = ['playing', 'portal'].includes(gamePhase) && !isPauseMenuOpen
+      && !isHallOfFameOpen && !currentPowerup;
+    const target = returnToGame ? gameAreaRef.current : controlsOpener.current;
+    target?.focus({ preventScroll: true });
+    controlsOpener.current = null;
+  };
+
   const handlePauseResume = useCallback(() => {
     lifecycleRef.current?.setManualPause(false);
     eventBridge.emit('game:pause-resume');
@@ -1001,7 +1024,6 @@ export default function GameContainer({ integrated = false, active = true, ownsP
 
   const collectedPowerupObjects = resumePowerups.filter(powerup => collectedPowerups.includes(powerup.id));
   const completionList = completionPowerups.length > 0 ? completionPowerups : collectedPowerupObjects;
-  const activeControlGroups = isMobileGameDevice ? MOBILE_CONTROL_GROUPS : CONTROL_GROUPS;
   const controlHeading = isMobileGameDevice ? 'Touch Codex' : 'Control Codex';
   const mobileTouchControlsVisible = (!integrated || active)
     && isMobileGameDevice
@@ -1025,10 +1047,12 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       data-game-fullscreen={mobileFullscreen || desktopFullscreen || undefined}
       data-desktop-fullscreen={desktopFullscreen || undefined}
       onPointerDownCapture={event => {
-        if (integrated && activeRef.current && event.isTrusted) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
+        if (integrated && activeRef.current && event.isTrusted &&
+          !controlsOpenRef.current && !event.target.closest('[data-open-quest-controls]')) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
       }}
       onKeyDownCapture={event => {
-        if (integrated && activeRef.current && event.isTrusted) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
+        if (integrated && activeRef.current && event.isTrusted &&
+          !controlsOpenRef.current && !event.target.closest('[data-open-quest-controls]')) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
       }}
       onKeyDown={event => {
         if (!integrated || !active || event.key !== 'Escape') return;
@@ -1086,7 +1110,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
             Skills collected: {collectedPowerups.length} / {LEVEL_POWERUP_IDS.length}
           </div>
           <div className="game-stage-shell relative overflow-hidden rounded-[1.65rem] border border-orange-200/12 bg-[#050607] shadow-[0_28px_95px_rgba(0,0,0,0.62),0_0_65px_rgba(251,146,60,0.08)]">
-            {desktop && <DesktopFullscreenControls />}
+            {desktop && <DesktopFullscreenControls>
+              <ControlsButton onClick={openControls} disabled={!titleReady || !!gameBootError || rendererLost} />
+            </DesktopFullscreenControls>}
             <div
               ref={gameFrameRef}
               tabIndex={-1}
@@ -1122,7 +1148,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                 <h2>Preparing the quest…</h2><p>Loading game artwork and sound: {Math.round(loadProgress * 100)}%</p>
               </div>}
               {!gameBootError && gamePhase === 'objective' && (
-                <ObjectiveScreen onBeginJourney={handleBeginJourney} onBeginJourneyGesture={unlockGameFromGesture} />
+                <ObjectiveScreen onBeginJourney={handleBeginJourney} onBeginJourneyGesture={unlockGameFromGesture}
+                  showKeyboardGuide={desktop} />
               )}
               {!gameBootError && gamePhase === 'rotate' && (
                 <MobileRotatePrompt />
@@ -1143,6 +1170,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                 <ResumeCard
                   powerup={currentPowerup}
                   onContinue={continueAfterPowerup}
+                  onOpenControls={desktop ? openControls : undefined}
                 />
               )}
               {!gameBootError && (
@@ -1157,6 +1185,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                   isMobile={isMobileGameDevice}
                   onResume={handlePauseResume}
                   onRestartCheckpoint={handlePauseRestartCheckpoint}
+                  onOpenControls={desktop ? openControls : undefined}
                   onReplayIntro={integrated ? returnToStory : undefined} returnLabel={returnLabel}
                 />
               )}
@@ -1175,6 +1204,11 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                 <p>The quest will resume when your browser restores graphics.</p>
                 <button onClick={() => window.location.reload()}>Reload game</button>
               </div>}
+              {controlsOpen && <ControlsDialog onClose={closeControls}
+                showRankedClockNote={!unranked && ['playing', 'portal'].includes(gamePhase) && !isPauseMenuOpen && !currentPowerup} />}
+              {showControlsReminder && ['playing', 'portal'].includes(gamePhase) && !isPauseMenuOpen && !currentPowerup && (
+                <p className="quest-controls-reminder" role="status">Select <strong>Controls</strong> to see the keyboard commands.</p>
+              )}
             </div>
 
             {canFillViewport && fullscreenDismissed && <button type="button" className="quest-fullscreen-open"
@@ -1199,26 +1233,28 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                   </p>
                 </div>
 
-                <ul className="game-hud-strip__list mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:mt-3 sm:gap-x-4 sm:gap-y-2 lg:flex-nowrap lg:justify-between lg:gap-x-3">
-                  {activeControlGroups.map((group, index) => (
-                    <li
-                      key={group.id}
-                      className="game-hud-strip__item"
-                      style={{ '--hud-item-delay': `${120 + (index * 35)}ms` }}
-                    >
-                      <div className="game-hud-strip__keys" aria-label={`${group.label} keys`}>
-                        <kbd className="game-hud-keycap game-hud-keycap--combo">
-                          {group.keys.map(key => key.label).join(' / ')}
-                        </kbd>
-                      </div>
+                {isMobileGameDevice ? (
+                  <ul className="game-hud-strip__list mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:mt-3 sm:gap-x-4 sm:gap-y-2 lg:flex-nowrap lg:justify-between lg:gap-x-3">
+                    {MOBILE_CONTROL_GROUPS.map((group, index) => (
+                      <li
+                        key={group.id}
+                        className="game-hud-strip__item"
+                        style={{ '--hud-item-delay': `${120 + (index * 35)}ms` }}
+                      >
+                        <div className="game-hud-strip__keys" aria-label={`${group.label} keys`}>
+                          <kbd className="game-hud-keycap game-hud-keycap--combo">
+                            {group.keys.map(key => key.label).join(' / ')}
+                          </kbd>
+                        </div>
 
-                      <div className="game-hud-strip__meta">
-                        <span className="game-hud-strip__label">{group.label}</span>
-                        {group.note && <span className="game-hud-strip__note">{group.note}</span>}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                        <div className="game-hud-strip__meta">
+                          <span className="game-hud-strip__label">{group.label}</span>
+                          {group.note && <span className="game-hud-strip__note">{group.note}</span>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <div className="game-hud-strip__keyboard"><KeyboardGuide /></div>}
               </div>
             </aside>
           </div>
