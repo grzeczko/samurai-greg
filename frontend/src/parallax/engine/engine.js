@@ -933,7 +933,7 @@ export function createParallaxEngine(root, options = {}) {
     listen(play, "click", () => options.onEnterGame?.());
     root.appendChild(play);
   }
-  listen(enterBtn, "click", () => options.onEnterGame?.());
+  listen(enterBtn, "click", event => options.onEnterGame?.(event));
   listen(replayBtn, "click", () => {
     replayStory();
     root.focus({ preventScroll: true });

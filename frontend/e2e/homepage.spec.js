@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from '../src/components/gameHeaderCopy.js';
 import { resumeLinks } from '../src/data/resumeData.js';
-import { mockGameApi, observeExperiences, portfolioHero, primaryDestination } from './helpers/experience.js';
+import { exitFullscreenQuest, mockGameApi, observeExperiences, portfolioHero, primaryDestination } from './helpers/experience.js';
 
 async function open(page) {
   await observeExperiences(page);
@@ -46,6 +46,8 @@ test('first-paint Play Game works with delayed assets and does not start the gam
   await expect.poll(() => page.evaluate(() => document.activeElement.id)).toMatch(/quest-(section|game)/);
   await expect(page.locator('#quest-section')).toBeInViewport();
   await expect(page.locator('.game-phase-playing')).toHaveCount(0);
+  await expect(page.locator('.objective-screen')).toBeVisible();
+  await exitFullscreenQuest(page);
   await page.getByRole('button', { name: 'Replay Intro' }).click();
   await expect(portfolioHero(page)).toBeVisible();
   await page.reload(); await expect(portfolioHero(page)).toBeInViewport();
@@ -70,6 +72,7 @@ test('integrated chapters, reverse, reduced motion, finale, game controls and Ha
   await finale.getByRole('button', { name: 'Begin the Quest', exact: true }).click();
   await expect(page.locator('#quest-game')).toBeFocused();
   await expect(page.locator('.objective-screen')).toBeVisible();
+  await exitFullscreenQuest(page);
   await page.getByRole('button', { name: 'Hall of Fame', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Hall of Fame', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /Close Hall of Fame/i }).click();

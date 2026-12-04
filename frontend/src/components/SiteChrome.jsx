@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import { GAME_HEADER_COPY } from './gameHeaderCopy.js';
 import { ShareAction } from './ShareQuestBar.jsx';
 import './cinematic-home.css';
+import QuestEntryLink from './QuestEntryLink.jsx';
 
 export function PrimaryNavigation({ playAction, onPlay, className, onActionHover, onActionPress, collapsible = false, preserveQuest = false }) {
   const [expanded, setExpanded] = useState(false);
@@ -74,7 +75,7 @@ export function PrimaryNavigation({ playAction, onPlay, className, onActionHover
         setExpanded(false);
         onPlay();
       }}>Play Game</button> : playAction ?? (
-        <Link to="/#quest-section" state={{ enterQuest: true }} className="portfolio-play" {...linkEvents}>Play Game</Link>
+        <QuestEntryLink className="portfolio-play" {...linkEvents}>Play Game</QuestEntryLink>
       )}
     </nav>
   );

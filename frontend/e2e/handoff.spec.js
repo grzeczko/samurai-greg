@@ -67,6 +67,7 @@ test('replay, offscreen and hidden-tab transitions freeze simulation, preserve p
   await open(page);
   await beginQuest(page);
   const originalGame = await page.evaluate(() => { window.__savedGame = window.__testGame; return window.__gameBoots; });
+  await exitFullscreenQuest(page);
   await page.locator('.portfolio-mark').click();
   await expect(page.locator('.cinematic-home')).toHaveAttribute('data-experience', 'cinematic-replay');
   await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
@@ -85,6 +86,7 @@ test('replay, offscreen and hidden-tab transitions freeze simulation, preserve p
     await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(true);
     await hidden(page, true); await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
     await hidden(page, false); await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(true);
+    await exitFullscreenQuest(page);
     await page.locator('.portfolio-mark').click();
     await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
   }
@@ -110,6 +112,7 @@ test('title, Hall of Fame, gesture audio preferences and route-abandon confirmat
   await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
   await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
   await page.waitForFunction(() => window.__testGame.scene.keys.Level1?.isGameActive);
+  if (!isMobile) await exitFullscreenQuest(page);
   await expect(await primaryDestination(page, 'Hall of Fame')).toHaveAttribute('target', '_blank');
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   if (await menu.isVisible()) await menu.click();
@@ -221,7 +224,7 @@ test('keyboard and mobile controls retain ownership, rotation and manual pause',
     await page.keyboard.down('ArrowRight');
     await expect.poll(() => page.evaluate(() => window.__testGame.scene.keys.Level1.player.getSprite().x)).toBeGreaterThan(before);
     await page.keyboard.up('ArrowRight');
-    await page.keyboard.press('Escape', { delay: 100 });
+    await page.keyboard.press('p', { delay: 100 });
   }
   await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);

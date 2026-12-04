@@ -19,7 +19,7 @@ function updateGameViewportCssVars() {
   document.documentElement.style.setProperty('--game-visible-height', `${height}px`);
 }
 
-function getMobileGameDeviceState() {
+export function getMobileGameDeviceState() {
   if (typeof window === 'undefined') {
     return {
       isMobileGameDevice: false,

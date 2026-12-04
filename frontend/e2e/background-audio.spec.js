@@ -106,8 +106,9 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
     await page.setViewportSize({ width: height, height: width });
     await expect(rotate).toBeHidden();
     await expect(page.locator('.objective-screen')).toBeVisible();
-    await exitFullscreenQuest(page);
   }
+  await expect(page.locator('.objective-screen')).toBeVisible();
+  await exitFullscreenQuest(page);
   await (await primaryDestination(page, 'Résumé')).click();
   await expect.poll(async () => (await mediaState(page)).every(audio => audio.src === '')).toBe(true);
 });

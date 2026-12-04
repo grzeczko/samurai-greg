@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockGameApi, observeExperiences } from './helpers/experience.js';
+import { exitFullscreenQuest, mockGameApi, observeExperiences } from './helpers/experience.js';
 
 const homepage = 'https://rzeczko.com/';
 const resume = new URL('/resume', homepage).href;
@@ -151,6 +151,7 @@ for (const verified of [true, false]) {
       await expect(share).toHaveCount(0);
       return;
     }
+    await exitFullscreenQuest(page);
     await share.click();
     const dialog = page.getByRole('dialog', { name: 'Share Achievement' });
     await expect(dialog).toContainText('Recovered all 18 codices.');

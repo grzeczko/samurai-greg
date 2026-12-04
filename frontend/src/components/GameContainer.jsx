@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import Phaser from 'phaser';
 import gameConfig, { GAMEPLAY_CAPTURE_KEYS } from '../game/config.js';
@@ -11,6 +11,8 @@ import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
 import GameHeader from './GameHeader.jsx';
 import { SiteFooter } from './SiteChrome.jsx';
 import { focusQuestGame } from '../experience/focus.js';
+import { exitNativeFullscreen, fullscreenChangeEvents, fullscreenElement, fullscreenRequestFor, useDesktopFullscreen } from '../experience/fullscreen.js';
+import { DesktopFullscreenControls } from './DesktopFullscreen.jsx';
 import { createGameLifecycle, destroyGame } from '../experience/gameLifecycle.js';
 import { GATE_PROBE_BUILD, gateProbeIsUnranked } from '../experience/gateProbe.js';
 import { QUEST_DIAGNOSTICS_BUILD, QUEST_DIAGNOSTICS_BUILD as GATE_TRACE_BUILD, observeQuestGame, questCheckpoint, questDiagnosticsRequested } from '../experience/questDiagnostics.js';
@@ -154,7 +156,7 @@ function normalizeCompletionRun(payload = {}) {
 }
 
 function isFullscreenStage(frame) {
-  return !!frame && (document.fullscreenElement || document.webkitFullscreenElement) === frame;
+  return !!frame && fullscreenElement() === frame;
 }
 
 const EMPTY_COMPLETION_LEADERBOARD = {
@@ -176,6 +178,9 @@ const EMPTY_RECORD_STATE = {
 
 export default function GameContainer({ integrated = false, active = true, ownsPage = active, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
   const navigate = useNavigate();
+  const { state: routeState } = useLocation();
+  const { enabled: desktop, expanded: desktopFullscreen, enter: enterFullscreen } = useDesktopFullscreen();
+  const wasDesktopFullscreen = useRef(false);
   const [unranked] = useState(() => GATE_PROBE_BUILD || questDiagnosticsRequested());
   const gameInstanceRef = useRef(null);
   const focusFrameRef = useRef(null);
@@ -391,14 +396,36 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       updateVisibility();
     }, { threshold: [0, .2] });
     observer.observe(gameAreaRef.current);
-    document.addEventListener('fullscreenchange', updateVisibility);
-    document.addEventListener('webkitfullscreenchange', updateVisibility);
+    fullscreenChangeEvents.forEach(type => document.addEventListener(type, updateVisibility));
     return () => {
       observer.disconnect();
-      document.removeEventListener('fullscreenchange', updateVisibility);
-      document.removeEventListener('webkitfullscreenchange', updateVisibility);
+      fullscreenChangeEvents.forEach(type => document.removeEventListener(type, updateVisibility));
     };
   }, [integrated]);
+
+  useLayoutEffect(() => {
+    if (!desktopFullscreen && !wasDesktopFullscreen.current) return;
+    wasDesktopFullscreen.current = desktopFullscreen;
+    if (!ownsPage) return;
+    const area = gameAreaRef.current;
+    if (!desktopFullscreen) {
+      area.scrollIntoView({ block: integrated ? 'start' : 'center', behavior: 'instant' });
+    }
+    // An open codex or victory form can keep its focused field through the change.
+    if (!gameFrameRef.current.contains(document.activeElement)) area.focus({ preventScroll: true });
+  }, [desktopFullscreen, integrated, ownsPage]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    const parent = gameFrameRef.current.querySelector('#phaser-container');
+    if (!parent) return;
+    const observer = new ResizeObserver(() => {
+      const scale = gameInstanceRef.current?.scale;
+      if (scale?.canvas && scale.getParentBounds()) scale.refresh();
+    });
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [desktop]);
 
   useEffect(() => {
     const paused = rendererLost || isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate';
@@ -440,6 +467,10 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       else applyFocus();
     });
   }, [integrated]);
+
+  useEffect(() => {
+    if (desktop && !integrated && routeState?.enterQuest && !desktopFullscreen) focusGameArea();
+  }, [desktop, desktopFullscreen, focusGameArea, integrated, routeState]);
 
   useEffect(() => {
     if (mobileFullscreen) focusGameArea(true);
@@ -506,13 +537,11 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     }
 
     const target = gameFrameRef.current || gameAreaRef.current;
-    const fullscreenElement = document.fullscreenElement || document.webkitFullscreenElement;
-
-    if (!target || fullscreenElement) {
+    if (!target || fullscreenElement()) {
       return;
     }
 
-    const fullscreenRequest = target.requestFullscreen || target.webkitRequestFullscreen;
+    const fullscreenRequest = fullscreenRequestFor(target);
 
     if (typeof fullscreenRequest !== 'function') {
       return;
@@ -586,7 +615,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       void navigate('/hall-of-fame');
     };
 
-    const handleTitleBegin = () => {
+    const handleTitleBegin = ({ fromTitle } = {}) => {
+      if (fromTitle) enterFullscreen();
       setGamePhase(
         mobileDeviceRef.current && !landscapeRef.current
           ? 'rotate'
@@ -750,7 +780,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         gameInstanceRef.current = null;
       }
     };
-  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea, unranked]);
+  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea, enterFullscreen, unranked]);
 
   useEffect(() => {
     if (gamePhase !== 'rotate' || !isMobileGameDevice || !isLandscape) {
@@ -802,7 +832,14 @@ export default function GameContainer({ integrated = false, active = true, ownsP
 
   const handleHeroPressStart = useCallback(() => {
     unlockGameFromGesture();
-  }, [unlockGameFromGesture]);
+    enterFullscreen();
+  }, [enterFullscreen, unlockGameFromGesture]);
+
+  const handleHeroPlayGame = event => {
+    if (!desktop || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    enterFullscreen();
+  };
 
   const handleBeginJourney = useCallback(() => {
     requestMobileFullscreen();
@@ -845,10 +882,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [integrated, focusGameArea]);
 
   const returnToStory = useCallback(() => {
-    const exit = document.exitFullscreen || document.webkitExitFullscreen;
-    if ((document.fullscreenElement || document.webkitFullscreenElement) && exit) {
-      Promise.resolve(exit.call(document)).catch(() => {}).finally(() => onReplayIntro?.());
-    } else onReplayIntro?.();
+    if (fullscreenElement()) exitNativeFullscreen().catch(() => {}).finally(() => onReplayIntro?.());
+    else onReplayIntro?.();
   }, [onReplayIntro]);
 
   const handlePlayAgain = useCallback(() => {
@@ -979,7 +1014,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
 
   return (
     <div className={shellClasses} data-game-active={integrated ? active && !isPauseMenuOpen && !isHallOfFameOpen : undefined}
-      data-game-fullscreen={mobileFullscreen || undefined}
+      data-game-fullscreen={mobileFullscreen || desktopFullscreen || undefined}
+      data-desktop-fullscreen={desktopFullscreen || undefined}
       onPointerDownCapture={event => {
         if (integrated && activeRef.current && event.isTrusted) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
       }}
@@ -1000,13 +1036,14 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       {!integrated && <GameHeader
         onActionHover={handleHeroActionHover}
         onActionPress={handleHeroActionPress}
+        onPlayGame={handleHeroPlayGame}
         onPressStart={handleHeroPressStart}
         preserveQuest={['playing', 'portal', 'complete'].includes(gamePhase)}
       />}
       {integrated && <div className="quest-entry">
         <h2>The Interactive Quest</h2>
         <nav aria-label="Game options">
-          {gamePhase !== 'title' && !['playing', 'portal'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(); }}>View Title Screen</button>}
+          {gamePhase !== 'title' && !['playing', 'portal'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(desktop); }}>View Title Screen</button>}
           <button disabled={!titleReady} onClick={() => setIsHallOfFameOpen(true)}>Hall of Fame</button>
           <button onClick={returnToStory}>{returnLabel ?? 'Replay Intro'}</button>
         </nav>
@@ -1041,6 +1078,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
             Skills collected: {collectedPowerups.length} / {LEVEL_POWERUP_IDS.length}
           </div>
           <div className="game-stage-shell relative overflow-hidden rounded-[1.65rem] border border-orange-200/12 bg-[#050607] shadow-[0_28px_95px_rgba(0,0,0,0.62),0_0_65px_rgba(251,146,60,0.08)]">
+            {desktop && <DesktopFullscreenControls />}
             <div
               ref={gameFrameRef}
               tabIndex={-1}

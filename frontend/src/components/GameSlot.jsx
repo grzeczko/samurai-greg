@@ -1,9 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useDesktopFullscreen } from '../experience/fullscreen.js';
+import { DesktopFullscreenControls } from './DesktopFullscreen.jsx';
 
 export default function GameSlot({ requested, active, ownsPage, invitation, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure, onRetry }) {
   const [Game, setGame] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const loadingFullscreen = useDesktopFullscreen()?.expanded && (error || (requested && !Game));
   useEffect(() => {
     if (!requested) return;
     let cancelled = false;
@@ -16,7 +19,9 @@ export default function GameSlot({ requested, active, ownsPage, invitation, onRe
   }, [requested, attempt, onFailure]);
   const fail = useCallback(() => { setError(true); onFailure(); }, [onFailure]);
   const retry = () => { setError(false); setAttempt(value => value + 1); onRetry(); };
-  return <section id="quest-section" tabIndex={-1} className="quest-slot" aria-label="Samurai Greg game entry">
+  return <section id="quest-section" tabIndex={-1} className="quest-slot" aria-label="Samurai Greg game entry"
+    data-game-fullscreen={loadingFullscreen || undefined}>
+    {loadingFullscreen && <div className="quest-desktop-loading-controls"><DesktopFullscreenControls /></div>}
     {error ? <div className="quest-loading" role="alert">
       <h2>The quest could not load</h2>
       <p>Your résumé and contact links are still available. You can also retry the game.</p>

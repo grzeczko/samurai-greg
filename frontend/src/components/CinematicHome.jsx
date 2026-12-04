@@ -5,6 +5,7 @@ import GameSlot from './GameSlot.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
 import PortfolioRecognition from './PortfolioRecognition.jsx';
 import { focusQuestGame } from '../experience/focus.js';
+import { useDesktopFullscreen } from '../experience/fullscreen.js';
 import { initialExperience, experienceReducer, experienceState } from '../experience/state.js';
 import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint } from '../experience/questDiagnostics.js';
 import { GAME_HEADER_COPY as copy, PROFESSIONAL_TITLE } from './gameHeaderCopy.js';
@@ -105,6 +106,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const focusAnimation = useRef(false);
   const { state: routeState, hash } = useLocation();
   const navigate = useNavigate();
+  const { enter: enterFullscreen, exit: exitFullscreen } = useDesktopFullscreen();
   const [recovery] = useState(() => lightweight ? createMobileCinematicRecovery(window) : null);
   const [mobileProfile, setMobileProfile] = useState(() => recovery?.profile ?? 'balanced');
   const [recoveryNotice, setRecoveryNotice] = useState(() => (recovery?.interruptions ?? 0) > 0);
@@ -197,6 +199,14 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
       });
     });
   }, [recovery]);
+  const playGame = () => {
+    enterFullscreen();
+    enterGame();
+  };
+  const enterFromCinematic = event => {
+    if (event) playGame();
+    else enterGame();
+  };
   useEffect(() => {
     if (routeState?.enterQuest) enterGame();
     else if (hash === '#quest-section' || hash === '#story-transcript') {
@@ -210,13 +220,14 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('return-to-cinematic');
     // Keep the existing Phaser session mounted while returning to the opening.
     pendingJourney.current = false;
+    exitFullscreen();
     recovery?.replay();
     dispatch({ type: 'REPLAY' });
     engine.current?.replay();
     document.getElementById(openingId)?.scrollIntoView({ block: 'start', behavior: 'instant' });
     const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax') ?? stage.current;
     target?.focus({ preventScroll: true });
-  }, [lightweight, openingId, recovery]);
+  }, [exitFullscreen, lightweight, openingId, recovery]);
   const showPortfolio = useCallback(() => {
     recovery?.exit();
     const profile = document.getElementById('cinematic-intro');
@@ -265,7 +276,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     dispatch({ type: 'FINALE' });
   }, [recovery]);
   return <div className={lightweight ? 'cinematic-home mobile-portfolio' : 'cinematic-home'} data-experience={experienceState(state)}>
-    <SiteHeader onReplay={replay} replayHref={`#${openingId}`} onPlay={enterGame} preserveQuest={questInProgress || state.phase === 'complete'}
+    <SiteHeader onReplay={replay} replayHref={`#${openingId}`} onPlay={playGame} preserveQuest={questInProgress || state.phase === 'complete'}
       progressRef={!lightweight || mobileAnimated ? chapterProgress : undefined} />
     <main>
       {lightweight ? (
@@ -320,7 +331,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
           <div ref={opening} className="portfolio-opening"><OpeningCopy onBegin={beginJourney} /></div>
           <div ref={stage} className="portfolio-stage" tabIndex={-1}>
             <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-              <ParallaxExperience integrated progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterGame} onViewResume={viewResume} onReadFullStory={readFullStory} />
+              <ParallaxExperience integrated progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterFromCinematic} onViewResume={viewResume} onReadFullStory={readFullStory} />
             </Suspense>
           </div>
         </section>
@@ -333,7 +344,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
             <h2>{GAME_INVITATION.heading}</h2>
             <p>{GAME_INVITATION.description}</p>
             <div className="portfolio-actions">
-              <button type="button" onClick={enterGame}>{GAME_INVITATION.action} <ArrowRight size={17} aria-hidden="true" /></button>
+              <button type="button" onClick={playGame}>{GAME_INVITATION.action} <ArrowRight size={17} aria-hidden="true" /></button>
             </div>
           </div>}
           onReplayIntro={replay} returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
