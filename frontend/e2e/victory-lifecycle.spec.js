@@ -41,6 +41,13 @@ for (const replayFullscreen of [true, false]) {
 
     await expect(overlay).toBeVisible();
     await expect(shell).toHaveAttribute('data-game-fullscreen', 'true');
+    expect(await overlay.evaluate(screen => screen.scrollTop)).toBe(0);
+    const registration = overlay.getByRole('button', { name: 'Claim Your Place in History' });
+    await expect(registration).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.activeElement.tagName)).not.toBe('INPUT');
+    await registration.tap();
+    await expect(overlay.getByRole('heading', { name: 'Claim Your Place in History' })).toBeFocused();
+    await expect(overlay.getByLabel('Display name')).toBeInViewport();
     await page.waitForFunction(() => {
       const game = window.__testGame;
       return !game.loop.running && !game.input.enabled && !game.input.keyboard.enabled;
