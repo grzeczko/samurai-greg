@@ -81,14 +81,20 @@ async function parseJsonResponse(response) {
   return payload;
 }
 
-export async function fetchHighScores() {
+export async function fetchHighScores(signal) {
   const response = await fetch(HIGH_SCORES_ENDPOINT, {
+    cache: 'no-store',
+    signal,
     headers: {
       Accept: 'application/json',
     },
   });
 
-  return parseJsonResponse(response);
+  const payload = await parseJsonResponse(response);
+  if (!Array.isArray(payload.scores)) {
+    throw new Error('The Hall of Fame rankings are unavailable.');
+  }
+  return payload;
 }
 
 export async function fetchChronicle(page, signal) {
@@ -96,7 +102,7 @@ export async function fetchChronicle(page, signal) {
   url.searchParams.set('view', 'chronicle');
   url.searchParams.set('page', page);
 
-  const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+  const response = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' }, signal });
   const payload = await parseJsonResponse(response);
 
   if (!Array.isArray(payload.scores) || (page === 1 && !payload.statistics)) {

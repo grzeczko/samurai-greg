@@ -14,7 +14,8 @@ export default function HighScoresTable({ scores = [], compact = false, recorded
       <ol className="high-scores-table__body" aria-label="Samurai Greg Hall of Fame top times">
         {scores.map(score => (
           <li
-            key={score.id ?? score.rank}
+            key={score.id == null ? `slot-${score.rank}` : `run-${score.id}`}
+            data-run-id={score.id}
             className={[
               'high-scores-table__row',
               score.is_placeholder && 'high-scores-table__row--placeholder',

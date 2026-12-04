@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BookOpen, BriefcaseBusiness, ChevronDown, Code2, Download, ExternalLink, FileText,
+  BookOpen, BriefcaseBusiness, ChevronDown, Code2, Download, ExternalLink, FileText, RefreshCw,
   GraduationCap, Mail, Play, RotateCcw, Timer, Trophy,
 } from 'lucide-react';
 import { RESUME_FILES } from '../data/resumeFiles.js';
@@ -99,12 +99,13 @@ function VictoryHero({ codicesCollected, totalCodices, completionTime, rank, rec
   );
 }
 
-function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRecordRun, showForm, headingRef, formRef }) {
+function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRecordRun, onRefreshRankings, showForm, headingRef, formRef }) {
   const [playerName, setPlayerName] = useState('');
   const [location, setLocation] = useState('');
   const privacyId = useId();
   const success = useRef(null);
-  const showLeaderboard = record.accepted || (leaderboard.checked && leaderboard.qualified === false);
+  const showLeaderboard = !leaderboard.loading && !leaderboard.error
+    && (record.accepted || (leaderboard.checked && leaderboard.qualified === false));
 
   useEffect(() => {
     if (record.accepted) success.current?.focus();
@@ -118,7 +119,7 @@ function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRe
       </div>
       <div role="status" className="victory-status">
         {unranked && <p>Diagnostic runs are unranked.</p>}
-        {leaderboard.loading && <p>Checking the Samurai Greg Hall of Fame…</p>}
+        {leaderboard.loading && <p>{record.accepted ? 'Refreshing the Hall of Fame rankings…' : 'Checking the Samurai Greg Hall of Fame…'}</p>}
         {leaderboard.checked && leaderboard.qualified === false &&
           <p>Your time fell outside the qualifying ranks. The quest is complete.</p>}
       </div>
@@ -159,6 +160,11 @@ function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRe
           <p>{record.message || 'Your legend has been recorded.'}</p>
           <p>Rank #{record.rank} · {record.score?.completion_time_display || completionTime}</p>
         </div>
+      )}
+      {record.accepted && onRefreshRankings && (
+        <button type="button" className="victory-button" onClick={onRefreshRankings}>
+          <RefreshCw aria-hidden="true" /> Refresh Rankings
+        </button>
       )}
       {showLeaderboard && <HighScoresTable scores={leaderboard.scores} compact recordedScore={record.score} />}
     </section>
@@ -263,6 +269,7 @@ export function CompletionScreen({
   unranked,
   completionVerified,
   onRecordRun,
+  onRefreshRankings,
   onPlayAgain,
   onRevealComplete,
 }) {
@@ -351,7 +358,7 @@ export function CompletionScreen({
       <div className="victory-body">
         <div className="victory-content">
           <VictoryHallOfFame completionTime={completionTime} leaderboard={leaderboardState} record={recordState}
-            unranked={unranked} onRecordRun={onRecordRun} showForm={showForm}
+            unranked={unranked} onRecordRun={onRecordRun} onRefreshRankings={onRefreshRankings} showForm={showForm}
             headingRef={registrationHeading} formRef={registration} />
           <Codices collected={collectedPowerups} />
         </div>
