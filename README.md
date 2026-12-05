@@ -4,19 +4,27 @@
 
 [![Samurai Greg in the fullscreen platformer with the keyboard controls toolbar](docs/screenshots/desktop-fullscreen-gameplay.webp)](https://rzeczko.com)
 
-Samurai Greg turns a professional résumé into a seven-chapter cinematic adventure and a playable samurai platformer. The story follows Gregory’s path from Connecticut through New York City to Nashville. The game turns that career into environments to explore and 18 collectible Codices to read.
+Samurai Greg is an interactive cinematic parallax adventure and a playable résumé. Seven illustrated chapters follow Gregory’s path from Connecticut through New York City to Nashville. A Phaser platformer turns that same career into levels to explore and 18 collectible Codices to read.
 
 [**Explore the live experience**](https://rzeczko.com) · [Read the professional résumé](https://rzeczko.com/resume) · [View the Hall of Fame](https://rzeczko.com/hall-of-fame)
 
 ## The experience
 
-**Read the story.** Move through layered, illustrated environments by scrolling, swiping or choosing a chapter. Open any chapter’s folio to read the full text. The Golden Résumé reveal and Draw Your Sword sequence lead into the game.
+### The Cinematic Parallax Journey
+
+Scroll, swipe or use the chapter rail to move through seven illustrated chapters. The custom parallax engine moves and scales foreground, middle-ground and background layers at different rates as the camera pushes in and pulls back. WebGL composites layered artwork and renders effects such as drifting mist and Greg’s animated cape where supported.
+
+Enable audio to hear the soundtrack crossfade as the story moves between cues. **Read the Chapter** opens a folio with the complete chapter text. Phones and tablets use a lighter DOM rendering path with reduced-size artwork. Reduced-motion settings and a readable story transcript offer other ways to follow the narrative.
+
+Chapter VI reveals the Golden Résumé. In Chapter VII, **Draw Your Sword** starts a timed katana animation with synchronized sound. **Begin the Quest** then hands the experience over to the Phaser game.
+
+### The Playable Résumé
 
 **Play the résumé.** Jump, dash and fight through career-themed environments. Recover Codices covering education, technologies, work and achievements. Defeat the Demon Samurai and enter the Golden Gate to reclaim the Golden Résumé.
 
 **Finish the quest.** The victory folio shows the recovered Codices and completion time. Eligible players can record a time in the Hall of Fame. The folio also offers résumé downloads, sharing and replay.
 
-**Play on desktop or mobile.** Desktop has a keyboard guide, a Controls overlay and a fullscreen toggle. Phones use lighter cinematic artwork and landscape gameplay with touch controls. Reduced-motion settings and a readable story transcript make the narrative accessible through another path.
+**Play on desktop or mobile.** Desktop has a keyboard guide, a Controls overlay and a fullscreen toggle. Phones use landscape gameplay with touch controls.
 
 ## Selected screenshots
 
@@ -33,7 +41,7 @@ Samurai Greg turns a professional résumé into a seven-chapter cinematic advent
 | Layer | Locked versions |
 | --- | --- |
 | Portfolio and UI | React 19.2.6, React Router 7.15.1, Tailwind CSS 4.3.0 |
-| Cinematic | JavaScript, Canvas, WebGL and a mobile DOM renderer |
+| Cinematic | Custom JavaScript parallax rendering engine with Canvas, WebGL and a mobile DOM renderer |
 | Game | Phaser 4.1.0 |
 | API | Laravel 13.11.1 on PHP, with SQLite for local setup |
 | Build and tests | Vite 8.0.13, Vitest 4.1.12, Playwright 1.58.2 |
