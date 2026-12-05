@@ -17,6 +17,8 @@ Gregory W. Rzeczko · Principal Software Architect & Engineer
 
 *Architect by discipline. Engineer by craft. Creator by nature.*
 
+[![Samurai Greg looks across misty mountains beside the homepage title](docs/screenshots/cinematic-hero.webp)](https://rzeczko.com)
+
 </div>
 
 ## Project overview
@@ -27,15 +29,19 @@ The professional résumé is also available directly, with PDF and DOCX download
 
 [**Explore the live experience**](https://rzeczko.com) · [Read the professional résumé](https://rzeczko.com/resume) · [View the Hall of Fame](https://rzeczko.com/hall-of-fame)
 
-[![Samurai Greg in the fullscreen platformer with the keyboard controls toolbar](docs/screenshots/desktop-fullscreen-gameplay.webp)](https://rzeczko.com)
-
 ## The Cinematic Parallax Journey
 
 Scroll, swipe or use the chapter rail to advance through seven illustrated chapters. The custom engine gives foreground, middle-ground and background layers separate depth values. Those values drive each layer’s movement and scale as the camera pushes in, pulls back or reframes a subject. On supported desktop browsers, WebGL composites artwork and renders effects such as procedural mist and Greg’s animated cape. DOM and Canvas renderers support other parts of the scene and provide fallbacks.
 
 Chapter navigation coordinates the camera, artwork and chapter copy when readers move forward, reverse or jump ahead. **Read the Chapter** opens the full text in a folio. The Golden Résumé reveal in Chapter VI leads to **Draw Your Sword** in Chapter VII, where a timed katana animation and synchronized sound introduce **Begin the Quest** and the handoff to Phaser.
 
-[Explore the cinematic journey](https://rzeczko.com) · [Screenshot gallery](docs/screenshots/README.md#cinematic-parallax-journey)
+| Early journey | Later chapters and finale |
+| --- | --- |
+| [![Chapter I frames Samurai Greg above a waterfall in a mountain valley](docs/screenshots/chapter-01.webp)](docs/screenshots/chapter-01.webp) | [![A dark figure looms over the storm-darkened skyline behind Samurai Greg](docs/screenshots/chapter-04.webp)](docs/screenshots/chapter-04.webp) |
+| **I · The Beginning** | **IV · Darkness Falls** |
+| [![The New York skyline emerges beyond the waterfall behind Samurai Greg](docs/screenshots/chapter-02.webp)](docs/screenshots/chapter-02.webp) | [![Samurai Greg stands before the temple with the Draw Your Sword button visible](docs/screenshots/chapter-07.webp)](docs/screenshots/chapter-07.webp) |
+| **II · The Journey** | **VII · Enter the Game** |
+| [Browse the complete seven-chapter screenshot gallery](docs/screenshots/README.md#cinematic-parallax-journey) | [![Samurai Greg turns with the katana extended against the illuminated temple](docs/screenshots/draw-your-sword.webp)](docs/screenshots/draw-your-sword.webp) **Draw Your Sword** |
 
 ## The Playable Quest
 
@@ -52,6 +58,8 @@ Each recovered Codex pauses gameplay and opens a readable résumé entry. Recove
 ## Screenshots and visual showcase
 
 The gallery shows the quest briefing, desktop and mobile gameplay, the Codex reader, the boss encounter, and the portfolio and ranking interfaces.
+
+[![Samurai Greg in the fullscreen platformer with the keyboard controls toolbar](docs/screenshots/desktop-fullscreen-gameplay.webp)](https://rzeczko.com)
 
 | Gameplay | Portfolio and results |
 | --- | --- |
