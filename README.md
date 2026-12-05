@@ -1,32 +1,38 @@
 # Samurai Greg and the Quest for the Golden Résumé
 
-## Gregory W. Rzeczko — Principal Software Architect & Engineer
+Gregory W. Rzeczko · Principal Software Architect & Engineer
 
-[![Samurai Greg in the fullscreen platformer with the keyboard controls toolbar](docs/screenshots/desktop-fullscreen-gameplay.webp)](https://rzeczko.com)
+## Project overview
 
-Samurai Greg is an interactive cinematic parallax adventure and a playable résumé. Seven illustrated chapters follow Gregory’s path from Connecticut through New York City to Nashville. A Phaser platformer turns that same career into levels to explore and 18 collectible Codices to read.
+Samurai Greg is an interactive cinematic parallax adventure and a playable résumé. The seven-chapter story traces Gregory’s career from Connecticut through New York City to Nashville. A Phaser platformer turns that same career into a quest, with 18 collectible Codices about his education, work and technical experience.
+
+The professional résumé is also available directly, with PDF and DOCX downloads. The story and the game give visitors two ways to explore the work at their own pace.
 
 [**Explore the live experience**](https://rzeczko.com) · [Read the professional résumé](https://rzeczko.com/resume) · [View the Hall of Fame](https://rzeczko.com/hall-of-fame)
 
-## The experience
+[![Samurai Greg in the fullscreen platformer with the keyboard controls toolbar](docs/screenshots/desktop-fullscreen-gameplay.webp)](https://rzeczko.com)
 
-### The Cinematic Parallax Journey
+## The Cinematic Parallax Journey
 
-Scroll, swipe or use the chapter rail to move through seven illustrated chapters. The custom parallax engine moves and scales foreground, middle-ground and background layers at different rates as the camera pushes in and pulls back. WebGL composites layered artwork and renders effects such as drifting mist and Greg’s animated cape where supported.
+Scroll, swipe or use the chapter rail to advance through seven illustrated chapters. The custom engine gives foreground, middle-ground and background layers separate depth values. Those values drive each layer’s movement and scale as the camera pushes in, pulls back or reframes a subject. On supported desktop browsers, WebGL composites artwork and renders effects such as procedural mist and Greg’s animated cape. DOM and Canvas renderers support other parts of the scene and provide fallbacks.
 
-Enable audio to hear the soundtrack crossfade as the story moves between cues. **Read the Chapter** opens a folio with the complete chapter text. Phones and tablets use a lighter DOM rendering path with reduced-size artwork. Reduced-motion settings and a readable story transcript offer other ways to follow the narrative.
+Chapter navigation coordinates the camera, artwork and chapter copy when readers move forward, reverse or jump ahead. **Read the Chapter** opens the full text in a folio. The Golden Résumé reveal in Chapter VI leads to **Draw Your Sword** in Chapter VII, where a timed katana animation and synchronized sound introduce **Begin the Quest** and the handoff to Phaser.
 
-Chapter VI reveals the Golden Résumé. In Chapter VII, **Draw Your Sword** starts a timed katana animation with synchronized sound. **Begin the Quest** then hands the experience over to the Phaser game.
+## The Playable Quest
 
-### The Playable Résumé
+The quest briefing introduces a side-scrolling platformer built with Phaser Arcade Physics. Run across platforms, slide and jump from walls, dash over gaps, and choose between melee attacks, shuriken and defense. Enemies and the Demon Samurai boss test those mechanics as the level progresses.
 
-**Play the résumé.** Jump, dash and fight through career-themed environments. Recover Codices covering education, technologies, work and achievements. Defeat the Demon Samurai and enter the Golden Gate to reclaim the Golden Résumé.
+Each recovered Codex pauses gameplay and opens a readable résumé entry. Recover all 18 to unlock the boss encounter, defeat the Demon Samurai and enter the Golden Gate. The victory folio brings the Codices back together with the completion time, résumé downloads and replay. Eligible players can record a ranked result from the same screen.
 
-**Finish the quest.** The victory folio shows the recovered Codices and completion time. Eligible players can record a time in the Hall of Fame. The folio also offers résumé downloads, sharing and replay.
+## Key features
 
-**Play on desktop or mobile.** Desktop has a keyboard guide, a Controls overlay and a fullscreen toggle. Phones use landscape gameplay with touch controls.
+- **Career content in three forms.** Chapter folios tell the story, Codices surface individual milestones, and the professional résumé gives hiring teams a direct route to the details.
+- **Flexible entry and sharing.** Start with the story or use **Play Game** in the site navigation. Share the interactive experience, the résumé or, when eligible, a completed quest achievement.
+- **A complete portfolio alongside the quest.** The site includes press coverage, a contact form and a standalone Hall of Fame.
 
-## Selected screenshots
+## Screenshots and visual showcase
+
+The gallery shows the quest briefing, desktop and mobile gameplay, the Codex reader, the boss encounter, and the portfolio and ranking interfaces.
 
 | Gameplay | Portfolio and results |
 | --- | --- |
@@ -36,7 +42,7 @@ Chapter VI reveals the Golden Résumé. In Chapter VII, **Draw Your Sword** star
 
 [Browse the screenshot gallery](docs/screenshots/README.md) · [Read about all seven cinematic chapters](docs/cinematic-experience.md)
 
-## Technology and architecture
+## Technology stack
 
 | Layer | Locked versions |
 | --- | --- |
@@ -45,6 +51,10 @@ Chapter VI reveals the Golden Résumé. In Chapter VII, **Draw Your Sword** star
 | Game | Phaser 4.1.0 |
 | API | Laravel 13.11.1 on PHP, with SQLite for local setup |
 | Build and tests | Vite 8.0.13, Vitest 4.1.12, Playwright 1.58.2 |
+
+## System architecture
+
+React and React Router own the portfolio routes, shared interface and transitions between experiences. `frontend/src/parallax/` contains the cinematic renderer and soundtrack controller. `frontend/src/game/` contains the Phaser scenes, physics, input and run state. Laravel serves the contact and ranking APIs from `backend/`.
 
 ```mermaid
 flowchart LR
@@ -58,11 +68,63 @@ flowchart LR
     api --> mail["Contact mail"]
 ```
 
-React manages the cinematic-to-game handoff and the interface around Phaser. Laravel validates ranked runs, serves public standings and delivers contact mail. The frontend build emits page-specific HTML for sharing, indexing and reading without JavaScript. [Architecture guide](docs/architecture.md)
+The cinematic engine reports progress and quest entry to React. Phaser sends events for the briefing, Codices, pause and victory so React can present those interfaces around the game canvas. The browser reports ranked-run events through the API, and Laravel decides whether the resulting submission qualifies. [Architecture guide](docs/architecture.md)
 
-## Run locally
+## Engineering highlights
 
-The current public checkout includes the inputs used by the frontend build. Use Node.js 22.13 or newer in the Node 22 line. From the repository root:
+- **Explicit lifecycle ownership.** The game loads on demand. Entering the quest pauses cinematic work and audio. The game lifecycle coordinates input, rendering and audio across overlays and visibility changes, and destroys the Phaser instance when its owner unmounts.
+- **Bounded mobile artwork loading.** The renderer prepares artwork around the active chapter and releases image references as layers leave use. Mobile profiles scale artwork, cap canvas size and budget draw cadence for idle scenes and transitions.
+- **Rendering recovery.** The cinematic has fallbacks for unavailable WebGL. When a lost WebGL context returns, the engine recreates graphics resources instead of continuing with invalid textures and shaders.
+
+## Desktop and mobile experience
+
+Desktop players can switch between inline and fullscreen views while keeping the current game instance. The game uses a viewport-filling layout when native fullscreen is unavailable. The keyboard guide and Controls overlay expose the same bindings, and the overlay suspends gameplay input while open.
+
+Phones and tablets use a lighter DOM cinematic renderer. On phones, gameplay uses landscape orientation and a touch layout for movement, combat and pause. Active gameplay limits page gestures, while Codex and victory panels retain their own scrolling. The victory layout adapts its registration panel and actions to the available space and device safe areas.
+
+## Keyboard controls
+
+| Action | Keys |
+| --- | --- |
+| Move left | `A` or `←` |
+| Move right | `D` or `→` |
+| Jump | `Space`, `W` or `↑` |
+| Dash | `Shift` or `K` |
+| Attack | `X` or `J` |
+| Throw shuriken | `C` or `L`, five per life |
+| Defend | `S` or `↓` |
+| Start from the title screen or continue after a Codex | `Enter` or `Space` |
+| Pause | `P` |
+| Close Controls, exit fullscreen or pause inline play | `Esc`, depending on focus and mode |
+
+## Audio and atmosphere
+
+Visitors can enable the cinematic soundtrack, which crossfades as the story moves between cues. The sword draw, strike and Golden Résumé reveal have their own synchronized audio cues. Phaser handles gameplay audio, with music and effects for the title, level, boss encounter and post-boss transition. Audio activation follows browser playback rules so visitors can retry playback after a blocked start.
+
+## Hall of Fame and backend engineering
+
+A ranked attempt opens a server-side session. Laravel checks session credentials, progression and completion before accepting a result. It verifies that submitted run details match the session and checks the submitted time against the recorded elapsed time. A database transaction records a qualifying score and consumes the session, so retrying a completed submission can return the existing result. Public rankings order verified results by completion time and use stable tie-breakers.
+
+The victory interface shows the Codex count, completion time and rank when available. Eligible players can submit a display name and optional location. The API stores sessions and results separately and rate-limits its endpoints. The contact endpoint validates messages, applies spam protections and sends accepted submissions through Laravel mail.
+
+## SEO, performance and accessibility
+
+Vite generates route-specific HTML with canonical URLs, social metadata and JSON-LD where applicable. The initial HTML includes a readable story transcript and résumé content before JavaScript runs. Separate cinematic and game chunks keep Phaser out of the initial portfolio bundle, and responsive WebP assets and font subsets limit what the browser needs to load.
+
+The story supports keyboard chapter navigation and reduced-motion preferences. Chapter folios manage focus when opened and closed. Targeted regressions exercise fullscreen fallback, orientation changes and blocked audio playback.
+
+## Testing and quality assurance
+
+- **Vitest** covers navigation, audio, artwork loading, rendering profiles and game lifecycle logic.
+- **Laravel tests** exercise contact validation and ranked-run API behavior with an isolated test database.
+- **Playwright** covers chapter navigation, game handoff, controls, Codices, boss progression, victory and registration. The configuration includes Chromium, Firefox, WebKit and emulated phones.
+- **Production build checks** verify canonical artwork, the lazy game chunk and the exclusion of development instrumentation.
+
+Use `npm test` and `npm run test:e2e` in `frontend/`, and `php artisan test` in `backend/`. [Testing guide](docs/testing.md)
+
+## Local development
+
+Use Node.js 22.13 or later in the Node 22 line. The current public checkout includes the required frontend inputs. From the repository root:
 
 ```sh
 cd frontend
@@ -73,9 +135,7 @@ VITE_PARALLAX_INTRO=true npm run dev -- --host 127.0.0.1
 
 Open `http://127.0.0.1:5173`. The cinematic and core game work on their own. For the API, follow the [Laravel setup](docs/local-development.md#laravel-api) with PHP 8.4+, Composer and local SQLite.
 
-Run frontend unit tests with `npm test`, browser regressions with `npm run test:e2e`, and Laravel tests with `php artisan test` in `backend/`. [Testing guide](docs/testing.md)
-
-## Press & Recognition
+## Press and recognition
 
 Phaser News featured the project on July 17, 2026, covering how the platformer turns career milestones into a playable résumé. [Read the Phaser News feature](https://www.phaser.io/news/2026/07/samurai-greg-phaser-resume-game)
 
@@ -83,6 +143,8 @@ Phaser News featured the project on July 17, 2026, covering how the platformer t
 
 Concept, engineering, design direction, résumé content and world-building by Gregory W. Rzeczko. Third-party art and fonts carry their own terms. See [Credits and third-party notices](THIRD_PARTY_NOTICES.md).
 
-## Documentation
+## Detailed documentation
 
 [Documentation index](docs/README.md) · [Gameplay controls](docs/gameplay.md#keyboard-controls) · [Mobile experience](docs/mobile-experience.md) · [Security reporting](SECURITY.md)
+
+[Audio system](docs/audio-system.md) · [Hall of Fame and contact](docs/hall-of-fame.md) · [SEO and performance](docs/seo-and-performance.md)
