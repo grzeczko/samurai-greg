@@ -18,6 +18,8 @@ Scroll, swipe or use the chapter rail to advance through seven illustrated chapt
 
 Chapter navigation coordinates the camera, artwork and chapter copy when readers move forward, reverse or jump ahead. **Read the Chapter** opens the full text in a folio. The Golden Résumé reveal in Chapter VI leads to **Draw Your Sword** in Chapter VII, where a timed katana animation and synchronized sound introduce **Begin the Quest** and the handoff to Phaser.
 
+[Explore the cinematic journey](https://rzeczko.com) · [Screenshot gallery](docs/screenshots/README.md#cinematic-parallax-journey)
+
 ## The Playable Quest
 
 The quest briefing introduces a side-scrolling platformer built with Phaser Arcade Physics. Run across platforms, slide and jump from walls, dash over gaps, and choose between melee attacks, shuriken and defense. Enemies and the Demon Samurai boss test those mechanics as the level progresses.
