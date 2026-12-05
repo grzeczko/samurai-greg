@@ -1,6 +1,23 @@
+<div align="center">
+
 # Samurai Greg and the Quest for the Golden Résumé
 
 Gregory W. Rzeczko · Principal Software Architect & Engineer
+
+[![Phaser 4](https://img.shields.io/badge/Phaser%204-6738A9?style=for-the-badge&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8%2F9hAAABJUlEQVR42qWTMUsDMRiGn0g7Xoe43B9wFwWHghTs4GAFoejNFly0cFtrwcnl1K3grVbcbFdv6GCX7t36H5zOzU0%2Bh15Tj8u1aF%2FIkuR9ku9NPiUirK1Aawm0%2FhepEGgt15ebUHHBm0onjpVZ7fXT0PMzZT1dHGc2brYWN%2Bn1xf%2BS1MgAM4AEUirXjWmuPMhGJ47TxO6Htdbu68CeAcDx9m569ntm8L1T1PNgZZBiU6vdEFsOpXJdAFOGSgBW8igKGY4nqbnD%2FR0Ojq5QSgEoBUir3bBuWqZRFFKtNbPPKI4jgdaySu9vjwJIAQDfhYrLnTeFYpG9l1tGUbj0BtVac1FC8h%2F4vDgxJeRpOJ7wcP80z49MBnnmX0ZjNoA%2F9E6mF9S67fwDmarherAKmEQAAAAASUVORK5CYII%3D)](https://www.phaser.io/phaser4)
+[![React 19](https://img.shields.io/badge/React%2019-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![Laravel 13](https://img.shields.io/badge/Laravel%2013-A6221B?style=for-the-badge&logo=laravel&logoColor=FFFFFF)](https://laravel.com/docs/13.x)
+[![WebGL](https://img.shields.io/badge/WebGL-811D1B?style=for-the-badge&logo=webgl&logoColor=FFFFFF)](https://www.khronos.org/webgl/)
+[![JavaScript](https://img.shields.io/badge/JavaScript-2B2710?style=for-the-badge&logo=javascript&logoColor=F7DF1E)](https://tc39.es/ecma262/)
+
+[![Vite 8](https://img.shields.io/badge/Vite%208-5736BA?style=for-the-badge&logo=vite&logoColor=FFE361)](https://vite.dev/)
+[![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS%204-0D6573?style=for-the-badge&logo=tailwindcss&logoColor=A5F3FC)](https://tailwindcss.com/)
+[![PHP 8.4+](https://img.shields.io/badge/PHP%208.4%2B-515E92?style=for-the-badge&logo=php&logoColor=FFFFFF)](https://www.php.net/)
+[![Playwright](https://img.shields.io/badge/Playwright-235744?style=for-the-badge&logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAC%2F0lEQVR42q1UTWhcZRQ9373fe%2BNMJ5MmTTB2TJo2rVHTqY2CBRGn6qbYglb7RdBNgzt3LpRm9RgpoujGnWRRurIyUwpVdJukoggmRgkOxsbWUQltSOq8%2FLy8efP9uAgJEaUq9azuD5xzF%2Fcc4H8C33ZbBuNBCEzA3YmI%2BBPh9v7foqwUE4B73%2Bof7nmv77HNeTEoSlVWjACEALRVb6oEQUBHx8cJAMYBlCYmNI4917fvqatzzXS0RobfQGvzXG24Fv%2Fz%2Bdvgjqv8md3z735YuDnktLackp5t2Fn25aVcPjthnPsFoMT3KW%2FXsfSd%2Bvp7if3HUuMF8cEeDzLWLga5%2B0KbDOayumUZTXQgw4luwJHr93f6I%2BzLEUTGOuGalJUp3UjeBjAi0dpjl9xvTz%2Fie90rElg0GpExmE5HlgzPp6fyFY%2FcibVCrY8cLBhStIBcBM%2BuGweBbwCAMDXaXDDi89DY5Iu15Oxcw543BB1K7ZhtZ3hktpjkl2KpU4Iz7Mx0Zsx%2B1j5HsRQm1gZWTG0QAZjU8tMVJ%2FwCm%2BGD0p22JGQDYDIiJWX64aTvVsHuiqxkz%2BLA6jJ2mCtY2GGcdNMzpyavIwBJBwihWy4%2FEf3%2B64lsqnsxafx8oe6N1pr%2BmymK2fv27ioL3e7123tYELucedY%2BXgd5ErZOowBc8WiReUApvvjJRw3qHag9lOYX26BnB7SjejY6NNkVwcutX%2FPnO19PfZW%2FbK%2F5oaVmD3WZu8yqvbrcsfhqeD40tb01x5Vq1Sml%2BOLHl6rx7gNhh6TTvS2pw2KVaKwjFDqtu3VX%2FaT3TNhJB1d3inazX5CQTpsXfjz%2Bw09qQHG1UrVbfxQEAZVKJYsnn9%2FzWrb5wHKYyXzZu3AuOjzfSq0WbXvbIJigl6yzsXl55qWpC6qsuDJUMX95yLJSPFTZWADA4OArhxq9N0pu38oRrwsCoBm3KM7OvDN2ZTvJ3yJAQGWlWCm1lQyP4v3c%2FTiza5si%2Fzf3BgFtmnLDOxAIArrTSLltjPwBdt5VcF4pv0wAAAAASUVORK5CYII%3D)](https://playwright.dev/)
+
+*Architect by discipline. Engineer by craft. Creator by nature.*
+
+</div>
 
 ## Project overview
 
