@@ -46,8 +46,10 @@ function SiteLayout() {
   useEffect(() => {
     if (pathname !== '/') exit();
   }, [pathname, exit]);
-  const showPreferences = pathname !== '/privacy' && !(pathname === '/' && lightweightHome);
-  return <><SeoRouteEffects /><Outlet />{showPreferences && <AnalyticsPreferences />}</>;
+  const privacyPage = /^\/privacy\/?$/i.test(pathname);
+  return <><SeoRouteEffects /><Outlet />
+    {!privacyPage && <AnalyticsPreferences compact={pathname === '/' && lightweightHome} />}
+  </>;
 }
 
 const router = createBrowserRouter([{

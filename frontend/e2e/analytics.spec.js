@@ -1,5 +1,5 @@
 import { env } from 'node:process';
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 import { interceptAnalytics } from './helpers/analytics.js';
 import { mockGameApi, observeExperiences } from './helpers/experience.js';
 
@@ -240,13 +240,6 @@ test('game entry, actual start, death and fullscreen preserve the active attempt
   await mockGameApi(page);
   await observeExperiences(page);
   await page.goto('/');
-  if (isMobile) {
-    const flow = page.locator('.analytics-preferences[data-analytics-in-flow]');
-    await expect(flow).toHaveCSS('position', 'static');
-    const opening = await page.locator('.portfolio-opening').boundingBox();
-    const panel = await flow.boundingBox();
-    expect(panel.y).toBeGreaterThanOrEqual(opening.y + opening.height);
-  }
   await accept(page).click();
   await primary(page).getByRole('button', { name: 'Play Game', exact: true }).click();
   await expect.poll(() => tracking.events('game_enter').length).toBe(1);
@@ -279,4 +272,158 @@ test('game entry, actual start, death and fullscreen preserve the active attempt
     expect(tracking.events('game_exit')[0]).toMatchObject({ progression_stage: 'exploration', codices_collected: 0 });
     await expect.poll(() => tracking.events('page_view').map(event => event.page_path)).toEqual(['/', '/resume']);
   }
+});
+
+
+const preferences = page => page.getByRole('button', { name: 'Analytics preferences', exact: true });
+const floatingConsent = page => page.locator('.analytics-preferences');
+
+async function touchTarget(locator) {
+  await expect(locator).toBeVisible();
+  const result = await locator.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    return {
+      x, y, width: rect.width, height: rect.height,
+      inViewport: rect.left >= viewport.offsetLeft && rect.top >= viewport.offsetTop &&
+        rect.right <= viewport.offsetLeft + viewport.width && rect.bottom <= viewport.offsetTop + viewport.height,
+      unobstructed: element.contains(document.elementFromPoint(x, y)),
+    };
+  });
+  expect(result.inViewport).toBe(true);
+  expect(result.unobstructed).toBe(true);
+  expect(result.width).toBeGreaterThanOrEqual(44);
+  expect(result.height).toBeGreaterThanOrEqual(44);
+  return result;
+}
+
+const landscapes = {
+  'mobile-webkit': devices['iPhone 13 landscape'].viewport,
+  'mobile-chromium': devices['Pixel 7 landscape'].viewport,
+  'tablet-webkit': devices['iPad (gen 7) landscape'].viewport,
+};
+
+for (const orientation of ['portrait', 'landscape']) {
+  for (const choice of ['accept', 'reject']) {
+    test(`initial consent is in the ${orientation} viewport and ${choice} works on the first tap`, async ({ page, isMobile }, testInfo) => {
+      test.skip(!isMobile && orientation === 'portrait', 'Desktop exercises the short landscape viewport');
+      if (orientation === 'landscape') {
+        await page.setViewportSize(landscapes[testInfo.project.name] ?? { width: 1280, height: 720 });
+      }
+      const tracking = await interceptAnalytics(page);
+      await page.goto('/');
+      await expect(floatingConsent(page)).toHaveCount(1);
+      await expect(floatingConsent(page)).toHaveCSS('position', 'fixed');
+      const yes = await touchTarget(accept(page));
+      const no = await touchTarget(reject(page));
+      const privacy = floatingConsent(page).getByRole('link', { name: 'Privacy notice' });
+      await touchTarget(privacy);
+      expect(Math.abs(yes.width - no.width)).toBeLessThan(2);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      expect(tracking.tagRequests).toHaveLength(0);
+      expect(tracking.payloads).toHaveLength(0);
+      const primaryGame = primary(page).getByRole('button', { name: 'Play Game', exact: true });
+      await touchTarget(primaryGame);
+      const begin = page.locator('.portfolio-opening').getByRole('button', { name: 'Begin the Journey', exact: true });
+      if (await begin.isVisible()) await touchTarget(begin);
+
+      const { x, y } = choice === 'accept' ? yes : no;
+      if (isMobile) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await expect(preferences(page)).toBeVisible();
+      const saved = choice === 'accept' ? 'accepted' : 'rejected';
+      expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBe(saved);
+      if (choice === 'accept') {
+        await expect.poll(() => tracking.events('page_view').length).toBe(1);
+        expect(tracking.tagRequests).toHaveLength(1);
+      } else {
+        expect(tracking.tagRequests).toHaveLength(0);
+        expect(tracking.payloads).toHaveLength(0);
+      }
+      await page.reload();
+      await touchTarget(preferences(page));
+      await expect(accept(page)).toHaveCount(0);
+      await preferences(page).click();
+      await touchTarget(reject(page));
+      await floatingConsent(page).getByRole('link', { name: 'Privacy notice' }).click();
+      await expect(page).toHaveURL(/\/privacy$/);
+      await expect(floatingConsent(page)).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Analytics preferences' })).toHaveCount(1);
+      expect(tracking.external).toEqual([]);
+    });
+  }
+}
+
+for (const orientation of ['portrait', 'landscape']) {
+  test(`mobile chapter navigation keeps initial consent available in ${orientation} and yields to the finale`, async ({ page, isMobile }, testInfo) => {
+    test.skip(!isMobile, 'The compact strip and chapter dock share mobile viewport space');
+    if (orientation === 'landscape') await page.setViewportSize(landscapes[testInfo.project.name]);
+    const tracking = await interceptAnalytics(page);
+    await page.goto('/');
+    if (orientation === 'landscape') {
+      await page.locator('.portfolio-opening').getByRole('button', { name: 'Begin the Journey', exact: true }).tap();
+    }
+    await expect(page.locator('[data-sg=loader]')).toHaveClass('done', { timeout: 15000 });
+    if (orientation === 'landscape') {
+      await expect(page.locator('.chapter[data-chapter=I].reading')).toBeVisible();
+    }
+    const nav = page.getByRole('navigation', { name: 'Chapter navigation', exact: true });
+    const next = nav.getByRole('button', { name: 'Next chapter' });
+    if (orientation === 'portrait') {
+      const { x, y } = await touchTarget(next);
+      await page.touchscreen.tap(x, y);
+      await expect(page.locator('.chapter[data-chapter=I].reading')).toBeVisible();
+    }
+    await touchTarget(accept(page));
+    await touchTarget(reject(page));
+    await touchTarget(next);
+    const folio = page.locator('.chapter.reading').getByRole('button', { name: 'Read the Chapter' });
+    await touchTarget(folio);
+    await folio.tap();
+    const story = page.locator('dialog[data-sg=story-dialog]');
+    await expect(story).toBeVisible();
+    await expect(floatingConsent(page)).toBeHidden();
+    await story.getByRole('button', { name: /close/i }).tap();
+    await touchTarget(accept(page));
+    await page.getByRole('navigation', { name: 'Story chapters', exact: true })
+      .getByRole('button', { name: 'Enter the Game', exact: true }).tap();
+    await expect(floatingConsent(page)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Draw Your Sword', exact: true })).toBeVisible();
+    expect(tracking.tagRequests).toHaveLength(0);
+    expect(tracking.payloads).toHaveLength(0);
+  });
+}
+
+test('the undecided mobile consent prompt returns after leaving the game presentation', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Mobile inline controls own the viewport while in game');
+  const tracking = await interceptAnalytics(page);
+  await mockGameApi(page);
+  await page.goto('/');
+  await touchTarget(accept(page));
+  await primary(page).getByRole('button', { name: 'Play Game', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: /Rotate your device/ })).toBeVisible();
+  await expect(floatingConsent(page)).toBeHidden();
+  const options = page.getByRole('navigation', { name: 'Game options' });
+  await options.getByRole('button', { name: 'Replay Intro', exact: true }).tap();
+  await touchTarget(accept(page));
+  await touchTarget(reject(page));
+  await expect(floatingConsent(page)).toHaveCount(1);
+  expect(tracking.tagRequests).toHaveLength(0);
+});
+
+
+test('initial consent fits the static opening on a narrow phone', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile-webkit', 'Exercises a narrow reduced-motion iPhone viewport');
+  await interceptAnalytics(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('.mobile-opening:not(.mobile-opening--animated)')).toBeVisible();
+  await touchTarget(accept(page));
+  await touchTarget(reject(page));
+  await touchTarget(floatingConsent(page).getByRole('link', { name: 'Privacy notice' }));
+  expect(await page.evaluate(() => ({ viewport: innerWidth, width: document.documentElement.scrollWidth })))
+    .toEqual({ viewport: 320, width: 320 });
 });
