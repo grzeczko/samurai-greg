@@ -1918,6 +1918,13 @@ export function createParallaxEngine(root, options = {}) {
         if (q.y > vh + 30 || q.x < -40) Object.assign(q, newPetal(false));
         const sz = 13 * q.s;
         ctx.save();
+        if (!mobileArtwork && q.z > 0.85) {
+          // Bound the native blur to the rotated petal plus its filter bleed.
+          const margin = sz + 12 / Math.min(1, devicePixelRatio || 1);
+          ctx.beginPath();
+          ctx.rect(q.x - margin, q.y - margin, 2 * margin, 2 * margin);
+          ctx.clip();
+        }
         ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.scale(1, Math.max(0.15, Math.abs(Math.sin(q.flip))));
         ctx.globalAlpha = q.o * (1 - storm * 0.5) * petalAmt * (q.z > 0.85 ? 0.7 : 1);
         if (q.z > 0.85) ctx.filter = "blur(1.5px)";          // nearest petals are slightly out of focus
