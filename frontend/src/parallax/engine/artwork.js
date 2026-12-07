@@ -88,7 +88,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
       const twin = { ...item, output };
       twins.push(twin);
       if (item.entries) {
-        twin.presenter = output.getContext('bitmaprenderer');
+        twin.presenter = output.getContext('2d');
         if (!twin.presenter) throw Error('split bitmap presentation unavailable');
       } else {
         output.width = item.output.width; output.height = item.output.height;
@@ -158,7 +158,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
       const output = outputBefore(entries[0].rec.el);
       const run = { entries, output, anchor: entries[0].rec.el, set: entries[0].rec.set };
       runs.push(run);
-      run.presenter = output.getContext('bitmaprenderer');
+      run.presenter = output.getContext('2d');
       if (!run.presenter) throw Error('bitmap presentation unavailable');
       for (const e of entries) originals.push(...e.rec.inner.querySelectorAll('img'));
     }
@@ -370,7 +370,10 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
           drawCopy(x, 0);
           if (e.mirrored) { drawCopy(-x - width, 1); drawCopy(2 * sceneWidth - x - width, 1); }
         }
-        presenter.transferFromImageBitmap(canvas.transferToImageBitmap());
+        // Copy the complete native-resolution group in one composite operation.
+        // Its transparent edges must replace the previous contents on every frame.
+        presenter.globalCompositeOperation = 'copy';
+        presenter.drawImage(canvas, 0, 0);
         return true;
       };
       const waiting = runs.some(run => drawRun(run, split ? -1 : 0) === false) ||
