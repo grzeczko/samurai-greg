@@ -145,7 +145,7 @@ export const template = `<div data-sg="loader" role="status" aria-live="polite">
       <button data-sg="previous" type="button" aria-label="Previous chapter" aria-disabled="true">
         <span aria-hidden="true">‹</span><span class="chapter-nav-label" aria-hidden="true">Previous</span>
       </button>
-      <p data-sg="chapter-label" aria-live="polite" aria-atomic="true"></p>
+      <p data-sg="chapter-label" aria-live="polite" aria-atomic="true">Prologue</p>
       <button data-sg="next" type="button" aria-label="Next chapter">
         <span class="chapter-nav-label" aria-hidden="true">Next</span><span aria-hidden="true">›</span>
       </button>

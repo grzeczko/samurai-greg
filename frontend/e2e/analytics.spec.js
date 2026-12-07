@@ -248,6 +248,42 @@ test('contact tracks one confirmed conversion with an empty analytics PII surfac
   expect(JSON.stringify(tracking.payloads)).not.toMatch(/Private Test|leak@example\.test|private-recaptcha-test|honeypot-fixture/);
 });
 
+test('Prologue, restored positions and replay do not record chapter views', async ({ page, isMobile }) => {
+  const tracking = await interceptAnalytics(page);
+  await page.goto('/');
+  await accept(page).click();
+  await expect.poll(() => tracking.events('page_view').length).toBe(1);
+  const label = page.locator('[data-sg=chapter-label]');
+  const alignStage = async () => {
+    await page.locator('.sg-parallax').evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
+  };
+  const press = button => isMobile ? button.tap() : button.click();
+  const chapterViews = () => tracking.events('chapter_view').map(event => event.chapter_number);
+  await alignStage();
+  await expect(label).toHaveText('Prologue');
+  expect(chapterViews()).toEqual([]);
+
+  await press(page.getByRole('button', { name: 'Next chapter' }));
+  await expect.poll(chapterViews).toEqual([1]);
+  await press(page.getByRole('button', { name: 'Previous chapter' }));
+  await expect.poll(() => tracking.events('chapter_navigation').at(-1)?.to_chapter).toBe(0);
+  await expect(label).toHaveText('Prologue');
+  expect(chapterViews()).toEqual([1]);
+
+  await press(page.getByRole('button', { name: 'Next chapter' }));
+  await expect.poll(chapterViews).toEqual([1, 1]);
+  await page.reload();
+  await alignStage();
+  await expect(label).toHaveText('I · The Beginning');
+  await expect.poll(() => tracking.events('page_view').length).toBe(2);
+  await press(page.getByRole('link', { name: 'Samurai Greg, return to the beginning' }));
+  await alignStage();
+  await expect(label).toHaveText('Prologue');
+  await press(page.getByRole('button', { name: 'Next chapter' }));
+  await expect.poll(chapterViews).toEqual([1, 1, 1]);
+});
+
 test('cinematic events use settled chapters, deliberate folios and the sword sequence', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop chapter test uses keyboard focus and reduced motion');
   const tracking = await interceptAnalytics(page);

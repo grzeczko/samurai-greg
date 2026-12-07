@@ -45,6 +45,7 @@ export function createNavigation(root, config) {
   };
   const n = {
     current: 0, target: 0, stop: 0, chapter: 0, play: null, captureState: 'released',
+    get visibleChapter() { return n.current < config.chapters[0].a ? -1 : n.chapter; },
     get targetChapter() { return Math.max(0, n.stop - 1); },
     get transitioning() { return n.play !== null; },
     get chapterProgress() {
@@ -76,7 +77,7 @@ export function createNavigation(root, config) {
       if (n.target === to) return false;
       // A retarget starts at the last rendered position. Distant destinations
       // cut to their scene so skipped chapters never activate or request art.
-      const visibleStop = n.current < config.chapters[0].a ? 0 : n.chapter + 1;
+      const visibleStop = n.visibleChapter + 1;
       const cut = Math.abs(stop - visibleStop) > 1;
       n.play = { from: n.current, cut, start: performance.now(), blockedAt: null };
       n.target = to;

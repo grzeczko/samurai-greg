@@ -49,6 +49,7 @@ test('first-paint Play Game works with delayed assets and does not start the gam
   await expect(page.locator('.objective-screen')).toBeVisible();
   await exitFullscreenQuest(page);
   await page.getByRole('button', { name: 'Replay Intro' }).click();
+  await expect(page.locator('[data-sg=chapter-label]')).toHaveText('Prologue');
   await expect(portfolioHero(page)).toBeVisible();
   await page.reload(); await expect(portfolioHero(page)).toBeInViewport();
 });
