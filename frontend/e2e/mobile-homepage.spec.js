@@ -222,6 +222,7 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   await expect(story).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Game options' }).getByRole('button', { name: 'Replay Intro', exact: true }).click();
   await expect(story.locator('[data-sg=loader]')).toHaveClass('done');
+  await expect(story.locator('[data-sg=chapter-label]')).toHaveText('Prologue');
   await expect(page.locator('#mobile-cinematic')).toBeFocused();
 });
 

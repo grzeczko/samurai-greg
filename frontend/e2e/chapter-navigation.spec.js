@@ -1,17 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { observeExperiences } from './helpers/experience.js';
+import { observeExperiences, primaryDestination } from './helpers/experience.js';
 
 const story = page => page.locator('.sg-parallax');
 const rail = page => page.getByRole('navigation', { name: 'Story chapters' });
 const previous = page => page.getByRole('button', { name: 'Previous chapter' });
 const next = page => page.getByRole('button', { name: 'Next chapter' });
+const label = page => story(page).locator('[data-sg=chapter-label]');
+const currentChapter = page => rail(page).locator('[aria-current=step]');
 const state = page => page.evaluate(() => (window.__testIntro ?? window.__intro).getState());
+
+async function alignStage(page) {
+  await story(page).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await expect(story(page).locator('[data-sg=loader]')).toHaveClass('done');
+}
 
 async function open(page, url = '/') {
   if (url === '/') await observeExperiences(page);
   await page.goto(url);
-  await expect(story(page).locator('[data-sg=loader]')).toHaveClass('done');
-  await story(page).evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await alignStage(page);
 }
 
 async function settled(page, chapter) {
@@ -21,19 +27,75 @@ async function settled(page, chapter) {
   }, { timeout: 12000 }).toEqual({ chapter, targetChapter: chapter, transitioning: false });
 }
 
+async function expectPrologue(page) {
+  await expect(label(page)).toHaveText('Prologue');
+  await expect(previous(page)).toBeDisabled();
+  await expect(next(page)).toBeEnabled();
+  await expect(currentChapter(page)).toHaveCount(0);
+  await expect(page.locator('.portfolio-progress i')).toHaveCSS('transform', 'matrix(0, 0, 0, 1, 0, 0)');
+}
+
+for (const landscape of [false, true]) {
+  test(`Prologue, Chapter I, replay and browser restoration${landscape ? ' in mobile landscape' : ''}`, async ({ page, isMobile }) => {
+    test.skip(landscape && !isMobile, 'Landscape phone viewport');
+    if (landscape) {
+      const { width, height } = page.viewportSize();
+      await page.setViewportSize({ width: height, height: width });
+    }
+    const press = button => isMobile ? button.tap() : button.click();
+    await open(page);
+    await expectPrologue(page);
+    await expect(rail(page).getByRole('button')).toHaveCount(7);
+    await press(next(page));
+    await settled(page, 0);
+    await expect(label(page)).toHaveText('I · The Beginning');
+    await expect(previous(page)).toBeEnabled();
+    await expect(currentChapter(page)).toHaveAccessibleName('The Beginning');
+    await press(previous(page));
+    await expectPrologue(page);
+    await expect.poll(async () => (await state(page)).progress).toBe(0);
+
+    await press(rail(page).getByRole('button', { name: 'Darkness Falls' }));
+    await settled(page, 3);
+    const expectChapterFour = async () => {
+      await expect(label(page)).toHaveText('IV · Darkness Falls');
+      await expect(currentChapter(page)).toHaveAccessibleName('Darkness Falls');
+      await expect(page.locator('.portfolio-progress i')).toHaveCSS('transform', 'matrix(0.5905, 0, 0, 1, 0, 0)');
+    };
+    await expectChapterFour();
+    await page.reload();
+    await alignStage(page);
+    await expectChapterFour();
+    await press(await primaryDestination(page, 'Résumé'));
+    await expect(page).toHaveURL(/\/resume$/);
+    await page.goBack();
+    await alignStage(page);
+    await expectChapterFour();
+    await press(page.getByRole('link', { name: 'Samurai Greg, return to the beginning' }));
+    await alignStage(page);
+    await expectPrologue(page);
+    await page.reload();
+    await alignStage(page);
+    await expectPrologue(page);
+  });
+}
+
 test('Previous, Next, and rail stay synchronized through all chapters and the finale', async ({ page, isMobile }) => {
   test.setTimeout(90000);
   await open(page);
   const controls = rail(page).getByRole('button');
   const press = button => isMobile ? button.tap() : button.click();
-  await expect(previous(page)).toBeDisabled();
+  await expectPrologue(page);
+  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
   for (let index = 0; index < 7; index++) {
     await press(next(page));
     await settled(page, index);
     await expect(controls.nth(index)).toHaveAttribute('aria-current', 'step');
     const chapter = story(page).locator('.chapter').nth(index);
+    const title = await controls.nth(index).getAttribute('aria-label');
+    await expect(label(page)).toHaveText(`${numerals[index]} · ${title}`);
     await expect(chapter).toHaveClass(/\breading\b/);
-    await expect(chapter.getByRole('heading', { name: await controls.nth(index).getAttribute('aria-label') })).toBeVisible();
+    await expect(chapter.getByRole('heading', { name: title })).toBeVisible();
     if (index === 2) {
       await expect(story(page).locator('.skills li.lit')).toHaveCount(5);
       await expect(story(page).locator('.piece:has(img[src*="s3_label_5"])')).toHaveCSS('opacity', '1');
@@ -49,7 +111,7 @@ test('Previous, Next, and rail stay synchronized through all chapters and the fi
   await expect(story(page).locator('[data-sg=world] .layer:has(img[src*="s6_08_golden_resume"])')).toHaveCSS('visibility', 'visible');
   await press(controls.nth(0));
   await settled(page, 0);
-  await expect(previous(page)).toBeDisabled();
+  await expect(previous(page)).toBeEnabled();
   await expect(controls.nth(0)).toHaveAttribute('aria-current', 'step');
 });
 
@@ -186,6 +248,7 @@ test('wheel detents and a long trackpad momentum tail each resolve to one chapte
   await page.mouse.wheel(0, 120);
   await settled(page, 0);
   await expect.poll(async () => (await state(page)).progress).toBe(.55);
+  await expect(label(page)).toHaveText('I · The Beginning');
   // Trackpad-like pixel deltas decay but arrive after the movement has settled.
   // Each event is dispatched within the same burst, including the small tail.
   await story(page).evaluate(async el => {
@@ -201,6 +264,7 @@ test('wheel detents and a long trackpad momentum tail each resolve to one chapte
   });
   await settled(page, 1);
   expect((await state(page)).progress).toBe(1.45);
+  await expect(label(page)).toHaveText('II · The Journey');
   await page.waitForTimeout(200);
   // Line-mode input models discrete Firefox wheel detents.
   await story(page).evaluate(el => el.dispatchEvent(new WheelEvent('wheel', {
@@ -221,6 +285,7 @@ test('keyboard shortcuts, reduced motion, and native nested scrolling', async ({
     await expect.poll(async () => (await state(page)).progress).toBe(position);
     expect((await state(page)).transitioning).toBe(false);
   }
+  await expect(label(page)).toHaveText('Prologue');
   await expect(story(page)).toBeFocused();
   await rail(page).getByRole('button', { name: 'Mastery' }).click();
   await settled(page, 2);
@@ -284,6 +349,7 @@ test('Android profile captures real browser touch input and releases the page af
   expect((await state(page)).target).toBe(0);
   await swipe(200, 480, 0, -210);
   await expect.poll(async () => (await state(page)).progress).toBe(.55);
+  await expect(label(page)).toHaveText('I · The Beginning');
   const reader = story(page).getByRole('region', { name: 'The Beginning' });
   await expect(reader).toHaveAttribute('tabindex', '0');
   const box = await reader.boundingBox();
@@ -292,6 +358,7 @@ test('Android profile captures real browser touch input and releases the page af
   expect((await state(page)).target).toBe(.55);
   await swipe(200, 220, 0, 210);
   await expect.poll(async () => (await state(page)).progress).toBe(0);
+  await expectPrologue(page);
   await rail(page).getByRole('button', { name: 'Enter the Game' }).tap();
   await settled(page, 6);
   // Outside the reader, scrolling forward can leave the stage before drawing.

@@ -18,6 +18,7 @@ import { RESUME_FILES } from '../data/resumeFiles.js';
 import { CHAPTERS, GAME_INVITATION } from '../data/cinematicStory.js';
 import { createMobileCinematicRecovery } from '../experience/mobileCinematicRecovery.js';
 import { mobileIntroPreference, reducedMotionQuery } from '../experience/renderingProfile.js';
+import { saveCinematicStop } from '../parallax/historyPosition.js';
 import { SiteFooter, SiteHeader } from './SiteChrome.jsx';
 
 const ParallaxExperience = import.meta.env.VITE_PARALLAX_INTRO === 'true' ? lazy(() => import('../parallax/ParallaxExperience.jsx')) : null;
@@ -138,6 +139,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     try { localStorage.setItem(mobileIntroPreference, value ? 'static' : 'animated'); } catch { /* Keep the current session usable. */ }
   }, []);
   const chooseAnimation = profile => {
+    saveCinematicStop(0);
     recovery?.choose(profile);
     focusAnimation.current = true;
     setMobileProfile(profile);
@@ -231,6 +233,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('return-to-cinematic');
     // Keep the existing Phaser session mounted while returning to the opening.
     pendingJourney.current = null;
+    saveCinematicStop(0);
     gameAnalytics.returnToStory();
     journeyAnalytics.reset();
     exitFullscreen();

@@ -46,7 +46,7 @@ export function createParallaxEngine(root, options = {}) {
   function rebuild() {
     const t = nav.current, sq = seq, pendingStop = nav.transitioning ? nav.stop : null, shouldRun = active, wasVisible = visible, wasIntersecting = intersecting;
     api.destroy();
-    const replacement = createParallaxEngine(root, { ...options, reducedMotion: motionOverride });
+    const replacement = createParallaxEngine(root, { ...options, initialStop: 0, reducedMotion: motionOverride });
     replacement.render(t, sq);
     if (pendingStop !== null) replacement.goTo(pendingStop);
     if (!shouldRun) replacement.pause();
@@ -873,6 +873,11 @@ export function createParallaxEngine(root, options = {}) {
     onEscape: () => mobileArtwork ? options.onExit?.() : options.onEnterGame?.(),
   });
   cleanup.push(nav.destroy);
+  const initialProgress = STOPS[options.initialStop] ?? 0;
+  if (initialProgress) {
+    nav.setProgress(initialProgress);
+    options.onDestination?.(nav.stop);
+  }
 
   const reader = $("story-dialog"), readerScroll = $("story-scroll"), closeReader = $("close-story");
   const readerPrevious = $("story-previous"), readerNext = $("story-next"), readerProgress = $("story-progress");
@@ -957,10 +962,10 @@ export function createParallaxEngine(root, options = {}) {
     return button;
   });
   listen(previous, "click", () => {
-    if (!nav.transitioning && nav.chapter > 0) nav.previous("previous");
+    if (!nav.transitioning && nav.visibleChapter >= 0) nav.previous("previous");
   });
   listen(next, "click", () => {
-    if (!nav.transitioning && nav.chapter < chapters.length - 1) nav.next("next");
+    if (!nav.transitioning && nav.visibleChapter < chapters.length - 1) nav.next("next");
   });
 
   const hero = $("hero"), debug = $("debug");
@@ -1162,6 +1167,7 @@ export function createParallaxEngine(root, options = {}) {
   const setScales = {};
   const prepareArtwork = t => !mobileArtwork || mobileArtwork.prepare(t, lastT);
   let lastSettledStop;
+  let lastNavigationChapter;
   const SCROLL_STRIKES = [3.0, 3.22, 3.45];
 
   function frame(time) {
@@ -1183,7 +1189,7 @@ export function createParallaxEngine(root, options = {}) {
     const dt = Math.min(100, elapsedMs) / 1000;
     // Commit a position only after its required artwork is ready.
     if (mobileArtwork && !readyDone) {
-      if (!mobileArtwork.prepare(0, 0)) return;
+      if (!mobileArtwork.prepare(initialProgress, initialProgress)) return;
       finishLoading();
     }
     const cut = nav.play?.cut;
@@ -1443,17 +1449,19 @@ export function createParallaxEngine(root, options = {}) {
       focusSwordAction = false;
       if (!drawSword.disabled && document.activeElement === root) drawSword.focus({ preventScroll: true });
     }
-    if (lastChapter !== active) {
+    const navigationChapter = nav.visibleChapter;
+    if (lastNavigationChapter !== navigationChapter) {
+      lastNavigationChapter = navigationChapter;
       railBtns.forEach((button, i) => {
-        button.classList.toggle("on", i === active);
-        button.classList.toggle("done", i < active);
-        if (i === active) button.setAttribute("aria-current", "step");
+        button.classList.toggle("on", i === navigationChapter);
+        button.classList.toggle("done", i < navigationChapter);
+        if (i === navigationChapter) button.setAttribute("aria-current", "step");
         else button.removeAttribute("aria-current");
       });
-      const { numeral, title } = chapters[active];
-      label.textContent = `${numeral} · ${title}`;
-      previous.setAttribute("aria-disabled", String(active === 0));
-      next.setAttribute("aria-disabled", String(active === chapters.length - 1));
+      const chapter = chapters[navigationChapter];
+      label.textContent = chapter ? `${chapter.numeral} · ${chapter.title}` : "Prologue";
+      previous.setAttribute("aria-disabled", String(!chapter));
+      next.setAttribute("aria-disabled", String(navigationChapter === chapters.length - 1));
     }
     guide.toggleAttribute("hidden", t >= chapters[0].a);
     const uiOut = 1 - clamp(splitP * 3);

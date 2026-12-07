@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createParallaxEngine } from './engine/engine.js';
+import { readCinematicStop, saveCinematicStop } from './historyPosition.js';
 import { createBackgroundAudio } from './audio/controller.js';
 import { DRAW_SWORD_SAMPLE } from './audio/config.js';
 import { analytics } from '../services/analyticsService.js';
@@ -21,16 +22,19 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
       allowPreload: !mobileDom, mobileBudget: mobileDom && Boolean(mobileProfile),
     });
     const renderingProfile = mobileDom ? (tablet ? 'tablet_' : 'mobile_') + mobileProfile : 'desktop';
+    const historyEntry = window.history.state?.key ?? 'default';
     let engine;
     try {
       engine = createParallaxEngine(root.current, {
         reducedMotion: callbacks.current.reducedMotion, debug, integrated, mobileDom, mobileProfile, progressBar: progressRef?.current,
+        initialStop: integrated ? readCinematicStop() : 0,
         ...Object.fromEntries(['onProgress', 'onComplete', 'onEnterGame', 'onViewResume', 'onReadFullStory', 'onExit', 'onAssetError', 'onRendererError'].map(name => [name, (...args) => callbacks.current[name]?.(...args)])),
         onStageActive(value) {
           soundtrack.setActive(value);
           callbacks.current.onStageActive?.(value);
         },
         onSettled(stop, action) {
+          if (integrated) saveCinematicStop(stop, historyEntry);
           callbacks.current.onSettled?.(stop);
           journeyAnalytics?.settle(stop, action, renderingProfile);
         },
@@ -38,6 +42,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
         onChapterRead: chapter => journeyAnalytics?.read(chapter, renderingProfile),
         onSwordDraw: () => journeyAnalytics?.draw(renderingProfile),
         onReplay() {
+          if (integrated) saveCinematicStop(0, historyEntry);
           journeyAnalytics?.reset();
           callbacks.current.onReplay?.();
         },
