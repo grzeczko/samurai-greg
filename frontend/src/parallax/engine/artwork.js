@@ -1,5 +1,3 @@
-import bandsByAsset from 'virtual:parallax-artwork-bands';
-
 // Each run occupies one position between effects in the environment's paint order.
 const artworkRuns = [
   ['sky', 'clouds', 'storm'],
@@ -51,7 +49,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
   const byId = new Map(artworkRuns.flat().map(id => {
     const spec = specs[layers[id].set].find(layer => layer.id === id);
     const rec = layers[id];
-    const entry = { rec, bands: bandsByAsset[spec.a], box: assets[spec.a].box, drift: spec.drift, soft: !!spec.soft, wind: 0, mirrored: !!spec.wind };
+    const entry = { rec, box: assets[spec.a].box, drift: spec.drift, soft: !!spec.soft, wind: 0, mirrored: !!spec.wind };
     rec.artwork = entry;
     return [id, entry];
   }));
@@ -183,16 +181,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
     gl.useProgram(program);
     quadBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
-    const corners = [0, 0, 1, 0, 0, 1, 1, 1];
-    for (const e of byId.values()) {
-      if (!e.bands) continue;
-      const [width, height, points] = e.bands;
-      e.geometry = { forward: corners.length / 2, count: points.length * 2 };
-      for (const [x, top, bottom] of points) corners.push(x / width, top / height, x / width, bottom / height);
-      e.geometry.mirrored = corners.length / 2;
-      for (const [x, top, bottom] of points) corners.push(1 - x / width, top / height, 1 - x / width, bottom / height);
-    }
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     const attr = gl.getAttribLocation(program, 'corner');
     gl.enableVertexAttribArray(attr);
     gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0);
@@ -375,10 +364,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
             if (!angle && (destX + destW < -1 || destX > viewportWidth + 1 || destY + destH < -1 || destY > viewportHeight + 1)) return;
             gl.uniform4f(uniforms.rect, destX, destY, destW, destH);
             gl.uniform1f(uniforms.mirror, mirror);
-            // Keep the ordinary quad for small projections where one raster sample
-            // might exceed the source-space guard around the ink.
-            const geometry = e.geometry && destW * dpr >= e.bands[0] / 2 && destH * dpr >= e.bands[1] / 2 ? e.geometry : null;
-            gl.drawArrays(gl.TRIANGLE_STRIP, geometry ? (mirror ? geometry.mirrored : geometry.forward) : 0, geometry?.count ?? 4);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
           };
           drawCopy(x, 0);
