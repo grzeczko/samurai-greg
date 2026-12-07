@@ -10,6 +10,7 @@ const reject = page => page.getByRole('button', { name: 'Reject Analytics', exac
 const preferences = page => page.getByRole('contentinfo', { name: 'Site footer' })
   .getByRole('link', { name: 'Analytics Preferences', exact: true });
 const settings = page => page.getByRole('region', { name: 'Analytics preferences' });
+const analyticsSwitch = page => settings(page).getByRole('switch', { name: 'Google Analytics', exact: true });
 const primary = page => page.getByRole('navigation', { name: 'Primary', exact: true });
 async function navigate(page, name) {
   const nav = primary(page);
@@ -43,7 +44,7 @@ test('consent, keyboard controls, sanitized SPA history and network withdrawal',
   await preferences(page).click();
   await expect(page.getByText('Google Analytics starts only after you accept it, wherever you visit from.', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Regional analytics settings', exact: true })).toHaveCount(0);
-  await accept(page).click();
+  await analyticsSwitch(page).click();
   await page.goBack();
   await expect.poll(() => tracking.events('page_view').length).toBe(2);
   expect(tracking.events('page_view')[1]).toMatchObject({
@@ -69,17 +70,56 @@ test('consent, keyboard controls, sanitized SPA history and network withdrawal',
   if (testInfo.project.name === 'chromium') {
     await page.screenshot({ path: testInfo.outputPath('analytics-privacy.png'), fullPage: true, animations: 'disabled' });
   }
-  await reject(page).click();
+  await analyticsSwitch(page).click();
   expect(await page.evaluate(() => document.cookie)).not.toContain('_ga=');
   await navigate(page, 'Résumé');
   await page.getByRole('link', { name: /Download PDF/ }).click();
   expect(tracking.payloads).toHaveLength(6);
   await preferences(page).click();
-  await accept(page).click();
+  await analyticsSwitch(page).click();
   await expect.poll(() => tracking.events('page_view').length).toBe(7);
   expect(tracking.tagRequests).toHaveLength(1);
   expect(tracking.events('resume_download')).toHaveLength(0);
   expect(JSON.stringify(tracking.payloads)).not.toMatch(/leak|secrettoken|secret-hash|referrersecret|privatevalue/);
+  expect(tracking.external).toEqual([]);
+});
+
+test('the privacy switch leaves an undecided visitor off and saves only deliberate changes', async ({ page, isMobile }) => {
+  const tracking = await interceptAnalytics(page);
+  const savedChoice = () => page.evaluate(() => localStorage.getItem('samurai-greg-analytics'));
+  await page.goto('/privacy');
+  const control = analyticsSwitch(page);
+  await expect(control).toBeEnabled();
+  await expect(control).not.toBeChecked();
+  await expect(control).toHaveAccessibleDescription(/Analytics are disabled/);
+  await expect(accept(page)).toHaveCount(0);
+  await expect(reject(page)).toHaveCount(0);
+  expect(await savedChoice()).toBeNull();
+  expect(tracking.tagRequests).toHaveLength(0);
+  await page.goto('/resume');
+  await expect(accept(page)).toBeVisible();
+  await expect(reject(page)).toBeVisible();
+  await page.goBack();
+  await expect(control).toBeEnabled();
+  await control.scrollIntoViewIfNeeded();
+  await touchTarget(control);
+
+  if (isMobile) await control.tap();
+  else await control.press('Space');
+  await expect(control).toBeChecked();
+  await expect(control).toHaveAccessibleDescription('Analytics are enabled.');
+  expect(await savedChoice()).toBe('accepted');
+  await expect.poll(() => tracking.events('page_view').length).toBe(1);
+
+  if (isMobile) await control.tap();
+  else await control.press('Enter');
+  await expect(control).not.toBeChecked();
+  await expect(control).toHaveAccessibleDescription('Analytics are disabled.');
+  expect(await savedChoice()).toBe('rejected');
+  await page.reload();
+  await expect(control).not.toBeChecked();
+  expect(tracking.tagRequests).toHaveLength(1);
+  expect(tracking.events('page_view')).toHaveLength(1);
   expect(tracking.external).toEqual([]);
 });
 
@@ -352,7 +392,8 @@ for (const orientation of ['portrait', 'landscape']) {
       await preferences(page).click();
       await expect(page).toHaveURL(/\/privacy#analytics-settings$/);
       await expect(settings(page).getByRole('heading')).toBeFocused();
-      await touchTarget(reject(page));
+      await expect(analyticsSwitch(page)).toHaveAttribute('aria-checked', String(choice === 'accept'));
+      await touchTarget(analyticsSwitch(page));
       await expect(floatingConsent(page)).toHaveCount(0);
       await expect(page.getByRole('region', { name: 'Analytics preferences' })).toHaveCount(1);
       expect(tracking.external).toEqual([]);
@@ -454,7 +495,8 @@ for (const orientation of ['portrait', 'landscape']) {
     await expect(settings(page).getByRole('heading')).toBeFocused();
     await expect(settings(page).getByRole('status')).toContainText('Optional usage analytics are enabled');
     await expect.poll(() => tracking.events('page_view').map(item => item.page_path)).toEqual(['/', '/privacy']);
-    const disable = await touchTarget(page.getByRole('button', { name: 'Disable Analytics' }));
+    await expect(analyticsSwitch(page)).toBeChecked();
+    const disable = await touchTarget(analyticsSwitch(page));
     if (isMobile) await page.touchscreen.tap(disable.x, disable.y);
     else await page.mouse.click(disable.x, disable.y);
     expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBe('rejected');
@@ -466,7 +508,7 @@ for (const orientation of ['portrait', 'landscape']) {
     await expect(settings(page)).toHaveCount(1);
     expect(tracking.tagRequests).toHaveLength(1);
     expect(tracking.events('page_view')).toHaveLength(2);
-    await accept(page).click();
+    await analyticsSwitch(page).click();
     await expect.poll(() => tracking.events('page_view').map(item => item.page_path)).toEqual(['/', '/privacy', '/privacy']);
     expect(tracking.external).toEqual([]);
   });
@@ -500,16 +542,23 @@ test('unknown policy keeps consent in the viewport', async ({ page }) => {
   expect(tracking.tagRequests).toHaveLength(0);
 });
 
-for (const source of ['navigator', 'server']) {
+for (const source of ['navigator', 'server', 'Do Not Track', 'global disable']) {
   test(`a ${source} privacy signal takes precedence over saved acceptance`, async ({ page }) => {
-    const tracking = await interceptAnalytics(page, { policy: source === 'server' ? 'privacy_signal' : 'opt_out_permitted' });
+    const policy = { server: 'privacy_signal', 'global disable': 'disabled' }[source] ?? 'consent_required';
+    const tracking = await interceptAnalytics(page, { policy });
     await page.addInitScript(mode => {
       localStorage.setItem('samurai-greg-analytics', 'accepted');
       if (mode === 'navigator') Object.defineProperty(navigator, 'globalPrivacyControl', { value: true });
+      if (mode === 'Do Not Track') Object.defineProperty(navigator, 'doNotTrack', { value: '1' });
     }, source);
     await page.goto('/privacy');
-    await expect(page.getByRole('status')).toContainText('your browser sends a privacy signal');
+    await expect(page.getByRole('status')).toContainText(source === 'global disable'
+      ? 'Analytics collection is currently disabled.'
+      : 'your browser sends a privacy signal');
+    await expect(analyticsSwitch(page)).toBeDisabled();
+    await expect(analyticsSwitch(page)).not.toBeChecked();
     await expect(accept(page)).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBe('accepted');
     expect(tracking.tagRequests).toHaveLength(0);
   });
 }
@@ -521,9 +570,10 @@ test('withdrawal synchronizes with already enabled tabs', async ({ context, page
   await Promise.all([page.goto('/privacy'), other.goto('/resume')]);
   await expect.poll(() => first.events('page_view').length).toBe(1);
   await expect.poll(() => second.events('page_view').length).toBe(1);
-  await page.getByRole('button', { name: 'Disable Analytics' }).click();
+  await analyticsSwitch(page).click();
   await preferences(other).click();
   await expect(settings(other).getByRole('status')).toHaveText('Analytics are disabled.');
+  await expect(analyticsSwitch(other)).not.toBeChecked();
   await navigate(other, 'Press & Recognition');
   await expect(other).toHaveURL(/\/press$/);
   expect(second.events('page_view')).toHaveLength(1);
