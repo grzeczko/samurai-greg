@@ -211,6 +211,13 @@ test('cinematic events use settled chapters, deliberate folios and the sword seq
   await accept(page).click();
   await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
   expect(tracking.events('cinematic_start')).toHaveLength(0);
+  expect(tracking.events('audio_toggle')).toHaveLength(0);
+  const audio = page.getByRole('button', { name: /Background audio/ });
+  await audio.click();
+  await expect(audio).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await audio.click();
+  await expect.poll(() => tracking.events('audio_toggle').map(event => [event.audio_enabled, event.experience]))
+    .toEqual([[true, 'cinematic'], [false, 'cinematic']]);
   const intro = page.locator('.sg-parallax');
   await page.getByRole('button', { name: 'Begin the Journey', exact: true }).click();
   await expect.poll(() => tracking.events('chapter_view').map(event => event.chapter_number)).toEqual([1]);
@@ -233,6 +240,13 @@ test('game entry, actual start, death and fullscreen preserve the active attempt
   await mockGameApi(page);
   await observeExperiences(page);
   await page.goto('/');
+  if (isMobile) {
+    const flow = page.locator('.analytics-preferences[data-analytics-in-flow]');
+    await expect(flow).toHaveCSS('position', 'static');
+    const opening = await page.locator('.portfolio-opening').boundingBox();
+    const panel = await flow.boundingBox();
+    expect(panel.y).toBeGreaterThanOrEqual(opening.y + opening.height);
+  }
   await accept(page).click();
   await primary(page).getByRole('button', { name: 'Play Game', exact: true }).click();
   await expect.poll(() => tracking.events('game_enter').length).toBe(1);

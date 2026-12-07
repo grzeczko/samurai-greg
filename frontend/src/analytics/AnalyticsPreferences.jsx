@@ -10,7 +10,7 @@ function Choices({ onChoose }) {
   </div>;
 }
 
-export function AnalyticsPreferences({ inline = false }) {
+export function AnalyticsPreferences({ inline = false, inFlow = false }) {
   const preference = useSyncExternalStore(analytics.subscribe, analytics.preference);
   const [expanded, setExpanded] = useState(false);
   const trigger = useRef(null);
@@ -30,7 +30,7 @@ export function AnalyticsPreferences({ inline = false }) {
   </section>;
 
   const open = expanded || preference === null;
-  return <aside className="analytics-preferences" aria-label="Analytics preferences">
+  return <aside className="analytics-preferences" data-analytics-in-flow={inFlow || undefined} aria-label="Analytics preferences">
     <button ref={trigger} type="button" className="analytics-trigger"
       aria-expanded={open} aria-controls={open ? 'analytics-choice-panel' : undefined}
       onClick={() => setExpanded(value => !value)} hidden={preference === null}>

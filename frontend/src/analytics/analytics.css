@@ -10,7 +10,7 @@
 
 .analytics-preferences {
   position: fixed;
-  z-index: 20;
+  z-index: 70;
   inset-inline-start: max(.75rem, env(safe-area-inset-left));
   bottom: max(.75rem, env(safe-area-inset-bottom));
   width: max-content;
@@ -18,6 +18,18 @@
   font: 400 .875rem/1.45 system-ui, sans-serif;
   color: #f5e8cc;
 }
+.analytics-preferences[data-analytics-in-flow] {
+  position: static;
+  margin: 1rem auto;
+}
+
+@media (max-height: 740px) {
+  body:has(.cinematic-home) #root > .analytics-preferences {
+    position: static;
+    margin: 1rem auto;
+  }
+}
+
 .analytics-panel {
   padding: .75rem 1rem;
   border: 1px solid #8c744d;

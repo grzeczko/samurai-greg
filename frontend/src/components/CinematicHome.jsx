@@ -2,6 +2,7 @@ import { analytics } from '../services/analyticsService.js';
 import { Component, lazy, Suspense, useCallback, useRef, useReducer, useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Trophy } from 'lucide-react';
 import { Link, useBlocker, useBeforeUnload, useLocation, useNavigate } from 'react-router-dom';
+import { AnalyticsPreferences } from '../analytics/AnalyticsPreferences.jsx';
 import { createCinematicAnalytics } from '../analytics/cinematic.js';
 import { createGameAnalytics } from '../analytics/game.js';
 import { getDeviceType } from '../hooks/useMobileGameDevice.js';
@@ -350,6 +351,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
           </div>
         </section>
       )}
+      {lightweight && <AnalyticsPreferences inFlow />}
       <div className="portfolio-epilogue">
         <GameSlot gameAnalytics={gameAnalytics} requested={state.requested} active={gameActive} ownsPage={gameOwnsPage} invitation={
           <div className="epilogue-invitation">
