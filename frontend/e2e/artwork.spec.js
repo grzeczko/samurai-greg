@@ -12,6 +12,12 @@ test('artwork context loss restores DOM and resumes textured drawing after recov
       if (type === 'webgl') window.artworkContext = result;
       return result;
     };
+    const transfer = OffscreenCanvas.prototype.transferToImageBitmap;
+    window.artworkPresentations = 0;
+    OffscreenCanvas.prototype.transferToImageBitmap = function() {
+      if (this === window.artworkContext?.canvas) window.artworkPresentations++;
+      return transfer.call(this);
+    };
     const upload = WebGLRenderingContext.prototype.texImage2D;
     window.artworkUploads = 0;
     WebGLRenderingContext.prototype.texImage2D = function(...args) {
@@ -41,6 +47,17 @@ test('artwork context loss restores DOM and resumes textured drawing after recov
   expect(uploads).toBeGreaterThan(0);
   for (const [t, seq] of [[4.2, 0], [5.2, 0], [6.4, .685], [1.4, 0]]) await draw(page, t, seq);
   expect(await page.evaluate(() => window.artworkUploads)).toBe(uploads);
+  const { hidden, firstVisible } = await page.evaluate(() => {
+    window.__intro.render(6.4, 1);
+    const before = window.artworkPresentations;
+    window.__intro.render(6.4, 1);
+    const after = window.artworkPresentations;
+    window.__intro.render(6.4, .84);
+    return { hidden: after - before, firstVisible: window.artworkPresentations - after };
+  });
+  expect(hidden).toBe(0);
+  expect(firstVisible).toBeGreaterThan(0);
+  await draw(page, 1.4);
   await page.evaluate(() => {
     window.loss = window.artworkContext.getExtension('WEBGL_lose_context');
     window.artworkContext.canvas.addEventListener('webglcontextlost', () => { window.artworkLost = true; }, { once: true });

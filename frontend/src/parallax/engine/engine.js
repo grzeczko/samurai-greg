@@ -1419,7 +1419,7 @@ export function createParallaxEngine(root, options = {}) {
     }
     split(splitP, finP, time, dt);
     drawArtwork?.(vw, vh, artW, artH, baseX, baseY, pixelRatio, reduceMotion, splitP,
-      setVisible, setScales, cutPose, splitLookup);
+      setVisible, setScales, cutPose, splitLookup, world.style.opacity !== "0");
 
     // ---- hero, captions, progress ----
     const heroO = 1 - range(t, 0.06, 0.32);

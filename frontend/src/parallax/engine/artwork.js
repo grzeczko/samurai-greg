@@ -296,7 +296,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
 
   const stillImages = [...isolatedImages, ...isolatedLayers.map(id => layers[id].img)];
   const requiredImages = [...byId.values()].map(entry => entry.rec.img).concat(stillImages);
-  return function draw(viewportWidth, viewportHeight, artWidth, artHeight, baseX, baseY, dpr, reduced, split, visibility, scales, cut, lookup) {
+  return function draw(viewportWidth, viewportHeight, artWidth, artHeight, baseX, baseY, dpr, reduced, split, visibility, scales, cut, lookup, worldVisible) {
     if (failed) return;
     try {
       if (preparation) return;
@@ -323,6 +323,9 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) throw Error('stage backing unavailable');
+      // The two split halves share the same fade. Keep textures, restored contexts
+      // and stage sizing ready, then repaint on the very first visible frame.
+      if (!worldVisible) return;
       // Invert the first set's centered zoom for the canvas box. Apply the zoom
       // to the quads instead, so the backing covers exactly the stage at native DPR.
       baseX = Number(baseX.toFixed(1));
