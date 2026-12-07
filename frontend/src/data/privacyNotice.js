@@ -5,11 +5,7 @@ export const privacySections = [
   },
   {
     heading: 'Cookies and your choice',
-    text: 'Google Analytics uses first-party cookies to distinguish visits. This site asks you to accept analytics before collection unless optional analytics are enabled by default in a reviewed jurisdiction. You can turn analytics off at any time in Analytics Preferences, available below and from the site footer. Your choice is stored locally in your browser. Turning analytics off stops future collection from this browser and removes accessible Google Analytics cookies. This site disables optional analytics when it detects Global Privacy Control or Do Not Track. Google retains user- and event-level data under the site’s Analytics property retention settings.',
-  },
-  {
-    heading: 'Regional analytics settings',
-    text: 'Where regional analytics settings are active, the site may use the IP address already involved in delivering the page to determine an approximate country or region. It uses that location to select an analytics policy. The site does not store IP addresses for this lookup or include the lookup result in analytics events. If the region cannot be determined, analytics requires your acceptance.',
+    text: 'Google Analytics uses first-party cookies to distinguish visits. Google Analytics starts only after you accept it, wherever you visit from. You can turn analytics off at any time in Analytics Preferences, available below and from the site footer. Your choice is stored locally in your browser. Turning analytics off stops future collection from this browser and removes accessible Google Analytics cookies. This site disables optional analytics when it detects Global Privacy Control or Do Not Track. Google retains user- and event-level data under the site’s Analytics property retention settings.',
   },
   {
     heading: 'Hall of Fame and contact',

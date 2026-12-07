@@ -1,6 +1,6 @@
 # Google Analytics 4
 
-Samurai Greg measures page visits, story and game milestones, and professional engagement when visitors opt in or a reviewed regional policy permits analytics by default. The release allowlist is empty. See the [regional policy proposal](analytics-policy.md) for precedence, hosting, activation and rollback. The public privacy notice lives at `/privacy`. Its copy and the static HTML fallback come from the same source in `frontend/src/data/privacyNotice.js`.
+Samurai Greg measures page visits, story and game milestones, and professional engagement only after visitors affirmatively opt in, worldwide. See the [production analytics policy](analytics-policy.md) for permission precedence and release requirements. The public privacy notice lives at `/privacy`. Its copy and the static HTML fallback come from the same source in `frontend/src/data/privacyNotice.js`.
 
 ## Implementation
 
@@ -16,7 +16,7 @@ Samurai Greg measures page visits, story and game milestones, and professional e
 1. In GitHub, open repository **Settings → Secrets and variables → Actions → Variables**. After the founder approves the release and reviews the GA4 stream settings below, create the repository variable `VITE_GA_MEASUREMENT_ID`. Use the Measurement ID displayed under **Admin → Data streams → Rzeczko.com — Samurai Greg**.
 2. The build step validates and exports the repository variable when supplied. A shell value takes precedence over Vite’s environment files. An existing `VITE_GA_MEASUREMENT_ID` in `FRONTEND_ENV_FILE` also works. If using the secret, add the single line to the complete existing environment file without printing or removing any existing values. The stream ID and Measurement ID are different values.
 3. With the variable exported locally for an authorized production-equivalent build, run `npm run build` from `frontend` and check that the public ID exists in compiled JavaScript, for example with `rg -l --fixed-strings "$VITE_GA_MEASUREMENT_ID" dist/assets -g '*.js'`. Check that the initial HTML contains no Google Analytics script. Runtime collection is limited to the production Vite build on `https://rzeczko.com`.
-4. Use the [regional policy and collection switches](analytics-policy.md#activation-and-rollback) to pause regional defaults or collection while retaining the Measurement ID.
+4. Verify the four [required production Laravel settings](analytics-policy.md#production-configuration) before releasing. The workflow checks the staged payload before opening an SSH connection. Use the independent `VITE_GA_DISABLED` build switch to pause collection while retaining the Measurement ID.
 
 Ordinary local development and Vitest disable collection. To exercise analytics in Playwright, start the dedicated test run below. The opt-in mock loads its script and sends collector requests on loopback only. The tests provide the mock script and intercept both collection and external analytics traffic. For a local interactive review, provide `/__analytics-test/gtag.js` and `/__analytics-test/collect` through the isolated preview server. The mock debug output shows only validated parameters.
 

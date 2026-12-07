@@ -73,13 +73,17 @@ jobs:
       - name: Setup PHP and Composer
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           tools: composer:v2
           coverage: none
 
       - name: Validate backend Composer files
         working-directory: backend
         run: composer validate --no-check-publish --strict
+
+      - name: Install dependencies for Laravel environment validation
+        working-directory: backend
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts
 
       - name: Create backend environment from secret
         env:
@@ -91,6 +95,7 @@ jobs:
           # LARAVEL_ENV_FILE is the source of truth for the production Laravel environment.
           # Keep it in a temporary runner file only; the server copy is overwritten later over SSH.
           printf '%s\n' "$LARAVEL_ENV_FILE" > .deploy/backend.env
+          php .github/scripts/verify-worldwide-ga4-opt-in.php .deploy/backend.env
 
       - name: Configure SSH
         env:
@@ -169,8 +174,6 @@ jobs:
           cd "$BACKEND_PATH"
 
           test -f .env
-          grep -q '^MAIL_ENCRYPTION=tls$' .env && echo "Laravel .env updated: MAIL_ENCRYPTION=tls"
-          grep -q '^MAIL_PORT=587$' .env && echo "Laravel .env updated: MAIL_PORT=587"
 
           mkdir -p \
             database \
@@ -200,7 +203,6 @@ jobs:
           php artisan cache:clear
           php artisan route:clear
           php artisan view:clear
-          php -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class); $kernel->bootstrap(); echo "Laravel mail config: host=".config("mail.mailers.smtp.host").PHP_EOL; echo "Laravel mail config: port=".config("mail.mailers.smtp.port").PHP_EOL; echo "Laravel mail config: encryption=".config("mail.mailers.smtp.scheme").PHP_EOL;'
 
           php artisan config:cache
           php artisan route:cache

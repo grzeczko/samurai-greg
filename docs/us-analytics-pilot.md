@@ -1,6 +1,6 @@
-# Proposed US analytics pilot
+# Closed US analytics pilot assessment
 
-Reviewed December 7, 2026. The proposed first pilot is Tennessee only. Every state continues to require affirmative consent until the founder approves an allowlist and state detection is verified. This is an applicability assessment based on the site and source code, with business facts and the live Google Analytics settings still to confirm.
+Closed December 7, 2026. Tennessee was evaluated for a limited pilot. The production investigation found no trusted per-visitor geographic metadata, and the founder closed regional activation. The following historical assessment does not change the [worldwide affirmative-consent policy](analytics-policy.md).
 
 ## Tennessee and business applicability
 
@@ -8,7 +8,7 @@ Rzeczko.com operates as a professional portfolio with a résumé, cinematic game
 
 Tennessee's Information Protection Act applies if the in-state/targeting test is met, revenue exceeds **$25 million**, and the controller either processes the personal information of at least **175,000 consumers** in a calendar year or processes that of at least **25,000 consumers** and derives **more than 50%** of gross revenue from selling personal information. The portfolio appears unlikely to meet those combined thresholds. Confirm the revenue test at the controller level. The act addresses prior consent for sensitive data and opt-outs for sale, targeted advertising and certain profiling where applicable. The limited usage metrics observed in this code do not appear to call for prior consent on those grounds if Google acts only as a processor and the implementation avoids sensitive data, significant-decision profiling and independent use. Even if the thresholds are met, assess the applicable notice, rights, processor, minimization and other duties separately. [Tenn. Code §§ 47-18-3303 to 3308](https://www.capitol.tn.gov/Archives/Joint/publications/TNCodeBills/2025/TNCodeBill_Volume1_2025.pdf#page=1096), [Tennessee Attorney General guidance](https://www.tn.gov/attorneygeneral/news/2025/4/30/pr25-25.html)
 
-## Recommended US jurisdiction policy
+## Historical US jurisdiction assessment
 
 | Jurisdiction | Proposed outcome | Conditions and legal scope |
 | --- | --- | --- |
@@ -21,27 +21,8 @@ Tennessee's Information Protection Act applies if the in-state/targeting test is
 
 Confirm whether the site is directed to under-13 users or the owner has actual knowledge of collecting their personal information. The FTC's COPPA internal-operations exception for persistent identifiers is limited. A game or a portfolio label alone does not settle applicability. Maintain accurate privacy disclosures and consider any applicable communications privacy/interception law separately. [FTC COPPA FAQ](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions), [FTC Act](https://www.ftc.gov/legal-library/browse/statutes/federal-trade-commission-act)
 
-Before activation, confirm the property’s Google products and services sharing, other optional account sharing, Ads/product links, enhanced measurement, retention and Google Signals settings. Confirm the applicable Data Processing Terms and US State Privacy Laws Service Provider and Processor Addendum. The tag's denied advertising flags do not establish the Google account's settings or contractual use. Use the privacy notice and the footer preferences link to disclose optional collection and make opt-out accessible. [Google Analytics data sharing settings](https://support.google.com/analytics/answer/1011397), [Google Analytics privacy controls](https://support.google.com/analytics/answer/6004245), [Google US state privacy terms](https://business.safety.google/usaprivacy/)
+The assessment identified these property settings for verification: Google products and services sharing, other optional account sharing, Ads/product links, enhanced measurement, retention and Google Signals settings. Confirm the applicable Data Processing Terms and US State Privacy Laws Service Provider and Processor Addendum. The tag's denied advertising flags do not establish the Google account's settings or contractual use. Use the privacy notice and the footer preferences link to disclose optional collection and make opt-out accessible. [Google Analytics data sharing settings](https://support.google.com/analytics/answer/1011397), [Google Analytics privacy controls](https://support.google.com/analytics/answer/6004245), [Google US state privacy terms](https://business.safety.google/usaprivacy/)
 
-## Production and hosting findings
+## Final hosting and release outcome
 
-- The live same-origin **POST /api/privacy-policy** returned HTTP 200 and policy version `1`. A standard request returned `consent_required`. A request with `Sec-GPC: 1` returned `privacy_signal`. A request with synthetic Tennessee geo header names returned `consent_required`. The response was private and no-store. The plain homepage returned the current production entry asset, `index-D7E-hI56.js`.
-- With regional defaults off, the controller returns `consent_required` before invoking the origin classifier. The production result therefore does not say whether Tennessee was detected. An empty allowlist would also prevent Tennessee from qualifying even if the switch were enabled. The current frontend also shows a floating preferences control after several non-prompt decisions. This branch makes the footer the route to settings for those decisions.
-- SiteGround documents country-level traffic blocking and dynamic cache directives. I found no published commitment that this hosting plan supplies verified country **and subdivision** request metadata to custom PHP/Laravel. Country blocking is not evidence of a PHP request variable. An origin administrator needs to confirm the module or trusted proxy fields, how the real visitor IP is recovered for IPv4/IPv6 behind any proxies, and how unsupported, VPN and ambiguous addresses are handled. A public policy response with the flag off cannot verify this. [SiteGround country blocking](https://www.siteground.com/kb/ip-country-traffic-block), [SiteGround dynamic caching](https://www.siteground.com/kb/siteground-dynamic-caching-configuration/)
-- If SiteGround supports a native origin adapter, map the trusted per-request classifier output into the PHP server variables below. Alternatively, use a maintained local subdivision-capable IP database behind a verified ingress or an operator-controlled edge that strips inbound copies of geo fields and authenticates its connection to the origin. The current Laravel controller expects server variables; an edge using HTTP headers would need an origin adapter. A country-only edge header is insufficient. IP lookup estimates the network location, never legal residence. Omit low-confidence data rather than treating an unknown address as eligible. [MaxMind accuracy limits](https://support.maxmind.com/knowledge-base/articles/maxmind-geolocation-accuracy), [Cloudflare location metadata](https://developers.cloudflare.com/rules/transform/managed-transforms/reference/)
-
-## Activation after founder approval
-
-1. Verify the controller and GA4 facts above. Preserve advertising denials, saved rejection, GPC and Do Not Track handling. Confirm the proposed privacy notice and retention period.
-2. At the trusted origin, set `ANALYTICS_GEO_COUNTRY=US` and `ANALYTICS_GEO_REGION=TN` **only on individual requests classified as Tennessee**. These are PHP server request values, not fixed Laravel environment values. Use the appropriate per-request state for other reliable US visits and omit the state when uncertain. On a restricted staging route, prove the variables survive SiteGround's Apache/FastCGI rewrite and cannot be set by caller headers. Check known Tennessee and non-Tennessee inputs, unknowns, GPC, IPv6 and alternating responses through each cache layer. Confirm production POST policy responses stay private and uncached.
-3. Once approved and verified, preserve all existing entries in the GitHub Actions `LARAVEL_ENV_FILE` secret and include exactly the following pilot settings. The existing workflow writes the Laravel environment and rebuilds the config cache. Leave the frontend environment and GA4 Measurement ID alone.
-
-```dotenv
-ANALYTICS_ENABLED=true
-ANALYTICS_REGIONAL_DEFAULTS=true
-ANALYTICS_POLICY_VERSION=2
-ANALYTICS_APPROVED_JURISDICTIONS=US-TN
-```
-
-4. After the approved release, check Tennessee receives `opt_out_permitted`, a known nonmember receives `consent_required`, unknown geography receives `unknown`, and GPC receives `privacy_signal`. Confirm footer access, a successful opt-out and absence of requests after it, then verify GA4 ingestion in a separate authorized session. Confirm physical mobile behavior and the plain homepage’s cached asset. Browser fixtures cover workflow behavior but cannot verify the SiteGround signal or a GA4 property receipt.
-5. To roll back the region pilot, set `ANALYTICS_REGIONAL_DEFAULTS=false`, empty `ANALYTICS_APPROVED_JURISDICTIONS`, advance the version, and refresh Laravel's config cache through the existing release flow. [Full activation and rollback runbook](analytics-policy.md#activation-and-rollback)
+The live same-origin `POST /api/privacy-policy` returned `consent_required` with version `1`. Requests with `Sec-GPC: 1` returned `privacy_signal`. The completed SiteGround investigation did not find a trustworthy per-visitor country and subdivision signal for this deployment. No pilot was deployed. The release workflow enforces the [worldwide opt-in configuration](analytics-policy.md#production-configuration).
