@@ -64,7 +64,7 @@ The gallery shows the quest briefing, desktop and mobile gameplay, the Codex rea
 | Gameplay | Portfolio and results |
 | --- | --- |
 | ![The quest briefing and desktop keyboard guide](docs/screenshots/game-briefing.webp) **Quest briefing** | ![Gregory Rzeczko’s professional résumé folio](docs/screenshots/professional-resume.webp) **Professional résumé** |
-| ![A recovered Codex open above the game scene](docs/screenshots/recovered-codex.webp) **Recovered Codex** | ![Hall of Fame with a ranked podium populated by sample players](docs/screenshots/hall-of-fame.webp) **Hall of Fame** |
+| ![A recovered Codex open above the game scene](docs/screenshots/recovered-codex.webp) **Recovered Codex** | ![Hall of Fame with device filters and a ranked podium populated by sample players](docs/screenshots/hall-of-fame.webp) **Hall of Fame** |
 | ![Samurai Greg facing the Demon Samurai in the arena](docs/screenshots/demon-samurai.webp) **Demon Samurai encounter** | ![Landscape phone layout with touch controls around the game](docs/screenshots/mobile-landscape-gameplay.webp) **Mobile gameplay** |
 
 [Browse the screenshot gallery](docs/screenshots/README.md) · [Read about all seven cinematic chapters](docs/cinematic-experience.md)
@@ -132,7 +132,9 @@ Visitors can enable the cinematic soundtrack, which crossfades as the story move
 
 A ranked attempt opens a server-side session. Laravel checks session credentials, progression and completion before accepting a result. It verifies that submitted run details match the session and checks the submitted time against the recorded elapsed time. A database transaction records a qualifying score and consumes the session, so retrying a completed submission can return the existing result. Public rankings order verified results by completion time and use stable tie-breakers.
 
-The victory interface shows the Codex count, completion time and rank when available. Eligible players can submit a display name and optional location. The API stores sessions and results separately and rate-limits its endpoints. The contact endpoint validates messages, applies spam protections and sends accepted submissions through Laravel mail.
+The Hall of Fame shows each run's recorded device category. Choose All Devices, Desktop, Mobile or Tablet to update the podium, Chronicle rankings and statistics together. The overall leaderboard determines which runs qualify for registration.
+
+The victory interface shows the Codex count, completion time and rank when available. Eligible players can submit a display name and location. The API stores sessions and results separately and rate-limits its endpoints. The contact endpoint validates messages, applies spam protections and sends accepted submissions through Laravel mail.
 
 ## SEO, performance and accessibility
 

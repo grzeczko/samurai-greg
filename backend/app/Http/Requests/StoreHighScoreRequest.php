@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\HighScore;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -40,7 +41,7 @@ class StoreHighScoreRequest extends FormRequest
             'player_name' => ['required', 'string', 'max:40', 'not_regex:/[\p{Cc}\p{Bidi_Control}]/u'],
             'location' => ['required', 'string', 'max:60'],
             'completion_time_ms' => ['required', 'integer'],
-            'device_type' => ['required', 'in:desktop,mobile,tablet'],
+            'device_type' => ['required', 'in:'.implode(',', HighScore::DEVICE_TYPES)],
             'death_count' => ['nullable', 'integer', 'min:0', 'max:65535'],
             'codexes_collected' => ['nullable', 'integer', 'min:0', 'max:65535'],
             'total_codexes' => ['nullable', 'integer', 'min:0', 'max:65535'],

@@ -993,6 +993,19 @@ body.game-mobile-viewport-lock {
   color: #fecaca;
 }
 
+.score-device {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  color: inherit;
+  font-size: .85em;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.score-device svg { flex: none; }
+.high-scores-table__name .score-device { display: flex; margin-top: .15rem; }
+
 .high-scores-table {
   min-height: 0;
   overflow: auto;

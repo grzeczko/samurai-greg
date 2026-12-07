@@ -28,21 +28,6 @@ export function formatCompletionTime(milliseconds = 0) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centiseconds).padStart(2, '0')}`;
 }
 
-export function getDeviceType(isMobileGameDevice = false) {
-  if (typeof window === 'undefined' || !isMobileGameDevice) {
-    return 'desktop';
-  }
-
-  const viewport = window.visualViewport;
-  const width = Math.round(viewport?.width ?? window.innerWidth ?? 0);
-  const height = Math.round(viewport?.height ?? window.innerHeight ?? 0);
-  const shortestSide = Math.min(width, height);
-  const longestSide = Math.max(width, height);
-  const likelyTablet = shortestSide >= 700 || longestSide >= 1100 || (navigator.maxTouchPoints ?? 0) > 1;
-
-  return likelyTablet ? 'tablet' : 'mobile';
-}
-
 export function getProvisionalRank(scores = [], completionTimeMs) {
   const realScores = scores.filter(score => !score.is_placeholder && Number.isFinite(score.completion_time_ms));
 
@@ -97,10 +82,11 @@ export async function fetchHighScores(signal) {
   return payload;
 }
 
-export async function fetchChronicle(page, signal) {
+export async function fetchChronicle(page, signal, deviceType) {
   const url = new URL(HIGH_SCORES_ENDPOINT, window.location.origin);
   url.searchParams.set('view', 'chronicle');
   url.searchParams.set('page', page);
+  if (deviceType) url.searchParams.set('device_type', deviceType);
 
   const response = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' }, signal });
   const payload = await parseJsonResponse(response);

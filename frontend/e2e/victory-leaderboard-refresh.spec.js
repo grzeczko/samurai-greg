@@ -1,13 +1,14 @@
 import { writeFile } from 'node:fs/promises';
+import { env } from 'node:process';
 import { expect, test as base } from '@playwright/test';
 import { beginQuest, exitFullscreenQuest, observeExperiences } from './helpers/experience.js';
 import { openIsolatedLeaderboard } from './helpers/isolated-leaderboard.js';
 
 const test = base.extend({
-  isolated: async ({}, use, testInfo) => {
-    const leaderboard = await openIsolatedLeaderboard(testInfo.outputPath('database'));
+  isolated: async ({ browserName }, provide, testInfo) => {
+    const leaderboard = await openIsolatedLeaderboard(testInfo.outputPath(`database-${browserName}`));
     try {
-      await use(leaderboard);
+      await provide(leaderboard);
     } finally {
       await leaderboard.close();
     }
@@ -15,7 +16,7 @@ const test = base.extend({
 });
 
 test.beforeEach(() => {
-  test.skip(process.env.VICTORY_SQLITE_TESTS !== '1', 'Requires local PHP, SQLite, and backend dependencies');
+  test.skip(env.VICTORY_SQLITE_TESTS !== '1', 'Requires local PHP, SQLite, and backend dependencies');
 });
 
 const tableName = 'Samurai Greg Hall of Fame top times';
@@ -114,6 +115,10 @@ async function expectAuthoritativeRows(victory, records, highlightedId) {
   const highlighted = board.locator('.high-scores-table__row--recorded');
   await expect(highlighted).toHaveCount(1);
   await expect(highlighted).toHaveAttribute('data-run-id', String(highlightedId));
+  const deviceLabels = { desktop: 'Desktop', mobile: 'Mobile', tablet: 'Tablet' };
+  const recordedDevice = deviceLabels[records.find(score => score.id === highlightedId)?.device_type] ?? 'Unknown';
+  await expect(highlighted.locator('.score-device')).toHaveText(recordedDevice);
+  await expect(victory.locator('.victory-success .score-device')).toHaveText(recordedDevice);
 }
 
 test('desktop inline replaces the old rows with one authoritative first-place snapshot', async ({ page, context, isolated, isMobile }, testInfo) => {
@@ -136,12 +141,15 @@ test('desktop inline replaces the old rows with one authoritative first-place sn
   await beginQuest(page);
   await page.waitForFunction(() => window.__leaderboardTestStarts === 1);
   await exitFullscreenQuest(page);
+  // Simulate the client changing its device reporting after the ranked start.
+  // The HTTP User-Agent stays intact for server-side session verification.
+  await page.evaluate(() => Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }));
   const initial = await readServerRankings(isolated);
   expect(initial.map(score => score.id)).toEqual([9, 10]);
   const victory = await finishSampleRun(page, 83370);
   holdNext = true;
   const saved = await submit(page, victory, 'Sample Ronin', 'Moon Gate');
-  expect(saved).toMatchObject({ accepted: true, rank: 1, score: { id: 13 } });
+  expect(saved).toMatchObject({ accepted: true, rank: 1, score: { id: 13, device_type: 'desktop' } });
   await expect(victory.getByText(recordedMessage)).toBeVisible();
   await pendingRefresh.promise;
   expect.soft(await victory.getByRole('list', { name: tableName }).count(), 'Old ranks must not show while the new snapshot loads').toBe(0);
@@ -270,14 +278,14 @@ test('mobile retries a failed last-place submission and keeps legitimate matchin
   expect(failure.success).toBe(false);
   await expect(victory.getByRole('alert')).toHaveText('Temporary submission outage.');
   expect(await readServerRankings(isolated)).toHaveLength(2);
+  await page.setViewportSize({ width: 390, height: 844 });
   const saved = await submit(page, victory, 'Cedar', 'North Gate');
-  expect(saved).toMatchObject({ accepted: true, rank: 3, score: { id: 13 } });
+  expect(saved).toMatchObject({ accepted: true, rank: 3, score: { id: 13, device_type: 'mobile' } });
   const authoritative = await readServerRankings(isolated);
   await expectAuthoritativeRows(victory, authoritative, 13);
   expect(authoritative.filter(score => score.player_name === 'Cedar' && score.location === 'North Gate')).toHaveLength(2);
   expect(requests.filter(call => call.method === 'POST' && call.path === scoresPath)).toHaveLength(2);
 
-  await page.setViewportSize({ width: 390, height: 844 });
   await expectAuthoritativeRows(victory, authoritative, 13);
   await victory.getByRole('button', { name: 'Refresh Rankings' }).click();
   await expectAuthoritativeRows(victory, await readServerRankings(isolated), 13);

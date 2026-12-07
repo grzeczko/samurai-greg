@@ -1,4 +1,5 @@
 import { formatCodices, formatCompletionDate } from '../services/highScoreService.js';
+import ScoreDevice from './ScoreDevice.jsx';
 
 export default function HighScoresTable({ scores = [], compact = false, recordedScore }) {
   return (
@@ -26,6 +27,7 @@ export default function HighScoresTable({ scores = [], compact = false, recorded
             <span className="high-scores-table__name">
               <bdi>{score.player_name}</bdi>
               {score.location && <bdi className="high-scores-table__location">{score.location}</bdi>}
+              {!score.is_placeholder && <ScoreDevice type={score.device_type} />}
             </span>
             <span className="high-scores-table__time" data-label="Time">{score.completion_time_display}</span>
             <span className="high-scores-table__codices" data-label="Codices">{formatCodices(score)}</span>

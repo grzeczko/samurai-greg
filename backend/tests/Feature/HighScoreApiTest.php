@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\HighScore;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ class HighScoreApiTest extends TestCase
             ->assertJsonPath('scores.0.rank', 1)
             ->assertJsonPath('scores.0.player_name', 'Greg')
             ->assertJsonPath('scores.0.location', 'Chicago')
+            ->assertJsonPath('scores.0.device_type', 'desktop')
             ->assertJsonPath('scores.1.rank', 2)
             ->assertJsonPath('scores.1.player_name', 'Awaiting Challenger')
             ->assertJsonPath('scores.1.is_placeholder', true);
@@ -76,6 +78,7 @@ class HighScoreApiTest extends TestCase
             ->assertJsonPath('rank', 1)
             ->assertJsonPath('score.player_name', 'Greg')
             ->assertJsonPath('score.location', $location)
+            ->assertJsonPath('score.device_type', 'desktop')
             ->assertJsonPath('score.completion_time_display', '01:30.56')
             ->assertJsonMissingPath('score.ip_address')
             ->assertJsonMissingPath('score.ip_hash');
@@ -180,7 +183,7 @@ class HighScoreApiTest extends TestCase
             'player_name' => 'Too Slow',
             'location' => 'Dojo',
             'completion_time_ms' => 61000,
-            'device_type' => 'desktop',
+            'device_type' => 'tablet',
             'codexes_collected' => 18,
             'total_codexes' => 18,
             'death_count' => 0,
@@ -257,7 +260,7 @@ class HighScoreApiTest extends TestCase
             ->assertJsonPath('statistics.fastest_time', '01:00.00')
             ->assertJsonPath('scores.0.player_name', 'Warrior 2')
             ->assertJsonPath('scores.0.location', 'Dojo')
-            ->assertJsonMissingPath('scores.0.device_type')
+            ->assertJsonPath('scores.0.device_type', 'desktop')
             ->assertJsonMissingPath('scores.0.ip_hash')
             ->assertJsonMissingPath('scores.0.user_agent_hash')
             ->assertJsonPath('next_page', 2);
@@ -278,6 +281,104 @@ class HighScoreApiTest extends TestCase
             ->assertJsonPath('statistics.recorded_runs', 0)
             ->assertJsonPath('statistics.fastest_time', null)
             ->assertJsonPath('next_page', null);
+    }
+
+    public function test_device_rankings_filter_before_the_limit_and_keep_stable_ties(): void
+    {
+        Config::set('high_scores.limit', 3);
+        $completedAt = now();
+        $this->addScore('Fast Desktop', 'desktop', 50000, $completedAt);
+        $this->addScore('Fast Tablet', 'tablet', 51000, $completedAt);
+        $this->addScore('Unknown Device', 'legacy', 52000, $completedAt);
+        $this->addScore('Later Mobile', 'mobile', 60000, $completedAt);
+        $this->addScore('Earlier Mobile', 'mobile', 60000, $completedAt->copy()->subMinute());
+        $this->addScore('Same Timestamp Mobile', ' Mobile ', 60000, $completedAt->copy()->subMinute());
+        $this->addScore('Slow Mobile', 'mobile', 65000, $completedAt);
+        $this->addScore('Flagged Mobile', 'mobile', 40000, $completedAt, ['is_flagged' => true]);
+        $this->addScore('Unverified Mobile', 'mobile', 41000, $completedAt, ['is_verified' => false]);
+
+        $this->getJson('/api/high-scores')->assertOk()
+            ->assertJsonPath('scores.2.device_type', null)
+            ->assertJsonPath('qualification_limit', 3);
+
+        foreach (['desktop' => 'Fast Desktop', 'tablet' => 'Fast Tablet'] as $device => $name) {
+            $this->getJson("/api/high-scores?device_type={$device}")->assertOk()
+                ->assertJsonCount(1, 'scores')
+                ->assertJsonPath('scores.0.rank', 1)
+                ->assertJsonPath('scores.0.player_name', $name)
+                ->assertJsonPath('scores.0.device_type', $device);
+        }
+
+        $response = $this->getJson('/api/high-scores?device_type=mobile')->assertOk();
+        $this->assertSame([1, 2, 3], array_column($response->json('scores'), 'rank'));
+        $this->assertSame(
+            ['Earlier Mobile', 'Same Timestamp Mobile', 'Later Mobile'],
+            array_column($response->json('scores'), 'player_name')
+        );
+        $this->assertSame(['mobile', 'mobile', 'mobile'], array_column($response->json('scores'), 'device_type'));
+    }
+
+    public function test_device_filter_rejects_invalid_values_and_arrays(): void
+    {
+        foreach (['watch', 'unknown', '', 'Desktop'] as $invalid) {
+            $this->getJson("/api/high-scores?device_type={$invalid}")->assertUnprocessable()
+                ->assertJsonValidationErrors('device_type');
+        }
+        $this->getJson('/api/high-scores?view=chronicle&device_type[]=tablet')->assertUnprocessable()
+            ->assertJsonValidationErrors('device_type');
+    }
+
+    public function test_device_chronicle_scopes_pagination_stats_and_public_fields(): void
+    {
+        $completedAt = now();
+        for ($i = 1; $i <= 26; $i++) {
+            $this->addScore("Tablet {$i}", 'tablet', 60000, $completedAt, [
+                'codexes_collected' => $i === 26 ? 17 : 18,
+                'ip_hash' => 'private',
+                'user_agent_hash' => 'private',
+            ]);
+        }
+        $this->addScore('Faster Desktop', 'desktop', 50000, $completedAt, ['completion_time_display' => '00:50.00']);
+        $this->addScore('Flagged Tablet', 'tablet', 40000, $completedAt, ['is_flagged' => true]);
+        $this->addScore('Unverified Tablet', 'tablet', 41000, $completedAt, ['is_verified' => false]);
+
+        $first = $this->getJson('/api/high-scores?view=chronicle&device_type=tablet')->assertOk()
+            ->assertJsonCount(25, 'scores')
+            ->assertJsonPath('scores.0.player_name', 'Tablet 1')
+            ->assertJsonPath('next_page', 2)
+            ->assertJsonPath('statistics', ['recorded_runs' => 26, 'fastest_time' => '01:00.00', 'perfect_collections' => 25]);
+
+        $publicFields = ['id', 'rank', 'player_name', 'location', 'device_type', 'completion_time_ms',
+            'completion_time_display', 'completed_at', 'codexes_collected', 'total_codexes', 'is_placeholder'];
+        $this->assertEqualsCanonicalizing($publicFields, array_keys($first->json('scores.0')));
+
+        $this->getJson('/api/high-scores?view=chronicle&device_type=tablet&page=2')->assertOk()
+            ->assertJsonCount(1, 'scores')
+            ->assertJsonPath('scores.0.rank', 26)
+            ->assertJsonPath('scores.0.player_name', 'Tablet 26')
+            ->assertJsonMissingPath('statistics')
+            ->assertJsonPath('next_page', null);
+
+        $this->getJson('/api/high-scores?view=chronicle&device_type=mobile')->assertOk()
+            ->assertJsonPath('scores', [])
+            ->assertJsonPath('statistics', ['recorded_runs' => 0, 'fastest_time' => null, 'perfect_collections' => 0])
+            ->assertJsonPath('next_page', null);
+        $this->getJson('/api/high-scores?device_type=mobile')->assertOk()->assertJsonPath('scores', []);
+    }
+
+    private function addScore(string $name, string $device, int $milliseconds, CarbonInterface $completedAt, array $overrides = []): void
+    {
+        HighScore::query()->create([
+            'player_name' => $name,
+            'location' => 'Dojo',
+            'device_type' => $device,
+            'completion_time_ms' => $milliseconds,
+            'completion_time_display' => '01:00.00',
+            'completed_at' => $completedAt,
+            'codexes_collected' => 18,
+            'total_codexes' => 18,
+            ...$overrides,
+        ]);
     }
 
     public function test_submission_requires_portal_after_boss_and_is_idempotent(): void
