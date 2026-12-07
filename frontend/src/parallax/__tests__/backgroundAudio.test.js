@@ -82,6 +82,47 @@ describe('cinematic background audio', () => {
     expect(storage.get(AUDIO_PREFERENCE)).toBeNull();
   });
 
+  it('starts desktop music on the opt-in and prepares effects at the first eligible destination', async () => {
+    const contexts = vi.fn(function () {
+      return { state: 'running', close: vi.fn(async () => {}), decodeAudioData: vi.fn(async () => ({})) };
+    });
+    vi.stubGlobal('AudioContext', contexts);
+    const fetch = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }));
+    vi.stubGlobal('fetch', fetch);
+    const { clock, expose, media, state } = setup();
+    clock.navigator.userActivation = { isActive: true };
+    expose();
+    controller.toggle();
+    expect(media[0].play).toHaveBeenCalledOnce();
+    expect(state().starting).toBe(true);
+    controller.setDestination(3);
+    expect(contexts).not.toHaveBeenCalled();
+    controller.setDestination(5);
+    expect(contexts).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await settleToggle();
+    expect(state().enabled).toBe(true);
+  });
+
+  it('clears desktop first-press feedback when playback fails and retries on the next press', async () => {
+    const { expose, media, state } = setup({
+      createPlayer: () => {
+        const player = new Media();
+        player.play.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
+        return player;
+      },
+    });
+    expose();
+    controller.toggle();
+    expect(state().starting).toBe(true);
+    await advance(0);
+    expect(state()).toEqual({ visible: true, enabled: false });
+    controller.toggle();
+    await settleToggle();
+    expect(media[0].play).toHaveBeenCalledTimes(2);
+    expect(state()).toEqual({ visible: true, enabled: true });
+  });
+
   it('requests mobile playback immediately and reports pending, playing, then off', async () => {
     let finishStart;
     const { media, expose, state } = setup({
