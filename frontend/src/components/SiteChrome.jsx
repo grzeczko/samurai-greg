@@ -6,7 +6,7 @@ import { ShareAction } from './ShareQuestBar.jsx';
 import './cinematic-home.css';
 import QuestEntryLink from './QuestEntryLink.jsx';
 
-export function PrimaryNavigation({ playAction, onPlay, className, onActionHover, onActionPress, collapsible = false, preserveQuest = false }) {
+export function PrimaryNavigation({ playAction, onPlay, className, onActionHover, onActionPress, onDepart, collapsible = false, preserveQuest = false }) {
   const [expanded, setExpanded] = useState(false);
   const nav = useRef(null);
   const toggle = useRef(null);
@@ -37,6 +37,10 @@ export function PrimaryNavigation({ playAction, onPlay, className, onActionHover
     onClick: event => {
       if (expanded) closeMenu();
       onActionPress?.(event);
+      if (event.currentTarget.getAttribute('href')?.startsWith('/') &&
+          event.currentTarget.getAttribute('href') !== '/#quest-section' &&
+          event.currentTarget.target !== '_blank' && event.button === 0 && !event.defaultPrevented &&
+          !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) onDepart?.();
     },
   };
 
@@ -129,6 +133,7 @@ export function SiteFooter() {
         </div>
         <div className="portfolio-attribution">
           <span>Built with <a href="https://phaser.io" target="_blank" rel="noreferrer">Phaser 4</a></span>
+          <Link to="/privacy">Privacy &amp; analytics</Link>
           <a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer">GitHub Repo</a>
         </div>
       </div>

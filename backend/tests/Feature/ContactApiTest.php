@@ -35,7 +35,7 @@ class ContactApiTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertJson([
+            ->assertExactJson([
                 'success' => true,
                 'message' => 'Thanks, your message has been sent.',
             ]);
@@ -137,7 +137,7 @@ class ContactApiTest extends TestCase
 
         $response
             ->assertOk()
-            ->assertJson([
+            ->assertExactJson([
                 'success' => true,
                 'message' => 'Thanks, your message has been sent.',
             ]);

@@ -142,6 +142,8 @@ Vite generates route-specific HTML with canonical URLs, social metadata and JSON
 
 The story supports keyboard chapter navigation and reduced-motion preferences. Chapter folios manage focus when opened and closed. Targeted regressions exercise fullscreen fallback, orientation changes and blocked audio playback.
 
+Optional Google Analytics measures cinematic and gameplay milestones, résumé downloads and contact conversions after visitors opt in. See the [analytics guide](docs/analytics.md).
+
 ## Testing and quality assurance
 
 - **Vitest** covers navigation, audio, artwork loading, rendering profiles and game lifecycle logic.

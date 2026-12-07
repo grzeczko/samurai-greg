@@ -1,5 +1,6 @@
 export const recognition = [
   {
+    id: 'samurai_greg_phaser_resume_game',
     publication: 'Phaser News',
     title: 'Samurai Greg: The Interactive Résumé Built with Phaser 4 and Laravel',
     publishedOn: '2026-07-17',

@@ -47,7 +47,18 @@ jobs:
 
       - name: Build frontend
         working-directory: frontend
-        run: npm run build
+        env:
+          GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$GA_MEASUREMENT_ID" ]]; then
+            if [[ ! "$GA_MEASUREMENT_ID" =~ ^G-[A-Z0-9]{10}$ ]]; then
+              echo "Invalid VITE_GA_MEASUREMENT_ID repository variable" >&2
+              exit 1
+            fi
+            export VITE_GA_MEASUREMENT_ID="$GA_MEASUREMENT_ID"
+          fi
+          npm run build
 
       - name: Sync SiteGround Apache routing
         run: |

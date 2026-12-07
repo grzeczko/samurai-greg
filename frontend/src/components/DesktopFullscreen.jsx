@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { analytics } from '../services/analyticsService.js';
 import { X } from 'lucide-react';
 import {
   DesktopFullscreenContext, exitNativeFullscreen, fullscreenChangeEvents,
@@ -16,8 +17,9 @@ export function DesktopFullscreenProvider({ enabled, children }) {
     setExpanded(false);
   }, []);
 
-  const exit = useCallback(() => {
+  const exit = useCallback((deliberate = false) => {
     if (!requested.current) return;
+    if (deliberate === true) analytics.track('fullscreen_toggle', { fullscreen_enabled: false, experience: 'game' });
     if (fullscreenElement() === document.documentElement) {
       void exitNativeFullscreen().catch(() => {});
     } else {
@@ -41,6 +43,7 @@ export function DesktopFullscreenProvider({ enabled, children }) {
     const request = fullscreenRequestFor(target);
     requested.current = true;
     setExpanded(true);
+    analytics.track('fullscreen_toggle', { fullscreen_enabled: true, experience: 'game' });
     if (!request || fullscreenElement()) return;
     pending.current = true;
     const failed = () => { pending.current = false; };
@@ -68,7 +71,7 @@ export function DesktopFullscreenProvider({ enabled, children }) {
       if (event.key !== 'Escape' || !requested.current || document.querySelector(':is([data-quest-controls-dialog], .share-dialog)[open]')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      exit();
+      exit(true);
     };
     fullscreenChangeEvents.forEach(type => document.addEventListener(type, sync));
     fullscreenErrorEvents.forEach(type => document.addEventListener(type, failed));
@@ -91,10 +94,10 @@ export function DesktopFullscreenControls({ children }) {
   const { expanded, enter, exit } = fullscreen;
   return <div className="quest-desktop-fullscreen-controls">
     {children}
-    <button type="button" className="quest-fullscreen-open" onClick={expanded ? exit : enter}>
+    <button type="button" className="quest-fullscreen-open" onClick={expanded ? () => exit(true) : enter}>
       {expanded ? 'Exit Full Screen' : 'Full Screen'}
     </button>
-    {expanded && <button type="button" className="quest-fullscreen-close" onClick={exit}
+    {expanded && <button type="button" className="quest-fullscreen-close" onClick={() => exit(true)}
       aria-label="Close fullscreen and return to inline game">
       <X size={21} aria-hidden="true" />
     </button>}

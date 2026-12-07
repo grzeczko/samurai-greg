@@ -1,3 +1,5 @@
+import { env } from 'node:process';
+import { interceptAnalytics } from './helpers/analytics.js';
 import { expect, test } from '@playwright/test';
 import { mockGameApi, observeExperiences } from './helpers/experience.js';
 
@@ -144,8 +146,18 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   test.setTimeout(90000);
   const requests = [];
   await mockGameApi(page, requests);
+  const tracking = env.VITE_GA_MOCK === 'true' ? await interceptAnalytics(page) : null;
+  let rejectSubmission = Boolean(tracking);
+  if (tracking) {
+    await page.route('**/api/high-scores', route => {
+      if (route.request().method() !== 'POST' || !rejectSubmission) return route.fallback();
+      rejectSubmission = false;
+      return route.fulfill({ status: 422, json: { success: false, message: 'Fixture validation failure.' } });
+    });
+  }
   await observeExperiences(page);
   await page.goto('/');
+  if (tracking) await page.getByRole('button', { name: 'Accept Analytics', exact: true }).click();
   await play(page).click();
   await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
   const ready = () => page.waitForFunction(() => window.__testGame?.scene.keys.Level1?.isGameActive);
@@ -258,7 +270,26 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   await toggle(page).click();
   await page.getByLabel('Location', { exact: true }).fill('Private test');
   await page.getByRole('button', { name: 'Record My Run' }).click();
+  if (tracking) {
+    await expect(page.getByText('Fixture validation failure.')).toBeVisible();
+    expect(tracking.events('leaderboard_submit')).toHaveLength(0);
+    await page.getByRole('button', { name: 'Record My Run' }).click();
+  }
   await expect(page.getByText('Local QA run recorded.')).toBeVisible();
+  if (tracking) {
+    await expect.poll(() => tracking.events('leaderboard_submit').length).toBe(1);
+    expect(tracking.events('codex_collected')).toHaveLength(18);
+    expect(tracking.events('codex_read').filter(event => event.source_surface === 'collection')).toHaveLength(18);
+    expect(tracking.events('codex_read').filter(event => event.source_surface === 'victory_codex')).toHaveLength(1);
+    expect(tracking.events('boss_encounter')).toHaveLength(1);
+    expect(tracking.events('boss_defeated')).toHaveLength(1);
+    expect(tracking.events('game_complete')).toHaveLength(1);
+    const time = await page.evaluate(() => window.__testGame.scene.keys.Level1.completionTimeMs);
+    expect(tracking.events('game_complete')[0]).toMatchObject({ completion_time_ms: time, ranked_eligible: true });
+    expect(tracking.events('leaderboard_submit')[0]).toMatchObject({ rank: 1, completion_time_ms: time });
+    expect(tracking.events('page_view')).toHaveLength(1);
+    expect(JSON.stringify(tracking.payloads)).not.toMatch(/local-test-session|local-test-token|Fullscreen QA|Private test/);
+  }
   await expect(stats).toContainText('Hall of Fame rank');
   await expect(actions.getByRole('link', { name: 'Hall of Fame', exact: true })).toHaveAttribute('href', '/hall-of-fame#run-42');
   const path = request => new URL(request.url).pathname;
@@ -266,6 +297,7 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   expect(requests.find(request => request.method === 'POST' && path(request).endsWith('/high-scores'))?.body)
     .toMatchObject({ session_id: 'local-test-session', player_name: 'Fullscreen QA', codexes_collected: 18 });
   await page.getByRole('button', { name: 'Play Again', exact: true }).click();
+  if (tracking) await expect.poll(() => tracking.events('game_replay').length).toBe(1);
   await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed' })).toHaveCount(0);
   await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene'));
   await expect(exitToggle(page)).toBeVisible();

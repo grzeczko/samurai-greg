@@ -1,3 +1,5 @@
+import { trackProject } from '../analytics/portfolio.js';
+import { analytics } from '../services/analyticsService.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -193,7 +195,11 @@ function CodexEntry({ codex }) {
   const destination = codexDestination(codex.url);
 
   return (
-    <details className="victory-entry">
+    <details className="victory-entry" onToggle={event => {
+      if (event.currentTarget.open) analytics.track('codex_read', {
+        codex_id: codex.id, codex_category: codex.zone, source_surface: 'victory_codex',
+      });
+    }}>
       <summary>
         <span className="victory-entry-icon" aria-hidden="true"
           style={{ '--icon-accent': theme.accent, '--rarity-accent': rarityColor[codex.rarity] }}>{theme.iconLabel}</span>
@@ -207,7 +213,7 @@ function CodexEntry({ codex }) {
         {codex.technologies?.length > 0 && <p className="victory-entry-tech"><strong>Technologies studied</strong><br />
           {codex.technologies.join(', ')}
         </p>}
-        {destination && <a href={destination} target="_blank" rel="noreferrer" className="victory-codex-link">
+        {destination && <a href={destination} target="_blank" rel="noreferrer" className="victory-codex-link" onClick={() => trackProject(destination, 'victory_codex')}>
           <ExternalLink aria-hidden="true" /> {codex.urlLabel || `Visit ${title}`}
         </a>}
       </div>
@@ -249,7 +255,8 @@ function VictoryActions({ achievement, record, onPlayAgain }) {
       <Link className="victory-button victory-button--primary" to="/resume"><FileText aria-hidden="true" /> View Professional Résumé</Link>
       <div className="victory-secondary">
         {Object.entries(RESUME_FILES).map(([format, file]) => (
-          <a key={format} className="victory-button" href={file.href} download={file.filename}>
+          <a key={format} className="victory-button" href={file.href} download={file.filename}
+            onClick={() => analytics.track('resume_download', { file_format: format, source_surface: 'victory' })}>
             <Download aria-hidden="true" /> Download {format.toUpperCase()}
           </a>
         ))}

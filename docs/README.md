@@ -8,6 +8,7 @@
 | [Mobile experience](mobile-experience.md) | Rendering profiles, orientation and touch input |
 | [Audio system](audio-system.md) | Chapter music, sword effects and gameplay audio |
 | [Hall of Fame and contact](hall-of-fame.md) | Ranked runs, public results and privacy |
+| [Google Analytics 4](analytics.md) | Consent, event schema, property setup and verification |
 | [SEO and performance](seo-and-performance.md) | Route HTML, metadata, accessibility and measurement |
 | [Local development](local-development.md) | Set up the frontend and the Laravel API |
 | [Testing](testing.md) | Unit, feature, browser and production-build checks |

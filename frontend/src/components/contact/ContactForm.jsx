@@ -1,3 +1,4 @@
+import { analytics } from '../../services/analyticsService.js';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Cloud, DraftingCompass, LoaderCircle, MapPin, Music, Palette, Send } from 'lucide-react';
 import { sendContactMessage } from '../../services/contactService.js';
@@ -218,6 +219,7 @@ export default function ContactForm() {
       return;
     }
 
+    const analyticsPermission = analytics.token();
     submissionPending.current = true;
     setIsSubmitting(true);
 
@@ -227,6 +229,10 @@ export default function ContactForm() {
         recaptcha_token: recaptchaToken,
       });
 
+      // The honeypot deliberately returns the normal success response without sending mail.
+      if (!formData.contact_reference) {
+        analytics.track('generate_lead', { source_surface: 'contact_page' }, analyticsPermission);
+      }
       setFormData(initialFormState);
       resetCaptcha();
       setStatus({

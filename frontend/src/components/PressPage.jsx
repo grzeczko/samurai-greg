@@ -1,3 +1,4 @@
+import { trackPress } from '../analytics/portfolio.js';
 import { useEffect, useRef } from 'react';
 import { pressPage } from '../data/pressPage.js';
 import { recognitionByDate, formatPublicationDate } from '../data/recognition.js';
@@ -29,7 +30,7 @@ export default function PressPage() {
                 </div>
                 <h2>{entry.title}</h2>
                 <p>{entry.description}</p>
-                <a className="press-article-link" href={entry.url}>
+                <a className="press-article-link" href={entry.url} onClick={() => trackPress(entry)}>
                   Read Full Article <span aria-hidden="true">↗</span>
                   <span className="sr-only"> on {entry.publication || entry.title}</span>
                 </a>

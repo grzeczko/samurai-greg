@@ -1,8 +1,11 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { createBrowserRouter, RouterProvider, Outlet, useLocation } from 'react-router-dom';
 import QuestDiagnosticExport from './components/QuestDiagnosticExport.jsx';
 import { QUEST_DIAGNOSTICS_BUILD } from './experience/questDiagnostics.js';
 import Home from './components/Home.jsx';
+import PrivacyPage from './components/PrivacyPage.jsx';
+import { AnalyticsPreferences } from './analytics/AnalyticsPreferences.jsx';
+import { analytics } from './services/analyticsService.js';
 const LegacyGame = lazy(() => import('./components/GameContainer.jsx'));
 import ContactPage from './components/ContactPage.jsx';
 import ResumePage from './components/ResumePage.jsx';
@@ -32,6 +35,7 @@ function SeoRouteEffects() {
   useEffect(() => {
     applySeoForRoute(location.pathname);
   }, [location.pathname]);
+  useLayoutEffect(() => { analytics.observeRoute(location); }, [location]);
 
   return null;
 }
@@ -42,7 +46,8 @@ function SiteLayout() {
   useEffect(() => {
     if (pathname !== '/') exit();
   }, [pathname, exit]);
-  return <><SeoRouteEffects /><Outlet /></>;
+  const showPreferences = pathname !== '/privacy' && !(pathname === '/' && lightweightHome);
+  return <><SeoRouteEffects /><Outlet />{showPreferences && <AnalyticsPreferences />}</>;
 }
 
 const router = createBrowserRouter([{
@@ -51,6 +56,7 @@ const router = createBrowserRouter([{
     ...(import.meta.env.DEV ? [{ path: '/intro-preview', element: <Suspense fallback={<p>Loading preview…</p>}><IntroPreview /></Suspense> }] : []),
     { path: '/', element: homepage },
     { element: <PortfolioLayout />, children: [
+      { path: '/privacy', element: <PrivacyPage /> },
       { path: '/home', element: <Home /> },
       { path: '/resume', element: <ResumePage /> },
       { path: '/press', element: <Suspense fallback={<p className="portfolio-route-loading" role="status">Loading press coverage…</p>}><PressPage /></Suspense> },

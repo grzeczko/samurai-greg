@@ -384,6 +384,7 @@ export function createBackgroundAudio(onState, {
     },
     toggle() {
       const playing = players.some(player => player.playing || player.pending);
+      const previous = wanted;
       wanted = !(wanted && playing);
       persist();
       if (wanted) {
@@ -403,6 +404,7 @@ export function createBackgroundAudio(onState, {
         for (const player of players) if (player.pending) stop(player, true);
         fade(null, AUDIO_TIMING.toggle, () => { duck = 1; });
       }
+      return previous === wanted ? undefined : wanted;
     },
     destroy() {
       if (disposed) return;

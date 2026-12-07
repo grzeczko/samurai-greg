@@ -1,7 +1,9 @@
+import { chapterNames } from './chapterNames.js';
+
 export const CHAPTERS = [
   {
     numeral: 'I',
-    title: 'The Beginning',
+    title: chapterNames[0],
     place: 'Connecticut',
     accent: '#9ab9a3',
     teaser: 'In the quiet lands of Connecticut, a young warrior discovered a power unlike any other…',
@@ -20,7 +22,7 @@ export const CHAPTERS = [
   },
   {
     numeral: 'II',
-    title: 'The Journey',
+    title: chapterNames[1],
     place: 'New York City',
     accent: '#9cb8cd',
     teaser: 'A world where ambition never slept.',
@@ -39,7 +41,7 @@ export const CHAPTERS = [
   },
   {
     numeral: 'III',
-    title: 'Mastery',
+    title: chapterNames[2],
     place: 'The Art of Engineering',
     accent: '#c3aa77',
     teaser: 'Yet mastery was never his final destination.',
@@ -60,7 +62,7 @@ export const CHAPTERS = [
   },
   {
     numeral: 'IV',
-    title: 'Darkness Falls',
+    title: chapterNames[3],
     place: 'The Shadow Rises',
     accent: '#d2929d',
     teaser: 'From the shadows emerged a formidable adversary — the Demon Samurai.',
@@ -82,7 +84,7 @@ export const CHAPTERS = [
   },
   {
     numeral: 'V',
-    title: 'The Crossroads',
+    title: chapterNames[4],
     place: 'Nashville',
     accent: '#daa66f',
     teaser: 'At the crossroads, he faced a choice…',
@@ -101,7 +103,7 @@ export const CHAPTERS = [
   },
   {
     numeral: 'VI',
-    title: 'The Final Quest',
+    title: chapterNames[5],
     place: 'The Lost Codex',
     accent: '#b6a7cd',
     teaser: 'To restore the Golden Résumé, the codices would have to be recovered…',
@@ -120,7 +122,7 @@ export const CHAPTERS = [
   },
   {
     numeral: 'VII',
-    title: 'Enter the Game',
+    title: chapterNames[6],
     place: 'The Challenge',
     accent: '#efcc83',
     teaser: 'The blade is ready. The temple awaits.',

@@ -24,7 +24,9 @@
     RewriteRule ^hall-of-fame(?:\.html)?/*$ /hall-of-fame [R=301,L,NC]
     RewriteCond %{REQUEST_URI} !^/contact$
     RewriteRule ^contact(?:\.html)?/*$ /contact [R=301,L,NC]
-    RewriteRule ^(home|resume|press|hall-of-fame|contact)$ $1.html [END]
+    RewriteCond %{REQUEST_URI} !^/privacy$
+    RewriteRule ^privacy(?:\.html)?/*$ /privacy [R=301,L,NC]
+    RewriteRule ^(home|resume|press|hall-of-fame|contact|privacy)$ $1.html [END]
     RewriteCond %{ENV:REDIRECT_STATUS} ^$
     RewriteRule ^404\.html$ - [R=404,L]
     RewriteRule ^404\.html$ - [END]

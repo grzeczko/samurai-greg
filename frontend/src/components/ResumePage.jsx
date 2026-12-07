@@ -1,3 +1,4 @@
+import { trackProject } from '../analytics/portfolio.js';
 import {
   Globe2, MapPin, MessageSquareCode, SquareCode, UsersRound,
 } from 'lucide-react';
@@ -56,6 +57,7 @@ function InlineLinkedText({ text }) {
         target="_blank"
         rel="noreferrer"
         className="folio-link"
+        onClick={() => trackProject(nextMatch.link.href, 'resume_page')}
       >
         {nextMatch.link.text}
       </a>

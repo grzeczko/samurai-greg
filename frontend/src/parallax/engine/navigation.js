@@ -69,7 +69,7 @@ export function createNavigation(root, config) {
       n.current = n.target = mapProgress(t);
       n.stop = nearestStop(n.target);
     },
-    goTo(stop) {
+    goTo(stop, method) {
       if (destroyed || !Number.isFinite(stop)) return false;
       stop = clamp(Math.round(stop), 0, lastStop);
       const to = STOPS[stop];
@@ -81,13 +81,13 @@ export function createNavigation(root, config) {
       n.play = { from: n.current, cut, start: performance.now(), blockedAt: null };
       n.target = to;
       n.stop = stop;
-      config.onDestination?.(stop);
+      config.onDestination?.(stop, method, visibleStop);
       return true;
     },
-    next() { return n.goTo(n.stop + 1); },
-    previous() { return n.goTo(n.stop - 1); },
-    beginning() { return n.goTo(0); },
-    final() { return n.goTo(lastStop); },
+    next(method) { return n.goTo(n.stop + 1, method); },
+    previous(method) { return n.goTo(n.stop - 1, method); },
+    beginning(method) { return n.goTo(0, method); },
+    final(method) { return n.goTo(lastStop, method); },
     update(time, prepare) {
       const play = n.play;
       const duration = config.reducedMotion() ? NAVIGATION.reducedMotionMs : NAVIGATION.transitionMs;
@@ -122,10 +122,10 @@ export function createNavigation(root, config) {
     },
   };
 
-  function step(direction) {
+  function step(direction, method) {
     if (n.transitioning) return;
-    if (direction > 0) n.next();
-    else n.previous();
+    if (direction > 0) n.next(method);
+    else n.previous(method);
   }
 
   function captures(delta, excluded = false) {
@@ -180,7 +180,7 @@ export function createNavigation(root, config) {
     if (wheel.delta < (mouseLike ? NAVIGATION.mouseWheelThreshold : NAVIGATION.trackpadThreshold)) return;
     wheel.consumed = true;
     acceptedWheelAt = now;
-    step(direction);
+    step(direction, 'scroll');
   }, { passive: false });
 
   listen(root, 'touchstart', event => {
@@ -209,7 +209,7 @@ export function createNavigation(root, config) {
     if (swipe?.intent !== 'story' || zoomed() || !config.isActive()) return;
     const dy = swipe.y - event.changedTouches[0].clientY;
     const dx = swipe.x - event.changedTouches[0].clientX;
-    if (Math.abs(dy) >= NAVIGATION.swipeThreshold && Math.abs(dy) > Math.abs(dx) * 1.25 && alignForCapture()) step(Math.sign(dy));
+    if (Math.abs(dy) >= NAVIGATION.swipeThreshold && Math.abs(dy) > Math.abs(dx) * 1.25 && alignForCapture()) step(Math.sign(dy), 'swipe');
   }, { passive: true });
   listen(root, 'touchcancel', () => { touch = null; }, { passive: true });
 
@@ -243,10 +243,10 @@ export function createNavigation(root, config) {
       : event.key === ' ' ? (event.shiftKey ? -1 : 1) : 0;
     if (direction && captures(direction) && alignForCapture()) {
       event.preventDefault();
-      if (!event.repeat) step(direction);
+      if (!event.repeat) step(direction, 'keyboard');
     } else if (['Home', 'End'].includes(event.key) && config.isActive() && !zoomed() && alignForCapture()) {
       event.preventDefault();
-      if (event.key === 'Home') n.beginning(); else n.final();
+      if (event.key === 'Home') n.beginning('keyboard'); else n.final('keyboard');
     }
   });
 
