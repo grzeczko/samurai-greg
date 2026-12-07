@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
+import { artworkBands } from './artwork-bands.js';
 import { MOBILE_RENDERING } from '../src/parallax/engine/mobileBudget.js';
 
 // Build optimized mobile variants from the existing approved mobile WebPs.
@@ -27,6 +28,20 @@ export function parallaxAssets() {
   }
   return {
     name: 'canonical-parallax-assets',
+    resolveId(id) {
+      if (id === 'virtual:parallax-artwork-bands') return '\0' + id;
+    },
+    async load(id) {
+      if (id !== '\0virtual:parallax-artwork-bands') return;
+      const bands = {};
+      for (const filename of files.filter(name => name.startsWith('s1_'))) {
+        const path = resolve(directory, filename);
+        this.addWatchFile(path);
+        const geometry = await artworkBands(path);
+        if (geometry) bands[filename.slice(0, -5)] = geometry;
+      }
+      return 'export default ' + JSON.stringify(bands) + ';';
+    },
     configureServer(server) {
       for (const profile of Object.keys(MOBILE_RENDERING)) {
         server.middlewares.use(`/parallax/mobile-${profile}/`, async (request, response, next) => {
