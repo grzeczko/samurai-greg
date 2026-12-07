@@ -38,6 +38,19 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+.analytics-panel[data-analytics-expanded] p {
+  position: static;
+  grid-column: 1 / -1;
+  width: auto;
+  height: auto;
+  margin: .25rem;
+  clip-path: none;
+}
+
+.analytics-panel[data-analytics-expanded] .analytics-choices button:only-child {
+  grid-column: 1 / -1;
+}
+
 .analytics-panel a {
   display: inline-flex;
   align-items: center;

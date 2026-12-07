@@ -9,7 +9,7 @@ const config = { id: 'G-FAKE123456', scriptUrl: '/mock.js', debug: true };
 const homepage = { pathname: '/', search: '' };
 const flush = () => new Promise(resolve => queueMicrotask(resolve));
 
-function fixture(saved) {
+function fixture(saved, lookup = null) {
   const scripts = [];
   const cookies = [];
   const handlers = {};
@@ -24,10 +24,10 @@ function fixture(saved) {
       createElement: () => ({}),
       getElementById: id => scripts.find(node => node.id === id),
     },
-    localStorage: { getItem: () => saved, setItem: vi.fn() },
+    localStorage: { getItem: () => saved, setItem: vi.fn(), removeItem: vi.fn() },
     addEventListener: (name, handler) => { handlers[name] = handler; },
   };
-  const service = createAnalytics(view, config);
+  const service = createAnalytics(view, config, lookup);
   const commands = kind => (view.dataLayer ?? []).map(args => Array.from(args)).filter(([command]) => command === kind);
   const events = () => commands('event').map(([, name, payload]) => ({ name, payload }));
   const accept = () => {
@@ -46,6 +46,7 @@ describe('configuration and payload safety', () => {
     expect(analyticsConfig({ ...production, VITE_GA_MEASUREMENT_ID: 'G-invalid' }, origin)).toBeNull();
     const env = { ...production, VITE_GA_MEASUREMENT_ID: config.id };
     expect(analyticsConfig(env, origin)).toMatchObject({ id: config.id, debug: false });
+    expect(analyticsConfig({ ...env, VITE_GA_DISABLED: 'true' }, origin)).toBeNull();
     expect(analyticsConfig(env, new URL('http://localhost'))).toBeNull();
     expect(analyticsConfig({ ...env, DEV: true, MODE: 'development' }, origin)).toBeNull();
     expect(analyticsConfig({ ...env, MODE: 'test' }, origin)).toBeNull();
@@ -146,6 +147,66 @@ describe('tag lifecycle and page views', () => {
     healthy.view.gtag = () => { throw new Error('tag blocked'); };
     healthy.service.track('sword_draw');
     await flush();
+  });
+});
+
+describe('regional policy lifecycle', () => {
+  it('resolves once per document, never stores automatic permission, and drops pre-permission actions', async () => {
+    let resolve;
+    const lookup = vi.fn(() => new Promise(done => { resolve = done; }));
+    const { service, scripts, events, view } = fixture(undefined, lookup);
+    service.observeRoute(homepage);
+    service.track('sword_draw');
+    service.observeRoute({ pathname: '/press' });
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(scripts).toHaveLength(0);
+
+    resolve('opt_out_permitted');
+    await flush();
+    scripts[0].onload();
+    expect(service.decision()).toBe('regional_default');
+    expect(service.preference()).toBeNull();
+    expect(view.localStorage.setItem).not.toHaveBeenCalledWith('samurai-greg-analytics', expect.anything());
+    expect(events().map(event => [event.name, event.payload.page_path])).toEqual([['page_view', '/press']]);
+  });
+
+  it('revalidates restored documents, deduplicates the existing page and revokes a former regional default', async () => {
+    const lookup = vi.fn().mockResolvedValueOnce('opt_out_permitted')
+      .mockResolvedValueOnce('opt_out_permitted').mockResolvedValueOnce('consent_required');
+    const { service, scripts, handlers, events, commands } = fixture(undefined, lookup);
+    service.observeRoute(homepage);
+    await flush();
+    scripts[0].onload();
+    handlers.pageshow({ persisted: true });
+    expect(service.track('sword_draw')).toBe(false);
+    await flush();
+    expect(events()).toHaveLength(1);
+
+    handlers.pageshow({ persisted: true });
+    await flush();
+    expect(service.decision()).toBe('consent_required');
+    expect(commands('consent').at(-1)[2].analytics_storage).toBe('denied');
+    expect(service.track('sword_draw')).toBe(false);
+    service.changePreference('accepted');
+    await flush();
+    expect(events()).toHaveLength(2);
+    expect(scripts).toHaveLength(1);
+  });
+
+  it('keeps saved rejection and avoids automatic collection if storage is unavailable', async () => {
+    const lookup = async () => 'opt_out_permitted';
+    const rejected = fixture('rejected', lookup);
+    rejected.service.observeRoute(homepage);
+    const blocked = fixture(undefined, lookup);
+    blocked.view.localStorage.setItem.mockImplementation(() => { throw new Error('no storage'); });
+    blocked.service.observeRoute(homepage);
+    await flush();
+    expect(rejected.scripts).toHaveLength(0);
+    expect(rejected.service.decision()).toBe('rejected');
+    expect(blocked.scripts).toHaveLength(0);
+    expect(blocked.service.decision()).toBe('consent_required');
+    blocked.service.changePreference('accepted');
+    expect(blocked.scripts).toHaveLength(1);
   });
 });
 

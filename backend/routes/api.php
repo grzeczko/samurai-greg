@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\AnalyticsPolicyController;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\HighScoreController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/privacy-policy', AnalyticsPolicyController::class);
 
 Route::post('/contact', ContactController::class)
     ->middleware('throttle:contact');

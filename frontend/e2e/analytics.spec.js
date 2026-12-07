@@ -372,6 +372,8 @@ for (const orientation of ['portrait', 'landscape']) {
     const nav = page.getByRole('navigation', { name: 'Chapter navigation', exact: true });
     const next = nav.getByRole('button', { name: 'Next chapter' });
     if (orientation === 'portrait') {
+      // The cinematic loader can finish fading after it receives the done class.
+      await next.tap({ trial: true });
       const { x, y } = await touchTarget(next);
       await page.touchscreen.tap(x, y);
       await expect(page.locator('.chapter[data-chapter=I].reading')).toBeVisible();
@@ -426,4 +428,92 @@ test('initial consent fits the static opening on a narrow phone', async ({ page 
   await touchTarget(floatingConsent(page).getByRole('link', { name: 'Privacy notice' }));
   expect(await page.evaluate(() => ({ viewport: innerWidth, width: document.documentElement.scrollWidth })))
     .toEqual({ viewport: 320, width: 320 });
+});
+
+for (const orientation of ['portrait', 'landscape']) {
+  test(`initial consent preferences are unobtrusive by default in ${orientation}`, async ({ page, isMobile }, testInfo) => {
+    test.skip(!isMobile && orientation === 'portrait', 'Desktop uses its native viewport');
+    if (isMobile && orientation === 'landscape') await page.setViewportSize(landscapes[testInfo.project.name]);
+    const tracking = await interceptAnalytics(page, { policy: 'opt_out_permitted' });
+    await page.goto('/');
+    await expect.poll(() => tracking.events('page_view').length).toBe(1);
+    expect(tracking.tagRequests).toHaveLength(1);
+    await expect(accept(page)).toHaveCount(0);
+    await expect(reject(page)).toHaveCount(0);
+    const trigger = await touchTarget(preferences(page));
+    if (isMobile) await page.touchscreen.tap(trigger.x, trigger.y);
+    else await page.mouse.click(trigger.x, trigger.y);
+    await expect(floatingConsent(page).getByRole('status')).toContainText('Optional usage analytics are enabled');
+    const disable = await touchTarget(page.getByRole('button', { name: 'Disable Analytics' }));
+    if (isMobile) await page.touchscreen.tap(disable.x, disable.y);
+    else await page.mouse.click(disable.x, disable.y);
+    expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBe('rejected');
+    await page.reload();
+    await expect(page.locator('.portfolio-opening')).toBeVisible();
+    await page.goto('/privacy');
+    await expect(page.getByRole('status')).toHaveText('Analytics are disabled.');
+    await expect(page.locator('.analytics-panel')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Analytics preferences' })).toHaveCount(1);
+    expect(tracking.tagRequests).toHaveLength(1);
+    expect(tracking.events('page_view')).toHaveLength(1);
+    await accept(page).click();
+    await expect.poll(() => tracking.events('page_view').map(item => item.page_path)).toEqual(['/', '/privacy']);
+    expect(tracking.external).toEqual([]);
+  });
+}
+
+test('a slow policy preserves navigation and never replays earlier events', async ({ page }) => {
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  const tracking = await interceptAnalytics(page, { policy: async route => {
+    await hold;
+    await route.fulfill({ json: { analytics_policy: 'opt_out_permitted', policy_version: '2' } });
+  } });
+  await page.goto('/resume', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible();
+  await expect(accept(page)).toHaveCount(0);
+  expect(tracking.tagRequests).toHaveLength(0);
+  await page.evaluate(() => document.querySelector('a[download]').click());
+  release();
+  await expect.poll(() => tracking.events('page_view').map(item => item.page_path)).toEqual(['/resume']);
+  expect(tracking.events('resume_download')).toHaveLength(0);
+  expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBeNull();
+  expect(JSON.stringify(tracking.payloads)).not.toMatch(/analytics_policy|policy_version|US-OR/);
+});
+
+test('unknown policy keeps consent in the viewport', async ({ page }) => {
+  const tracking = await interceptAnalytics(page, { policy: 'unknown' });
+  await page.goto('/');
+  await touchTarget(accept(page));
+  await touchTarget(reject(page));
+  expect(tracking.tagRequests).toHaveLength(0);
+});
+
+for (const source of ['navigator', 'server']) {
+  test(`a ${source} privacy signal takes precedence over saved acceptance`, async ({ page }) => {
+    const tracking = await interceptAnalytics(page, { policy: source === 'server' ? 'privacy_signal' : 'opt_out_permitted' });
+    await page.addInitScript(mode => {
+      localStorage.setItem('samurai-greg-analytics', 'accepted');
+      if (mode === 'navigator') Object.defineProperty(navigator, 'globalPrivacyControl', { value: true });
+    }, source);
+    await page.goto('/privacy');
+    await expect(page.getByRole('status')).toContainText('your browser sends a privacy signal');
+    await expect(accept(page)).toHaveCount(0);
+    expect(tracking.tagRequests).toHaveLength(0);
+  });
+}
+
+test('withdrawal synchronizes with already enabled tabs', async ({ context, page }) => {
+  const other = await context.newPage();
+  const first = await interceptAnalytics(page, { policy: 'opt_out_permitted' });
+  const second = await interceptAnalytics(other, { policy: 'opt_out_permitted' });
+  await Promise.all([page.goto('/privacy'), other.goto('/resume')]);
+  await expect.poll(() => first.events('page_view').length).toBe(1);
+  await expect.poll(() => second.events('page_view').length).toBe(1);
+  await page.getByRole('button', { name: 'Disable Analytics' }).click();
+  await preferences(other).click();
+  await expect(floatingConsent(other).getByRole('status')).toHaveText('Analytics are disabled.');
+  await navigate(other, 'Press & Recognition');
+  await expect(other).toHaveURL(/\/press$/);
+  expect(second.events('page_view')).toHaveLength(1);
 });

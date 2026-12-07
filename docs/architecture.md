@@ -4,7 +4,7 @@ The frontend is a Vite-built React application. React Router owns the public por
 
 - [`frontend/src/parallax/`](../frontend/src/parallax/) contains the cinematic renderer, chapter navigation and soundtrack controller. Shared chapter copy lives in [`cinematicStory.js`](../frontend/src/data/cinematicStory.js).
 - [`frontend/src/game/`](../frontend/src/game/) contains the lazy-loaded Phaser game, including scenes, player input, enemies, collectibles and the Golden Gate. The event bridge connects Phaser to React overlays for briefings, Codices, pause and victory.
-- [`backend/`](../backend/) is the Laravel API for contact mail and ranked results. The browser presents the run and its state, while the API validates eligibility and provides authoritative results.
+- [`backend/`](../backend/) is the Laravel API for contact mail, ranked results and [analytics policy](analytics-policy.md). The policy route is private and never enters the cinematic or game initialization path. The browser presents the run and its state, while the API validates eligibility and provides authoritative results.
 
 Cinematic and game resources have separate lifecycles. Entering gameplay releases cinematic work and audio. React owns transitions between inline and fullscreen presentations, and the active Phaser instance can be preserved across those transitions or reset to the title screen for replay.
 
