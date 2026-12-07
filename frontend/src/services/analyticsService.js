@@ -1,7 +1,19 @@
+import { analyticsDecision, browserPrivacySignal, fetchAnalyticsPolicy } from '../analytics/policy.js';
 import { analyticsPage, analyticsReferrer } from '../analytics/pages.js';
 import { validateEvent } from '../analytics/schema.js';
 
 const preferenceKey = 'samurai-greg-analytics';
+const storageProbe = preferenceKey + '-storage-check';
+
+function canSavePreference(view) {
+  try {
+    view.localStorage.setItem(storageProbe, '1');
+    view.localStorage.removeItem(storageProbe);
+    return true;
+  } catch {
+    return false;
+  }
+}
 const advertisingDenied = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
 const consentState = analytics_storage => ({ ...advertisingDenied, analytics_storage });
 const tagOptions = {
@@ -14,7 +26,7 @@ const tagOptions = {
 const googleTagId = 'samurai-greg-google-tag';
 
 export function analyticsConfig(env, location) {
-  if (!location || env.MODE === 'test') return null;
+  if (!location || env.MODE === 'test' || env.VITE_GA_DISABLED === 'true') return null;
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (loopback && env.VITE_GA_MOCK === 'true') {
     return { id: 'G-ANALYTICSTEST', scriptUrl: '/__analytics-test/gtag.js', debug: true };
@@ -25,10 +37,15 @@ export function analyticsConfig(env, location) {
   return { id, scriptUrl: 'https://www.googletagmanager.com/gtag/js?id=' + id, debug: false };
 }
 
-export function createAnalytics(view, config) {
+export function createAnalytics(view, config, lookupPolicy = fetchAnalyticsPolicy) {
   const listeners = new Set();
   const doc = view?.document;
   let preference = null;
+  let policy = lookupPolicy ? 'pending' : 'consent_required';
+  let decision;
+  let permitted = false;
+  let checking = false;
+  let checkedAt = 0;
   let epoch = 0;
   let page = null;
   let sentPath = null;
@@ -44,14 +61,25 @@ export function createAnalytics(view, config) {
       const saved = view.localStorage.getItem(preferenceKey);
       if (['accepted', 'rejected'].includes(saved)) preference = saved;
     } catch { /* A blocked store is limited to this document. */ }
-    view[disableKey] = preference !== 'accepted';
+    view[disableKey] = true;
     view.addEventListener('storage', event => {
       if (event.key !== preferenceKey && event.key !== null) return;
       changePreference(event.newValue === 'accepted' ? 'accepted' : 'rejected', false);
     });
+    view.addEventListener('pageshow', event => {
+      if (event.persisted) void refreshPolicy();
+    });
+    doc.addEventListener?.('visibilitychange', () => {
+      if (doc.visibilityState !== 'visible') return;
+      if (checkedAt && Date.now() - checkedAt >= 300_000) void refreshPolicy();
+      else applyDecision();
+    });
   }
+  decision = analyticsDecision({ policy, preference, privacySignal: config && browserPrivacySignal(view) });
+  permitted = decision === 'accepted' || decision === 'regional_default';
+  if (config && ['rejected', 'privacy_signal'].includes(decision)) clearCookies();
 
-  const active = () => !!config && preference === 'accepted' && status !== 'failed';
+  const active = () => !!config && permitted && !checking && status !== 'failed';
   const token = () => active() ? epoch : null;
   const command = (...args) => {
     try { transport.gtag(...args); } catch { /* Analytics remains best effort. */ }
@@ -121,6 +149,7 @@ export function createAnalytics(view, config) {
       if (!active()) {
         frame.remove();
         status = 'idle';
+        sentPath = null;
         return;
       }
       loadTag(frame.contentWindow);
@@ -183,31 +212,55 @@ export function createAnalytics(view, config) {
     } catch { /* Cookies can be inaccessible under browser privacy settings. */ }
   }
 
+  function applyDecision() {
+    const before = decision;
+    const wasPermitted = permitted;
+    decision = analyticsDecision({ policy, preference, privacySignal: browserPrivacySignal(view) });
+    permitted = decision === 'accepted' || decision === 'regional_default';
+    view[disableKey] = transport[disableKey] = !active();
+
+    if (wasPermitted !== permitted) {
+      epoch++;
+      if (configured) command('consent', 'update', consentState(permitted ? 'granted' : 'denied'));
+      if (!permitted) {
+        pending = [];
+        sentPath = null;
+        previousLocation = '';
+        latestContext = null;
+      }
+    }
+
+    if (!permitted && (wasPermitted || ['privacy_signal', 'disabled', 'rejected'].includes(decision))) {
+      if (before !== decision) clearCookies();
+    }
+    if (active()) pageView();
+    if (before !== decision) listeners.forEach(listener => listener());
+  }
+
+  async function refreshPolicy() {
+    if (!lookupPolicy || checking) return;
+    checking = true;
+    if (pending.some(event => event.name === 'page_view')) sentPath = null;
+    pending = [];
+    view[disableKey] = transport[disableKey] = true;
+
+    let next;
+    try { next = await lookupPolicy(view); } catch { next = 'unknown'; }
+    if (next === 'opt_out_permitted' && !preference && !canSavePreference(view)) next = 'consent_required';
+    if (next !== 'unknown' || !['disabled', 'privacy_signal'].includes(policy)) policy = next;
+    checking = false;
+    checkedAt = Date.now();
+    applyDecision();
+  }
+
   function changePreference(next, persist = true) {
     if (!config || preference === next || !['accepted', 'rejected'].includes(next)) return;
-    const wasAccepted = preference === 'accepted';
+    if (persist && ['disabled', 'privacy_signal'].includes(decision)) return;
     preference = next;
-    epoch++;
-    view[disableKey] = transport[disableKey] = !active();
     if (persist) {
-      try { view.localStorage.setItem(preferenceKey, next); } catch { /* Keep the session preference. */ }
+      try { view.localStorage.setItem(preferenceKey, next); } catch { /* Keep this document’s preference. */ }
     }
-    if (next === 'accepted') {
-      if (configured) {
-        command('consent', 'update', consentState('granted'));
-      }
-      pageView();
-    } else {
-      pending = [];
-      sentPath = null;
-      previousLocation = '';
-      latestContext = null;
-      if (wasAccepted) {
-        if (configured) command('consent', 'update', consentState('denied'));
-        clearCookies();
-      }
-    }
-    listeners.forEach(listener => listener());
+    applyDecision();
   }
 
   function track(name, params = {}, generation = token()) {
@@ -219,6 +272,7 @@ export function createAnalytics(view, config) {
   return {
     available: !!config,
     preference: () => preference,
+    decision: () => decision,
     subscribe: listener => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -228,7 +282,8 @@ export function createAnalytics(view, config) {
     observeRoute(location) {
       if (!config) return;
       page = analyticsPage(location, view.location.origin);
-      pageView();
+      if (lookupPolicy && !checkedAt) void refreshPolicy();
+      else pageView();
     },
     track,
     once(scope, key, name, params, generation = token()) {

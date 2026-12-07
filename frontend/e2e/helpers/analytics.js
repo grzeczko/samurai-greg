@@ -21,7 +21,7 @@ export const mockTagScript = `
   };
 `;
 
-export async function interceptAnalytics(page, { blocked = false, networkFailure = false } = {}) {
+export async function interceptAnalytics(page, { blocked = false, networkFailure = false, policy = 'consent_required' } = {}) {
   const payloads = [];
   const tagRequests = [];
   const external = [];
@@ -29,6 +29,9 @@ export async function interceptAnalytics(page, { blocked = false, networkFailure
     external.push(route.request().url());
     return route.abort();
   });
+  await page.route('**/api/privacy-policy', route => typeof policy === 'function'
+    ? policy(route)
+    : route.fulfill({ json: { analytics_policy: policy, policy_version: '1' } }));
   await page.route('**/__analytics-test/gtag.js', route => {
     tagRequests.push(route.request().url());
     return blocked ? route.abort('blockedbyclient') : route.fulfill({

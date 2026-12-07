@@ -1,11 +1,15 @@
 export const privacySections = [
   {
     heading: 'Optional usage analytics',
-    text: 'With your permission, Rzeczko.com uses Google Analytics to understand how people find the portfolio, use the cinematic story and game, and engage with the résumé, press coverage and contact page. Google receives page and referral information, interaction counts and timings, and general browser and device information. Site events exclude contact form contents, leaderboard names and locations, and private run verification data.',
+    text: 'Rzeczko.com uses optional Google Analytics, provided by Google, to understand how people find the portfolio, use the cinematic story and game, and engage with the résumé, press coverage and contact page. Google receives page and referral information, interaction counts and timings, and general browser and device information. Site events exclude contact form contents, leaderboard names and locations, and private run verification data.',
   },
   {
     heading: 'Cookies and your choice',
-    text: 'Google Analytics uses first-party cookies to distinguish visits. This site stores your analytics preference locally in your browser. You can accept or reject analytics here at any time. Rejecting after acceptance stops future analytics collection from this browser and removes accessible Google Analytics cookies. Google Analytics stores event-level data according to the site’s property retention setting.',
+    text: 'Google Analytics uses first-party cookies to distinguish visits. This site asks you to accept analytics before collection unless optional analytics are enabled by default in a reviewed jurisdiction. You can turn analytics off at any time in Analytics Preferences. Your choice is stored locally in your browser. Turning analytics off stops future collection from this browser and removes accessible Google Analytics cookies. This site disables optional analytics when it detects Global Privacy Control or Do Not Track. Google retains user- and event-level data under the site’s Analytics property retention settings.',
+  },
+  {
+    heading: 'Regional analytics settings',
+    text: 'Where regional analytics settings are active, the site may use the IP address already involved in delivering the page to determine an approximate country or region. It uses that location to select an analytics policy. The site does not store IP addresses for this lookup or include the lookup result in analytics events. If the region cannot be determined, analytics requires your acceptance.',
   },
   {
     heading: 'Hall of Fame and contact',
