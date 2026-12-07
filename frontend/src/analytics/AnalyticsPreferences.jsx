@@ -10,7 +10,7 @@ function Choices({ onChoose }) {
   </div>;
 }
 
-export function AnalyticsPreferences({ inline = false, inFlow = false }) {
+export function AnalyticsPreferences({ inline = false, compact = false }) {
   const preference = useSyncExternalStore(analytics.subscribe, analytics.preference);
   const [expanded, setExpanded] = useState(false);
   const trigger = useRef(null);
@@ -30,7 +30,7 @@ export function AnalyticsPreferences({ inline = false, inFlow = false }) {
   </section>;
 
   const open = expanded || preference === null;
-  return <aside className="analytics-preferences" data-analytics-in-flow={inFlow || undefined} aria-label="Analytics preferences">
+  return <aside className="analytics-preferences" data-analytics-compact={compact || undefined} aria-label="Analytics preferences">
     <button ref={trigger} type="button" className="analytics-trigger"
       aria-expanded={open} aria-controls={open ? 'analytics-choice-panel' : undefined}
       onClick={() => setExpanded(value => !value)} hidden={preference === null}>
@@ -39,7 +39,7 @@ export function AnalyticsPreferences({ inline = false, inFlow = false }) {
     {open && <div id="analytics-choice-panel" className="analytics-panel">
       <p>Allow optional Google Analytics to help improve the site. You can change your preference at any time.</p>
       <Choices onChoose={choose} />
-      <Link to="/privacy" onClick={() => setExpanded(false)}>Privacy notice</Link>
+      <Link to="/privacy" aria-label="Privacy notice" onClick={() => setExpanded(false)}>Privacy</Link>
     </div>}
   </aside>;
 }

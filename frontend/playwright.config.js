@@ -14,6 +14,7 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
     { name: 'firefox', testMatch: ['**/analytics.spec.js', '**/codex.spec.js', '**/polish.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js', '**/boss-endurance.spec.js', '**/desktop-fullscreen.spec.js', '**/desktop-controls.spec.js', '**/game-loading.spec.js'], use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } },
+    { name: 'tablet-webkit', testMatch: '**/analytics.spec.js', grep: /initial consent|mobile chapter navigation/, use: { ...devices['iPad (gen 7)'] } },
     { name: 'mobile-chromium', testMatch: ['**/analytics.spec.js', '**/codex.spec.js', '**/background-audio.spec.js', '**/chapter-navigation.spec.js', '**/parallax-resize.spec.js', '**/boss-endurance.spec.js', '**/game-loading.spec.js', '**/mobile-gameplay-gestures.spec.js'], use: { ...devices['Pixel 7'] } },
   ],
   webServer: { command: `VITE_PARALLAX_INTRO=true npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`, url: baseURL, reuseExistingServer: true },

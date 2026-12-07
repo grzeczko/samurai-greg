@@ -14,50 +14,116 @@
   inset-inline-start: max(.75rem, env(safe-area-inset-left));
   bottom: max(.75rem, env(safe-area-inset-bottom));
   width: max-content;
-  max-width: min(22rem, calc(100vw - 1.5rem));
+  max-width: min(22rem, calc(100vw - max(.75rem, env(safe-area-inset-left)) - max(.75rem, env(safe-area-inset-right))));
   font: 400 .875rem/1.45 system-ui, sans-serif;
   color: #f5e8cc;
 }
-.analytics-preferences[data-analytics-in-flow] {
-  position: static;
-  margin: 1rem auto;
-}
-
-@media (max-height: 740px) {
-  body:has(.cinematic-home) #root > .analytics-preferences {
-    position: static;
-    margin: 1rem auto;
-  }
-}
-
 .analytics-panel {
-  padding: .75rem 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .375rem;
+  align-items: center;
+  padding: .375rem;
+  font-size: .8125rem;
+  line-height: 1.25;
   border: 1px solid #8c744d;
   border-radius: .5rem;
   background: #17120e;
   box-shadow: 0 4px 20px #0008;
 }
-.analytics-panel p { margin: 0 0 .5rem; }
-.analytics-panel a { display: inline-block; padding-block: .35rem; color: #f0d294; text-decoration: underline; }
+.analytics-panel p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.analytics-panel a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: #f0d294;
+  text-decoration: underline;
+}
 .analytics-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
 .analytics-choices button, .analytics-trigger {
   padding: .4rem .65rem;
   min-height: 44px;
+  min-width: 44px;
   border: 1px solid #9c845d;
   border-radius: .25rem;
   color: #f5e8cc;
   background: #231a12;
   cursor: pointer;
 }
+.analytics-panel .analytics-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .375rem;
+}
+.analytics-panel .analytics-choices button { padding: .25rem .5rem; }
 .analytics-choices button:hover, .analytics-trigger:hover { background: #36271a; }
 .analytics-preferences :focus-visible, .analytics-inline :focus-visible { outline: 2px solid #f0d294; outline-offset: 3px; }
 .analytics-trigger { margin-bottom: .25rem; }
 .analytics-preferences:has(.analytics-panel) .analytics-trigger { display: block; }
 .analytics-trigger[hidden] { display: none !important; }
 
+.analytics-preferences[data-analytics-compact] {
+  bottom: max(.5rem, env(safe-area-inset-bottom));
+}
+@media (height > 740px) {
+  .analytics-preferences:not([data-analytics-compact]) .analytics-panel {
+    display: block;
+    padding: .75rem 1rem;
+    font: inherit;
+  }
+  .analytics-preferences:not([data-analytics-compact]) .analytics-panel p {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 .5rem;
+    clip-path: none;
+  }
+}
+
+/* Leave room for both the consent strip and the existing chapter navigation. */
+#root:has(> .analytics-preferences[data-analytics-compact])
+  .mobile-cinematic .sg-parallax:not(.sg-sword-playing, :has(.chapter[data-chapter="VII"].on)) {
+  --chapter-dock-bottom: calc(max(.5rem, env(safe-area-inset-bottom)) + 4rem);
+}
+@media (orientation: portrait) and (width <= 600px) and (620px < height <= 740px) {
+  #root:has(> .analytics-preferences[data-analytics-compact]) .mobile-cinematic .portfolio-opening {
+    padding-block-start: max(98px, calc(21svh - 36px));
+  }
+  #root:has(> .analytics-preferences[data-analytics-compact])
+    .mobile-cinematic .sg-parallax:not(.sg-sword-playing, :has(.chapter[data-chapter="VII"].on)) [data-sg="chapter-guide"] {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 650px) and (max-height: 550px) {
+  .analytics-preferences[data-analytics-compact] {
+    inset-inline-start: auto;
+    inset-inline-end: max(.75rem, env(safe-area-inset-right));
+    max-width: min(20rem, calc(46vw - max(.75rem, env(safe-area-inset-right))));
+  }
+  #root:has(> .analytics-preferences[data-analytics-compact])
+    .mobile-cinematic .sg-parallax:not(.sg-sword-playing, :has(.chapter[data-chapter="VII"].on)) {
+    --chapter-dock-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #root:has(> .analytics-preferences[data-analytics-compact])
+    .mobile-cinematic .sg-parallax:not(.sg-sword-playing, :has(.chapter[data-chapter="VII"].on)) [data-sg="chapter-nav"] {
+    left: max(12px, env(safe-area-inset-left));
+    width: min(440px, calc(54% - max(24px, env(safe-area-inset-left) + 12px)));
+    transform: none;
+  }
+}
+
 /* The in-page Privacy link remains available when the prompt is out of the way. */
 body:not(:has(#root main)) .analytics-preferences,
-body:has(.quest-slot[data-game-fullscreen], .game-shell[data-game-fullscreen], .cinematic-home[data-experience^="game-"], .cinematic-home[data-experience="cinematic-finale"], .sg-parallax .chapter.on, .game-shell [data-mobile-gameplay], dialog[open]) .analytics-preferences {
+body:has(.quest-slot[data-game-fullscreen], .game-shell[data-game-fullscreen], .cinematic-home[data-experience^="game-"], .cinematic-home[data-experience="cinematic-finale"], .portfolio-intro .chapter.on, .mobile-cinematic .chapter[data-chapter="VII"].on, .sg-parallax.sg-sword-playing, .game-shell [data-mobile-gameplay], dialog[open]) .analytics-preferences {
   display: none;
 }
 
