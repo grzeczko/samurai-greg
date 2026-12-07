@@ -350,6 +350,56 @@ const landscapes = {
   'tablet-webkit': devices['iPad (gen 7) landscape'].viewport,
 };
 
+for (const size of ['default', 'landscape', 'short landscape']) {
+  test(`initial consent leaves the footer preferences link clear in the ${size} viewport`, async ({ page, isMobile, browserName }, testInfo) => {
+    test.skip(size === 'short landscape' && testInfo.project.name !== 'mobile-webkit', 'Cover the narrow landscape case in WebKit');
+    if (size === 'landscape') await page.setViewportSize(landscapes[testInfo.project.name] ?? { width: 800, height: 500 });
+    if (size === 'short landscape') await page.setViewportSize({ width: 568, height: 320 });
+    const tracking = await interceptAnalytics(page);
+    const path = size === 'short landscape' ? '/' : '/resume';
+    await page.goto(path);
+    await expect(accept(page)).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+
+    const banner = page.getByRole('complementary', { name: 'Analytics preferences' });
+    const footer = page.getByRole('contentinfo', { name: 'Site footer' });
+    const link = preferences(page);
+    await expect(banner).toMatchAriaSnapshot(`
+      - complementary "Analytics preferences":
+        - button "Accept Analytics"
+        - button "Reject Analytics"
+        - link "Privacy notice"
+    `);
+    await expect(footer.getByRole('link', { name: 'Analytics Preferences', exact: true })).toHaveAttribute('href', '/privacy#analytics-settings');
+    const target = await touchTarget(link);
+    await touchTarget(accept(page));
+    await touchTarget(reject(page));
+    const panel = await banner.boundingBox();
+    const linkBox = await link.boundingBox();
+    expect(
+      linkBox.x + linkBox.width <= panel.x || panel.x + panel.width <= linkBox.x ||
+      linkBox.y + linkBox.height <= panel.y || panel.y + panel.height <= linkBox.y,
+      'the footer link and consent banner must have disjoint bounding boxes',
+    ).toBe(true);
+
+    if (isMobile) await page.touchscreen.tap(target.x, target.y);
+    else {
+      await footer.getByRole('link', { name: 'Phaser 4', exact: true }).focus();
+      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+      await expect(link).toBeFocused();
+      await page.keyboard.press('Enter');
+    }
+    await expect(page).toHaveURL(/\/privacy#analytics-settings$/);
+    await expect(settings(page).getByRole('heading')).toBeFocused();
+    await expect(analyticsSwitch(page)).not.toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBeNull();
+    expect(tracking.tagRequests).toHaveLength(0);
+  });
+}
+
 for (const orientation of ['portrait', 'landscape']) {
   for (const choice of ['accept', 'reject']) {
     test(`initial consent is in the ${orientation} viewport and ${choice} works on the first tap`, async ({ page, isMobile }, testInfo) => {
