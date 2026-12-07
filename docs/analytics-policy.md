@@ -1,6 +1,6 @@
 # Regional analytics policy proposal
 
-Reviewed December 7, 2026. The release configuration has an empty allowlist. Any addition requires founder approval for the actual Google Analytics configuration and verified hosting support for the relevant jurisdiction. This assessment informs that review.
+Reviewed December 7, 2026. See the [proposed US pilot](us-analytics-pilot.md) for the Tennessee assessment and activation settings. The release configuration has an empty allowlist. Any addition requires founder approval for the actual Google Analytics configuration and verified hosting support for the relevant jurisdiction. This assessment informs that review.
 
 | Jurisdiction | Proposed outcome | Basis and sources |
 | --- | --- | --- |

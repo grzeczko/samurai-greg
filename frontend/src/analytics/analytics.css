@@ -38,18 +38,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.analytics-panel[data-analytics-expanded] p {
-  position: static;
-  grid-column: 1 / -1;
-  width: auto;
-  height: auto;
-  margin: .25rem;
-  clip-path: none;
-}
-
-.analytics-panel[data-analytics-expanded] .analytics-choices button:only-child {
-  grid-column: 1 / -1;
-}
 
 .analytics-panel a {
   display: inline-flex;
@@ -61,7 +49,7 @@
   text-decoration: underline;
 }
 .analytics-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
-.analytics-choices button, .analytics-trigger {
+.analytics-choices button {
   padding: .4rem .65rem;
   min-height: 44px;
   min-width: 44px;
@@ -77,11 +65,8 @@
   gap: .375rem;
 }
 .analytics-panel .analytics-choices button { padding: .25rem .5rem; }
-.analytics-choices button:hover, .analytics-trigger:hover { background: #36271a; }
+.analytics-choices button:hover { background: #36271a; }
 .analytics-preferences :focus-visible, .analytics-inline :focus-visible { outline: 2px solid #f0d294; outline-offset: 3px; }
-.analytics-trigger { margin-bottom: .25rem; }
-.analytics-preferences:has(.analytics-panel) .analytics-trigger { display: block; }
-.analytics-trigger[hidden] { display: none !important; }
 
 .analytics-preferences[data-analytics-compact] {
   bottom: max(.5rem, env(safe-area-inset-bottom));
@@ -149,6 +134,7 @@ body:has(.quest-slot[data-game-fullscreen], .game-shell[data-game-fullscreen], .
 }
 .privacy-page h1 { font: 600 clamp(2rem, 5vw, 3rem)/1.2 Cinzel, Georgia, serif; }
 .privacy-page h2 { margin-top: 1.5rem; font-size: 1.15rem; color: #f0d294; }
+.analytics-inline h2 { scroll-margin-block-start: 5rem; }
 .privacy-page p { margin-block: .6rem; }
 .privacy-page a { color: #f0d294; text-decoration: underline; }
 @media print { .analytics-preferences, .analytics-inline { display: none; } }

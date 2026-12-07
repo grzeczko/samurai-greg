@@ -7,6 +7,9 @@ test.skip(env.VITE_GA_MOCK !== 'true', 'Run with VITE_GA_MOCK=true for isolated 
 
 const accept = page => page.getByRole('button', { name: 'Accept Analytics', exact: true });
 const reject = page => page.getByRole('button', { name: 'Reject Analytics', exact: true });
+const preferences = page => page.getByRole('contentinfo', { name: 'Site footer' })
+  .getByRole('link', { name: 'Analytics Preferences', exact: true });
+const settings = page => page.getByRole('region', { name: 'Analytics preferences' });
 const primary = page => page.getByRole('navigation', { name: 'Primary', exact: true });
 async function navigate(page, name) {
   const nav = primary(page);
@@ -37,10 +40,11 @@ test('consent, keyboard controls, sanitized SPA history and network withdrawal',
   expect(tracking.tagRequests).toHaveLength(0);
   expect(tracking.payloads).toHaveLength(0);
 
-  await page.getByRole('button', { name: 'Analytics preferences', exact: true }).click();
+  await preferences(page).click();
   await accept(page).click();
-  await expect.poll(() => tracking.events('page_view').length).toBe(1);
-  expect(tracking.events('page_view')[0]).toMatchObject({
+  await page.goBack();
+  await expect.poll(() => tracking.events('page_view').length).toBe(2);
+  expect(tracking.events('page_view')[1]).toMatchObject({
     page_path: '/resume',
     page_title: 'Gregory W. Rzeczko — Professional Résumé',
     page_location: expect.stringMatching(/\/resume\?utm_source=linkedin&utm_medium=social&utm_campaign=portfolio$/),
@@ -48,18 +52,18 @@ test('consent, keyboard controls, sanitized SPA history and network withdrawal',
   expect(tracking.tagRequests).toHaveLength(1);
   expect(await page.evaluate(() => document.cookie)).toContain('_ga=fixture');
   await navigate(page, 'Press & Recognition');
-  await expect.poll(() => tracking.events('page_view').length).toBe(2);
-  await page.goBack();
   await expect.poll(() => tracking.events('page_view').length).toBe(3);
-  await page.goForward();
+  await page.goBack();
   await expect.poll(() => tracking.events('page_view').length).toBe(4);
-  expect(tracking.events('page_view').map(item => item.page_path)).toEqual(['/resume', '/press', '/resume', '/press']);
-  expect(tracking.events('page_view')[1]).toMatchObject({
+  await page.goForward();
+  await expect.poll(() => tracking.events('page_view').length).toBe(5);
+  expect(tracking.events('page_view').map(item => item.page_path)).toEqual(['/privacy', '/resume', '/press', '/resume', '/press']);
+  expect(tracking.events('page_view')[2]).toMatchObject({
     page_title: 'Gregory Rzeczko & Samurai Greg — Press & Recognition',
     page_referrer: expect.stringMatching(/\/resume$/),
   });
-  await page.getByRole('link', { name: 'Privacy & analytics' }).click();
-  await expect.poll(() => tracking.events('page_view').length).toBe(5);
+  await preferences(page).click();
+  await expect.poll(() => tracking.events('page_view').length).toBe(6);
   if (testInfo.project.name === 'chromium') {
     await page.screenshot({ path: testInfo.outputPath('analytics-privacy.png'), fullPage: true, animations: 'disabled' });
   }
@@ -67,10 +71,10 @@ test('consent, keyboard controls, sanitized SPA history and network withdrawal',
   expect(await page.evaluate(() => document.cookie)).not.toContain('_ga=');
   await navigate(page, 'Résumé');
   await page.getByRole('link', { name: /Download PDF/ }).click();
-  expect(tracking.payloads).toHaveLength(5);
-  await page.getByRole('button', { name: 'Analytics preferences', exact: true }).click();
+  expect(tracking.payloads).toHaveLength(6);
+  await preferences(page).click();
   await accept(page).click();
-  await expect.poll(() => tracking.events('page_view').length).toBe(6);
+  await expect.poll(() => tracking.events('page_view').length).toBe(7);
   expect(tracking.tagRequests).toHaveLength(1);
   expect(tracking.events('resume_download')).toHaveLength(0);
   expect(JSON.stringify(tracking.payloads)).not.toMatch(/leak|secrettoken|secret-hash|referrersecret|privatevalue/);
@@ -275,7 +279,6 @@ test('game entry, actual start, death and fullscreen preserve the active attempt
 });
 
 
-const preferences = page => page.getByRole('button', { name: 'Analytics preferences', exact: true });
 const floatingConsent = page => page.locator('.analytics-preferences');
 
 async function touchTarget(locator) {
@@ -343,12 +346,11 @@ for (const orientation of ['portrait', 'landscape']) {
         expect(tracking.payloads).toHaveLength(0);
       }
       await page.reload();
-      await touchTarget(preferences(page));
-      await expect(accept(page)).toHaveCount(0);
+      await expect(floatingConsent(page)).toHaveCount(0);
       await preferences(page).click();
+      await expect(page).toHaveURL(/\/privacy#analytics-settings$/);
+      await expect(settings(page).getByRole('heading')).toBeFocused();
       await touchTarget(reject(page));
-      await floatingConsent(page).getByRole('link', { name: 'Privacy notice' }).click();
-      await expect(page).toHaveURL(/\/privacy$/);
       await expect(floatingConsent(page)).toHaveCount(0);
       await expect(page.getByRole('region', { name: 'Analytics preferences' })).toHaveCount(1);
       expect(tracking.external).toEqual([]);
@@ -440,24 +442,30 @@ for (const orientation of ['portrait', 'landscape']) {
     expect(tracking.tagRequests).toHaveLength(1);
     await expect(accept(page)).toHaveCount(0);
     await expect(reject(page)).toHaveCount(0);
-    const trigger = await touchTarget(preferences(page));
-    if (isMobile) await page.touchscreen.tap(trigger.x, trigger.y);
-    else await page.mouse.click(trigger.x, trigger.y);
-    await expect(floatingConsent(page).getByRole('status')).toContainText('Optional usage analytics are enabled');
+    await expect(floatingConsent(page)).toHaveCount(0);
+    const link = preferences(page);
+    await link.scrollIntoViewIfNeeded();
+    const footerTarget = await touchTarget(link);
+    if (isMobile) await page.touchscreen.tap(footerTarget.x, footerTarget.y);
+    else await page.mouse.click(footerTarget.x, footerTarget.y);
+    await expect(page).toHaveURL(/\/privacy#analytics-settings$/);
+    await expect(settings(page).getByRole('heading')).toBeFocused();
+    await expect(settings(page).getByRole('status')).toContainText('Optional usage analytics are enabled');
+    await expect.poll(() => tracking.events('page_view').map(item => item.page_path)).toEqual(['/', '/privacy']);
     const disable = await touchTarget(page.getByRole('button', { name: 'Disable Analytics' }));
     if (isMobile) await page.touchscreen.tap(disable.x, disable.y);
     else await page.mouse.click(disable.x, disable.y);
     expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBe('rejected');
-    await page.reload();
+    await page.goto('/');
     await expect(page.locator('.portfolio-opening')).toBeVisible();
-    await page.goto('/privacy');
-    await expect(page.getByRole('status')).toHaveText('Analytics are disabled.');
-    await expect(page.locator('.analytics-panel')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Analytics preferences' })).toHaveCount(1);
+    await expect(floatingConsent(page)).toHaveCount(0);
+    await preferences(page).click();
+    await expect(settings(page).getByRole('status')).toHaveText('Analytics are disabled.');
+    await expect(settings(page)).toHaveCount(1);
     expect(tracking.tagRequests).toHaveLength(1);
-    expect(tracking.events('page_view')).toHaveLength(1);
+    expect(tracking.events('page_view')).toHaveLength(2);
     await accept(page).click();
-    await expect.poll(() => tracking.events('page_view').map(item => item.page_path)).toEqual(['/', '/privacy']);
+    await expect.poll(() => tracking.events('page_view').map(item => item.page_path)).toEqual(['/', '/privacy', '/privacy']);
     expect(tracking.external).toEqual([]);
   });
 }
@@ -471,7 +479,8 @@ test('a slow policy preserves navigation and never replays earlier events', asyn
   } });
   await page.goto('/resume', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible();
-  await expect(accept(page)).toHaveCount(0);
+  await expect(floatingConsent(page)).toHaveCount(0);
+  await expect(preferences(page)).toBeAttached();
   expect(tracking.tagRequests).toHaveLength(0);
   await page.evaluate(() => document.querySelector('a[download]').click());
   release();
@@ -512,7 +521,7 @@ test('withdrawal synchronizes with already enabled tabs', async ({ context, page
   await expect.poll(() => second.events('page_view').length).toBe(1);
   await page.getByRole('button', { name: 'Disable Analytics' }).click();
   await preferences(other).click();
-  await expect(floatingConsent(other).getByRole('status')).toHaveText('Analytics are disabled.');
+  await expect(settings(other).getByRole('status')).toHaveText('Analytics are disabled.');
   await navigate(other, 'Press & Recognition');
   await expect(other).toHaveURL(/\/press$/);
   expect(second.events('page_view')).toHaveLength(1);
