@@ -8,7 +8,7 @@ import { LEVEL_POWERUP_IDS, Level1 } from '../game/scenes/Level1.js';
 import { TitleScene } from '../game/scenes/TitleScene.js';
 import { eventBridge } from '../game/events.js';
 import { resumePowerups } from '../data/resumePowerups.js';
-import { useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
+import { getDeviceType, useMobileGameDevice } from '../hooks/useMobileGameDevice.js';
 import { useControlsInputGuard } from '../hooks/useControlsInputGuard.js';
 import { usePreventNativeGameplayGestures } from '../hooks/usePreventNativeGameplayGestures.js';
 import GameHeader from './GameHeader.jsx';
@@ -33,7 +33,6 @@ import {
   createHighScoreSession,
   fetchHighScores,
   formatCompletionTime,
-  getDeviceType,
   getProvisionalRank,
   reportHighScoreSessionProgress,
   qualifiesForLeaderboard,
@@ -162,7 +161,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const gameFrameRef = useRef(null);
   const phaserContainerRef = useRef(null);
   const lastHeroHoverAtRef = useRef(0);
-  const pendingStartRef = useRef(false);
+  const pendingRunDeviceRef = useRef(null);
   const preserveReplayPresentation = useRef(false);
   const standaloneVictoryPaused = useRef(false);
   const runSessionRef = useRef(null);
@@ -724,11 +723,12 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     };
 
     const handleGameReady = async () => {
-      if (!pendingStartRef.current) {
+      const deviceType = pendingRunDeviceRef.current;
+      if (!deviceType) {
         return;
       }
 
-      pendingStartRef.current = false;
+      pendingRunDeviceRef.current = null;
       if (GATE_PROBE_BUILD && gateProbeIsUnranked()) {
         runSessionRef.current = null;
         return;
@@ -746,6 +746,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         runSessionRef.current = {
           sessionId: payload.session_id,
           submissionToken: payload.submission_token,
+          deviceType,
           progress: Promise.resolve(),
         };
       } catch {
@@ -953,7 +954,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     preserveReplayPresentation.current = false;
     setReplayMobileTitle(false);
     setGamePhase('playing');
-    pendingStartRef.current = true;
+    pendingRunDeviceRef.current = getDeviceType();
     eventBridge.emit('objective:begin-journey');
     focusGameArea();
   }, [focusGameArea, isLandscape, isMobileGameDevice, requestMobileFullscreen]);
@@ -1042,7 +1043,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     setCompletionLeaderboard(EMPTY_COMPLETION_LEADERBOARD);
     setRecordState(EMPTY_RECORD_STATE);
     runSessionRef.current = null;
-    pendingStartRef.current = false;
+    pendingRunDeviceRef.current = null;
     const game = gameInstanceRef.current;
     game?.sound.stopByKey(SFX_KEYS.PORTAL);
     game?.scene.stop('Level1');
@@ -1082,7 +1083,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         playerName,
         location,
         completionTimeMs: completionRun.completionTimeMs,
-        deviceType: getDeviceType(isMobileGameDevice),
+        deviceType: runSession.deviceType,
         deathCount: completionRun.deathCount,
         codexesCollected: completionRun.codexesCollected,
         totalCodexes: completionRun.totalCodexes,
@@ -1122,7 +1123,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     } finally {
       recordingRef.current = false;
     }
-  }, [completionRun, isMobileGameDevice, refreshRecordedLeaderboard, reportQuestCompletion, unranked]);
+  }, [completionRun, refreshRecordedLeaderboard, reportQuestCompletion, unranked]);
 
   const helperCopy = isMobileGameDevice ? MOBILE_PHASE_HELPER_COPY : PHASE_HELPER_COPY;
   const controlsHelperText = gamePhase === 'title'

@@ -19,6 +19,26 @@ function updateGameViewportCssVars() {
   document.documentElement.style.setProperty('--game-visible-height', `${height}px`);
 }
 
+export function getDeviceType() {
+  if (typeof window === 'undefined') return 'desktop';
+
+  const { userAgent, maxTouchPoints = 0 } = window.navigator;
+  const shortestSide = Math.min(window.screen.width, window.screen.height);
+  const phoneScreen = shortestSide > 0 && shortestSide < 600;
+
+  // iPadOS can advertise itself as a Mac while retaining multi-touch.
+  if (/iPad/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)) return 'tablet';
+  if (/iPhone|iPod/i.test(userAgent)) return 'mobile';
+  if (/Android/i.test(userAgent)) return /\bMobile\b/i.test(userAgent) || phoneScreen ? 'mobile' : 'tablet';
+  if (/Windows NT|Macintosh|CrOS/i.test(userAgent)) return 'desktop';
+
+  const primaryCoarse = window.matchMedia('(pointer: coarse)').matches;
+  const noHover = window.matchMedia('(hover: none)').matches;
+  if (primaryCoarse && noHover) return phoneScreen ? 'mobile' : 'tablet';
+
+  return 'desktop';
+}
+
 export function getMobileGameDeviceState() {
   if (typeof window === 'undefined') {
     return {

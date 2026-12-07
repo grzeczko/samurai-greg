@@ -10,6 +10,8 @@ class HighScore extends Model
     /** @use HasFactory<\Database\Factories\HighScoreFactory> */
     use HasFactory;
 
+    public const DEVICE_TYPES = ['desktop', 'mobile', 'tablet'];
+
     protected $fillable = [
         'run_session_id',
         'player_name',

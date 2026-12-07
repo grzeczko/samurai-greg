@@ -7,6 +7,7 @@ import {
 import { RESUME_FILES } from '../data/resumeFiles.js';
 import { getPowerupTheme } from '../data/resumePowerups.js';
 import HighScoresTable from './HighScoresTable.jsx';
+import ScoreDevice from './ScoreDevice.jsx';
 import { ShareAction } from './ShareQuestBar.jsx';
 import '../parallax/fonts.css';
 import './victory-screen.css';
@@ -99,7 +100,7 @@ function VictoryHero({ codicesCollected, totalCodices, completionTime, rank, rec
   );
 }
 
-function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, mobile, onRecordRun, onRefreshRankings, showForm, headingRef, formRef }) {
+function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, onRecordRun, onRefreshRankings, showForm, headingRef, formRef }) {
   const [playerName, setPlayerName] = useState('');
   const [location, setLocation] = useState('');
   const privacyId = useId();
@@ -146,9 +147,8 @@ function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, mobi
             </label>
           </div>
           <p className="victory-privacy" id={privacyId}>
-            {mobile
-              ? 'Your display name and location are public on the leaderboard. We collect your IP address at submission for private administration and abuse investigations.'
-              : 'Your display name and location appear on the public leaderboard. We collect your IP address when you submit for private administrative reference and abuse investigations.'}
+            Your display name, location and device category are public.
+            We collect your IP at submission for private administration and abuse investigations.
           </p>
           {record.error && <p role="alert" className="victory-error">{record.error}</p>}
           <button type="submit" className="victory-button victory-button--primary" disabled={record.submitting} aria-describedby={privacyId}>
@@ -160,6 +160,7 @@ function VictoryHallOfFame({ completionTime, leaderboard, record, unranked, mobi
         <div className="victory-success" ref={success} tabIndex={-1}>
           <p>{record.message || 'Your legend has been recorded.'}</p>
           <p>Rank #{record.rank} · {record.score?.completion_time_display || completionTime}</p>
+          <ScoreDevice type={record.score?.device_type} />
         </div>
       )}
       {record.accepted && onRefreshRankings && (
@@ -378,7 +379,7 @@ export function CompletionScreen({
         <div className="victory-body">
           <div className="victory-content">
             <VictoryHallOfFame completionTime={completionTime} leaderboard={leaderboardState} record={recordState}
-              unranked={unranked} mobile={mobile} onRecordRun={onRecordRun} onRefreshRankings={onRefreshRankings} showForm={showForm}
+              unranked={unranked} onRecordRun={onRecordRun} onRefreshRankings={onRefreshRankings} showForm={showForm}
               headingRef={registrationHeading} formRef={registration} />
             <Codices collected={collectedPowerups} />
           </div>

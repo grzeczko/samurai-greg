@@ -10,13 +10,15 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class HighScoreController extends Controller
 {
     private const PUBLIC_SCORE_COLUMNS = [
         'id', 'player_name', 'location', 'completion_time_ms', 'completion_time_display',
-        'completed_at', 'codexes_collected', 'total_codexes',
+        'completed_at', 'codexes_collected', 'total_codexes', 'device_type',
     ];
 
     private const QUEST_CODEX_COUNT = 18;
@@ -101,10 +103,14 @@ class HighScoreController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $filters = Validator::make($request->query(), [
+            'device_type' => ['sometimes', 'required', 'string', Rule::in(HighScore::DEVICE_TYPES)],
+        ])->validate();
+        $deviceType = $filters['device_type'] ?? null;
         $limit = $this->leaderboardLimit();
 
         if ($request->query('view') === 'chronicle') {
-            $page = $this->rankedScores()->simplePaginate(25, self::PUBLIC_SCORE_COLUMNS);
+            $page = $this->rankedScores($deviceType)->simplePaginate(25, self::PUBLIC_SCORE_COLUMNS);
             $payload = [
                 'success' => true,
                 'scores' => $page->getCollection()
@@ -114,7 +120,7 @@ class HighScoreController extends Controller
             ];
 
             if ($page->currentPage() === 1) {
-                $totals = $this->eligibleScores()
+                $totals = $this->eligibleScores($deviceType)
                     ->toBase()
                     ->selectRaw('COUNT(*) AS recorded_runs')
                     ->selectRaw('COUNT(CASE WHEN total_codexes > 0 AND codexes_collected = total_codexes THEN 1 END) AS perfect_collections')
@@ -130,11 +136,11 @@ class HighScoreController extends Controller
             return response()->json($payload);
         }
 
-        $scores = $this->rankedScores()->limit($limit)->get(self::PUBLIC_SCORE_COLUMNS)
+        $scores = $this->rankedScores($deviceType)->limit($limit)->get(self::PUBLIC_SCORE_COLUMNS)
             ->map(fn (HighScore $score, int $index) => $this->serializeScore($score, $index + 1))
             ->all();
 
-        for ($rank = count($scores) + 1; $rank <= $limit; $rank++) {
+        for ($rank = count($scores) + 1; $deviceType === null && $rank <= $limit; $rank++) {
             $scores[] = [
                 'rank' => $rank,
                 'player_name' => 'Awaiting Challenger',
@@ -238,14 +244,15 @@ class HighScoreController extends Controller
         return max(1, (int) config('high_scores.limit', 25));
     }
 
-    private function eligibleScores(): Builder
+    private function eligibleScores(?string $deviceType = null): Builder
     {
-        return HighScore::query()->where('is_verified', true)->where('is_flagged', false);
+        return HighScore::query()->where('is_verified', true)->where('is_flagged', false)
+            ->when($deviceType !== null, fn (Builder $query) => $query->whereRaw('LOWER(TRIM(device_type)) = ?', [$deviceType]));
     }
 
-    private function rankedScores(): Builder
+    private function rankedScores(?string $deviceType = null): Builder
     {
-        return $this->eligibleScores()->orderBy('completion_time_ms')->orderBy('completed_at')->orderBy('id');
+        return $this->eligibleScores($deviceType)->orderBy('completion_time_ms')->orderBy('completed_at')->orderBy('id');
     }
 
     private function rankForScore(HighScore $score): int
@@ -295,11 +302,14 @@ class HighScoreController extends Controller
 
     private function serializeScore(HighScore $score, int $rank): array
     {
+        $deviceType = strtolower(trim($score->device_type ?? '', ' '));
+
         return [
             'id' => $score->id,
             'rank' => $rank,
             'player_name' => $score->player_name,
             'location' => $score->location,
+            'device_type' => in_array($deviceType, HighScore::DEVICE_TYPES, true) ? $deviceType : null,
             'completion_time_ms' => $score->completion_time_ms,
             'completion_time_display' => $score->completion_time_display,
             'completed_at' => $score->completed_at?->toIso8601String(),
