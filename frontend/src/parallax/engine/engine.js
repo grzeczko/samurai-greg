@@ -257,6 +257,7 @@ export function createParallaxEngine(root, options = {}) {
     const box = [x - CLOAK_PAD, y - CLOAK_PAD, w + CLOAK_PAD * 2, h + CLOAK_PAD * 2];
     canvas.className = "cloak-gl";
     boxStyle(canvas, box);
+    canvas.style.transformOrigin = "top left";
     parent.appendChild(canvas);
 
     const vs = `attribute vec2 p; varying vec2 v; void main() { v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -346,18 +347,39 @@ export function createParallaxEngine(root, options = {}) {
       finish();
     };
     img.src = ASSETS[key].src;
-    let scale = 0;
+    let scale = 0, previousSceneScale = 0, previousDpr = 0;
     gl.clearColor(0, 0, 0, 0);
     return {
-      // on-screen px per canvas px × device pixel ratio, capped at the asset resolution ×1.25
-      resize(pxPerCanvasPx) {
-        const s = clamp(pxPerCanvasPx * Math.min(devicePixelRatio || 1, 2), 0.35, 1.25);
-        if (Math.abs(s - scale) < 0.02) return;
+      resize(sceneScale, cameraScale) {
+        const dpr = devicePixelRatio || 1;
+        const base = sceneScale * Math.min(dpr, 2);
+        const s = clamp(base * cameraScale, 0.35, 1.25);
+        if (sceneScale === previousSceneScale && dpr === previousDpr && Math.abs(s - scale) < 0.02) return;
+        previousSceneScale = sceneScale;
+        previousDpr = dpr;
         scale = s;
-        const width = Math.round(box[2] * s), height = Math.round(box[3] * s);
-        if (canvas.width !== width) canvas.width = width;
-        if (canvas.height !== height) canvas.height = height;
-        gl.viewport(0, 0, canvas.width, canvas.height);
+        // Reserve the camera's maximum zoom for this layout (quest, anticipation,
+        // draw and idle sway). The active viewport keeps the original sample grid.
+        const capacity = clamp(base * Math.max(1.17, cameraScale), 0.35, 1.25);
+        const backingW = Math.round(box[2] * capacity), backingH = Math.round(box[3] * capacity);
+        if (canvas.width !== backingW) canvas.width = backingW;
+        if (canvas.height !== backingH) canvas.height = backingH;
+        const w = Math.round(box[2] * s), h = Math.round(box[3] * s);
+        if (w === backingW && h === backingH) {
+          canvas.style.width = pct(box[2], CW);
+          canvas.style.height = pct(box[3], CH);
+          canvas.style.transform = "";
+        } else {
+          // A native-pixel layer avoids a second resample. Snap both edges of the
+          // authored box before mapping the live top-left subrectangle onto it.
+          const pixels = sceneScale * dpr;
+          const targetW = Math.round((box[0] + box[2]) * pixels) - Math.round(box[0] * pixels);
+          const targetH = Math.round((box[1] + box[3]) * pixels) - Math.round(box[1] * pixels);
+          canvas.style.width = `${backingW / dpr}px`;
+          canvas.style.height = `${backingH / dpr}px`;
+          canvas.style.transform = `scale(${targetW / w}, ${targetH / h})`;
+        }
+        gl.viewport(0, backingH - h, w, h);
       },
       render(phase, amp) {
         if (unavailable() || failed || !loaded) return;
@@ -1750,7 +1772,7 @@ export function createParallaxEngine(root, options = {}) {
       const amp = reduceMotion ? 0 : (28 + 24 * cloakWind) * (0.85 + 0.15 * Math.sin(cloakPhase * 0.7));
       if (g.fallback.style.display !== "none" && g.cloth) g.cloth.render(cloakPhase, amp, time);
       if (g.gl) {
-        g.gl.resize(artW / CW * (1 + cam.z));
+        g.gl.resize(artW / CW, 1 + cam.z);
         g.gl.render(cloakPhase, amp);
       }
     }
