@@ -5,7 +5,7 @@ export const privacySections = [
   },
   {
     heading: 'Cookies and your choice',
-    text: 'Google Analytics uses first-party cookies to distinguish visits. This site asks you to accept analytics before collection unless optional analytics are enabled by default in a reviewed jurisdiction. You can turn analytics off at any time in Analytics Preferences. Your choice is stored locally in your browser. Turning analytics off stops future collection from this browser and removes accessible Google Analytics cookies. This site disables optional analytics when it detects Global Privacy Control or Do Not Track. Google retains user- and event-level data under the site’s Analytics property retention settings.',
+    text: 'Google Analytics uses first-party cookies to distinguish visits. This site asks you to accept analytics before collection unless optional analytics are enabled by default in a reviewed jurisdiction. You can turn analytics off at any time in Analytics Preferences, available below and from the site footer. Your choice is stored locally in your browser. Turning analytics off stops future collection from this browser and removes accessible Google Analytics cookies. This site disables optional analytics when it detects Global Privacy Control or Do Not Track. Google retains user- and event-level data under the site’s Analytics property retention settings.',
   },
   {
     heading: 'Regional analytics settings',

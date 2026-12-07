@@ -1,7 +1,10 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { analytics } from '../services/analyticsService.js';
 import './analytics.css';
+
+const settingsId = 'analytics-settings';
+export const analyticsSettingsPath = '/privacy#' + settingsId;
 
 const descriptions = {
   pending: 'Checking analytics settings.',
@@ -25,35 +28,26 @@ function Choices({ decision, onChoose }) {
 
 export function AnalyticsPreferences({ inline = false, compact = false }) {
   const decision = useSyncExternalStore(analytics.subscribe, analytics.decision);
-  const [expanded, setExpanded] = useState(false);
-  const trigger = useRef(null);
+  const { hash, key } = useLocation();
+  const heading = useRef(null);
+  useEffect(() => {
+    if (inline && hash === '#' + settingsId) heading.current?.focus();
+  }, [inline, hash, key]);
   if (!analytics.available) return null;
 
-  const choose = next => {
-    analytics.changePreference(next);
-    if (!inline) {
-      setExpanded(false);
-      requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
-    }
-  };
-  if (inline) return <section className="analytics-inline" aria-labelledby="analytics-settings">
-    <h2 id="analytics-settings">Analytics preferences</h2>
+  if (inline) return <section className="analytics-inline" aria-labelledby={settingsId}>
+    <h2 id={settingsId} ref={heading} tabIndex={-1}>Analytics preferences</h2>
     <p role="status">{descriptions[decision]}</p>
-    <Choices decision={decision} onChoose={choose} />
+    <Choices decision={decision} onChoose={analytics.changePreference} />
   </section>;
 
-  const showPrompt = decision === 'consent_required';
-  const open = expanded || showPrompt;
+  if (decision !== 'consent_required') return null;
+
   return <aside className="analytics-preferences" data-analytics-compact={compact || undefined} aria-label="Analytics preferences">
-    <button ref={trigger} type="button" className="analytics-trigger"
-      aria-expanded={open} aria-controls={open ? 'analytics-choice-panel' : undefined}
-      onClick={() => setExpanded(value => !value)} hidden={showPrompt}>
-      Analytics preferences
-    </button>
-    {open && <div id="analytics-choice-panel" className="analytics-panel" data-analytics-expanded={!showPrompt || undefined}>
-      <p role="status">{descriptions[decision]}</p>
-      <Choices decision={decision} onChoose={choose} />
-      <Link to="/privacy" aria-label="Privacy notice" onClick={() => setExpanded(false)}>Privacy</Link>
-    </div>}
+    <div className="analytics-panel">
+      <p role="status">{descriptions.consent_required}</p>
+      <Choices decision={decision} onChoose={analytics.changePreference} />
+      <Link to="/privacy" aria-label="Privacy notice">Privacy</Link>
+    </div>
   </aside>;
 }

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Menu, Trophy, X } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { analyticsSettingsPath } from '../analytics/AnalyticsPreferences.jsx';
+import { analytics } from '../services/analyticsService.js';
 import { GAME_HEADER_COPY } from './gameHeaderCopy.js';
 import { ShareAction } from './ShareQuestBar.jsx';
 import './cinematic-home.css';
@@ -133,7 +135,9 @@ export function SiteFooter() {
         </div>
         <div className="portfolio-attribution">
           <span>Built with <a href="https://phaser.io" target="_blank" rel="noreferrer">Phaser 4</a></span>
-          <Link to="/privacy">Privacy &amp; analytics</Link>
+          {analytics.available
+            ? <Link to={analyticsSettingsPath}>Analytics Preferences</Link>
+            : <Link to="/privacy">Privacy</Link>}
           <a href="https://github.com/grzeczko/samurai-greg" target="_blank" rel="noreferrer">GitHub Repo</a>
         </div>
       </div>
