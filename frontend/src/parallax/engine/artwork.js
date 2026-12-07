@@ -62,7 +62,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
   let canvas, gl, program, uniforms, limits, active = false, failed = false;
   let softenAtScale;
   let twinLookup, twins = [], cloneImages = [];
-  let refreshSoft, quadBuffer, preparation;
+  let refreshSoft, quadBuffer, preparation, waitingForImages = false;
   const ownedTextures = new Set();
   function deleteTexture(texture) {
     gl.deleteTexture(texture);
@@ -201,8 +201,20 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
     }
     // Prepare at most two native sources concurrently. Keep the complete DOM scene
     // visible until every presenter is ready to replace it in the same frame.
+    async function decode(image) {
+      try {
+        await image.decode();
+      } catch (error) {
+        signal.throwIfAborted();
+        // Some decoders can reject an already usable image. Keep the original
+        // direct upload path. A broken source may later load successfully.
+        if (image.complete && image.naturalWidth) return;
+        waitingForImages = true;
+        throw error;
+      }
+    }
     async function prepareTexture(source) {
-      if (source instanceof HTMLImageElement) await source.decode();
+      if (source instanceof HTMLImageElement) await decode(source);
       if (globalThis.scheduler?.yield) await scheduler.yield();
       else await new Promise(resolve => setTimeout(resolve, 0));
       signal.throwIfAborted();
@@ -240,7 +252,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
       return surface;
     }
     for (const e of softEntries) {
-      await e.rec.img.decode();
+      await decode(e.rec.img);
       signal.throwIfAborted();
       e.texture = await prepareTexture(fogSurface(e, artScale));
     }
@@ -256,6 +268,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
     };
     await inPairs(stillImages, async image => {
       const texture = await prepareTexture(image);
+      signal.throwIfAborted();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       const output = outputBefore(image);
       stills.push({ output, anchor: image });
@@ -288,7 +301,9 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
     try {
       if (preparation) return;
       if (!gl) {
+        if (waitingForImages && !requiredImages.every(image => image.complete && image.naturalWidth)) return;
         if (!requiredImages.every(image => image.hasAttribute('src'))) return;
+        waitingForImages = false;
         preparation = new AbortController();
         const { signal } = preparation;
         init(artWidth / sceneWidth, signal).then(() => {
@@ -296,7 +311,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
         }).catch(() => {
           if (signal.aborted || gl?.isContextLost()) return;
           dispose();
-          failed = true;
+          failed = !waitingForImages;
         });
         return;
       }
