@@ -372,6 +372,8 @@ for (const orientation of ['portrait', 'landscape']) {
     const nav = page.getByRole('navigation', { name: 'Chapter navigation', exact: true });
     const next = nav.getByRole('button', { name: 'Next chapter' });
     if (orientation === 'portrait') {
+      // The cinematic loader can finish fading after it receives the done class.
+      await next.tap({ trial: true });
       const { x, y } = await touchTarget(next);
       await page.touchscreen.tap(x, y);
       await expect(page.locator('.chapter[data-chapter=I].reading')).toBeVisible();
