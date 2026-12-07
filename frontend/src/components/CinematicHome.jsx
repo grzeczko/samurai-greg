@@ -1,6 +1,10 @@
+import { analytics } from '../services/analyticsService.js';
 import { Component, lazy, Suspense, useCallback, useRef, useReducer, useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Trophy } from 'lucide-react';
 import { Link, useBlocker, useBeforeUnload, useLocation, useNavigate } from 'react-router-dom';
+import { createCinematicAnalytics } from '../analytics/cinematic.js';
+import { createGameAnalytics } from '../analytics/game.js';
+import { getDeviceType } from '../hooks/useMobileGameDevice.js';
 import GameSlot from './GameSlot.jsx';
 import ShareQuestBar from './ShareQuestBar.jsx';
 import PortfolioRecognition from './PortfolioRecognition.jsx';
@@ -57,7 +61,8 @@ function ProfessionalLinks() {
       <a href={resumeLinks.stackOverflow} target="_blank" rel="noreferrer">Stack Overflow</a>
     </nav>
     <nav aria-label="Résumé downloads">
-      {Object.values(RESUME_FILES).map(file => <a key={file.filename} href={file.href} download={file.filename}>{file.label}</a>)}
+      {Object.entries(RESUME_FILES).map(([format, file]) => <a key={format} href={file.href} download={file.filename}
+        onClick={() => analytics.track('resume_download', { file_format: format, source_surface: 'cinematic_opening' })}>{file.label}</a>)}
     </nav>
   </div>;
 }
@@ -98,11 +103,13 @@ function StoryTranscript({ disclosure }) {
 
 export default function CinematicHome({ lightweight = false, tablet = false }) {
   const engine = useRef(null);
+  const [journeyAnalytics] = useState(createCinematicAnalytics);
+  const [gameAnalytics] = useState(createGameAnalytics);
   const opening = useRef(null);
   const stage = useRef(null);
   const transcript = useRef(null);
   const chapterProgress = useRef(null);
-  const pendingJourney = useRef(false);
+  const pendingJourney = useRef(null);
   const focusAnimation = useRef(false);
   const { state: routeState, hash } = useLocation();
   const navigate = useNavigate();
@@ -165,8 +172,9 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
       stage.current?.focus({ preventScroll: true });
     }
     if (value && pendingJourney.current) {
-      pendingJourney.current = false;
-      value.goTo(1);
+      const { permission } = pendingJourney.current;
+      pendingJourney.current = null;
+      value.goTo(1, permission !== null && permission === analytics.token() ? 'begin_journey' : undefined);
       stage.current?.querySelector('.sg-parallax')?.focus({ preventScroll: true });
     }
   }, []);
@@ -185,7 +193,8 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     observer?.observe(stage.current);
     return () => { document.removeEventListener('visibilitychange', visibility); observer?.disconnect(); };
   }, [lightweight, mobileAnimated]);
-  const enterGame = useCallback(() => {
+  const enterGame = useCallback((source = 'navigation') => {
+    gameAnalytics.enter(source, getDeviceType());
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-to-game');
     recovery?.exit();
     engine.current?.pause();
@@ -200,14 +209,14 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
         if (owner.current === 'game') focusQuestGame();
       });
     });
-  }, [recovery]);
-  const playGame = () => {
+  }, [gameAnalytics, recovery]);
+  const playGame = (source = 'navigation') => {
     enterFullscreen();
-    enterGame();
+    enterGame(source);
   };
-  const enterFromCinematic = event => {
-    if (event) playGame();
-    else enterGame();
+  const enterFromCinematic = (event, source) => {
+    if (event && !lightweight) playGame(source);
+    else enterGame(source);
   };
   useEffect(() => {
     if (routeState?.enterQuest) enterGame();
@@ -221,7 +230,9 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const replay = useCallback(() => {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('return-to-cinematic');
     // Keep the existing Phaser session mounted while returning to the opening.
-    pendingJourney.current = false;
+    pendingJourney.current = null;
+    gameAnalytics.returnToStory();
+    journeyAnalytics.reset();
     exitFullscreen();
     recovery?.replay();
     dispatch({ type: 'REPLAY' });
@@ -229,7 +240,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     document.getElementById(openingId)?.scrollIntoView({ block: 'start', behavior: 'instant' });
     const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax') ?? stage.current;
     target?.focus({ preventScroll: true });
-  }, [exitFullscreen, lightweight, openingId, recovery]);
+  }, [exitFullscreen, gameAnalytics, journeyAnalytics, lightweight, openingId, recovery]);
   const showPortfolio = useCallback(() => {
     recovery?.exit();
     const profile = document.getElementById('cinematic-intro');
@@ -252,9 +263,9 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     const element = stage.current?.querySelector('.sg-parallax');
     (element ?? stage.current)?.scrollIntoView({ block: 'start', behavior: 'instant' });
     if (engine.current) {
-      engine.current.goTo(1);
+      engine.current.goTo(1, 'begin_journey');
       element?.focus({ preventScroll: true });
-    } else pendingJourney.current = true;
+    } else pendingJourney.current = { permission: analytics.token() };
   };
   const viewResume = useCallback(event => {
     if (event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
@@ -274,9 +285,10 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
   const failure = useCallback(() => dispatch({ type: 'FAILURE' }), []);
   const retry = useCallback(() => dispatch({ type: 'RETRY' }), []);
   const finale = useCallback(() => {
+    journeyAnalytics.complete();
     recovery?.finish();
     dispatch({ type: 'FINALE' });
-  }, [recovery]);
+  }, [journeyAnalytics, recovery]);
   return <div className={lightweight ? 'cinematic-home mobile-portfolio' : 'cinematic-home'} data-experience={experienceState(state)}>
     <SiteHeader onReplay={replay} replayHref={`#${openingId}`} onPlay={playGame} preserveQuest={questInProgress || state.phase === 'complete'}
       progressRef={!lightweight || mobileAnimated ? chapterProgress : undefined} />
@@ -289,10 +301,10 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
               {state.owner === 'cinematic' && <>
                 <MobileIntroBoundary onFailure={mobileIntroFailure}>
                   <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-                    <ParallaxExperience key={mobileProfile} integrated mobileDom mobileProfile={mobileProfile} progressRef={chapterProgress}
+                    <ParallaxExperience key={mobileProfile} integrated mobileDom tablet={tablet} journeyAnalytics={journeyAnalytics} mobileProfile={mobileProfile} progressRef={chapterProgress}
                       onStageActive={recovery?.setStageActive} onSettled={recovery?.settle} onReplay={recovery?.replay}
                       onEngine={attach} onProgress={progress} onComplete={finale}
-                      onEnterGame={enterGame} onViewResume={viewResume} onReadFullStory={readFullStory} onExit={showPortfolio}
+                      onEnterGame={enterFromCinematic} onViewResume={viewResume} onReadFullStory={readFullStory} onExit={showPortfolio}
                       onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
                   </Suspense>
                 </MobileIntroBoundary>
@@ -333,20 +345,20 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
           <div ref={opening} className="portfolio-opening"><OpeningCopy onBegin={beginJourney} /></div>
           <div ref={stage} className="portfolio-stage" tabIndex={-1}>
             <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-              <ParallaxExperience integrated progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterFromCinematic} onViewResume={viewResume} onReadFullStory={readFullStory} />
+              <ParallaxExperience integrated journeyAnalytics={journeyAnalytics} progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterFromCinematic} onViewResume={viewResume} onReadFullStory={readFullStory} />
             </Suspense>
           </div>
         </section>
       )}
       <div className="portfolio-epilogue">
-        <GameSlot requested={state.requested} active={gameActive} ownsPage={gameOwnsPage} invitation={
+        <GameSlot gameAnalytics={gameAnalytics} requested={state.requested} active={gameActive} ownsPage={gameOwnsPage} invitation={
           <div className="epilogue-invitation">
             <div className="epilogue-ornament" aria-hidden="true"><span /></div>
             <p className="portfolio-experience">{GAME_INVITATION.eyebrow}</p>
             <h2>{GAME_INVITATION.heading}</h2>
             <p>{GAME_INVITATION.description}</p>
             <div className="portfolio-actions">
-              <button type="button" onClick={playGame}>{GAME_INVITATION.action} <ArrowRight size={17} aria-hidden="true" /></button>
+              <button type="button" onClick={() => playGame('epilogue')}>{GAME_INVITATION.action} <ArrowRight size={17} aria-hidden="true" /></button>
             </div>
           </div>}
           onReplayIntro={replay} returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
@@ -371,6 +383,6 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     {blocker.state === 'blocked' && <LeaveQuestDialog onStay={() => {
       blocker.reset();
       document.getElementById('quest-game')?.focus({ preventScroll: true });
-    }} onLeave={() => blocker.proceed()} />}
+    }} onLeave={() => { gameAnalytics.depart(); blocker.proceed(); }} />}
   </div>;
 }

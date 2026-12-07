@@ -1,3 +1,4 @@
+import { trackProject } from '../analytics/portfolio.js';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   ArrowRight, BookOpen, BrainCircuit, BriefcaseBusiness, ChevronDown, Code2, Database,
@@ -256,7 +257,7 @@ export default function ScrollCodexPopup({ powerup, onContinue, onOpenControls }
         {onOpenControls && <ControlsButton onClick={onOpenControls} />}
         {destination && (
           <a className="codex-folio__site" href={destination} target="_blank" rel="noreferrer"
-            onClick={() => confirm('visit-site')} onFocus={hover} onPointerEnter={hover}>
+            onClick={() => { confirm('visit-site'); trackProject(destination, 'collection'); }} onFocus={hover} onPointerEnter={hover}>
             {powerup.urlLabel || 'Visit Site'} <ExternalLink size={13} aria-hidden="true" />
           </a>
         )}

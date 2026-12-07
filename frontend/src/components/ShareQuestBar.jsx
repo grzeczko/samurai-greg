@@ -1,3 +1,4 @@
+import { analytics } from '../services/analyticsService.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Copy, Mail, Share2, X } from 'lucide-react';
 import { canonicalUrl, getRouteMeta } from '../seo.js';
@@ -50,8 +51,10 @@ export default function ShareQuestBar({ defaultDestination = 'experience', achie
   const actionEvents = { onPointerEnter: onActionHover, onFocus: onActionHover, onClick: onActionPress };
   const copy = async () => {
     onActionPress?.();
+    const permission = analytics.token();
     try {
       await navigator.clipboard.writeText(clipboardText);
+      analytics.track('share', { method: 'clipboard', content_type: achievement ? 'achievement' : destination }, permission);
       setFeedback({ url: data.url, text: achievement ? 'Achievement and link copied' : 'Link copied' });
     } catch {
       setFeedback({ url: data.url, text: achievement ? 'Copy the achievement from the field below.' : 'Copy the link from the field below.', manual: true });
@@ -77,7 +80,13 @@ export default function ShareQuestBar({ defaultDestination = 'experience', achie
       </label>)}
     </fieldset>}
     {canShare(data) && <button className="share-trigger" type="button" onClick={async () => {
-      try { await navigator.share(data); } catch { setFeedback({ url: data.url, text: 'Choose a sharing option below.' }); }
+      const permission = analytics.token();
+      try {
+        await navigator.share(data);
+        analytics.track('share', { method: 'native', content_type: achievement ? 'achievement' : destination }, permission);
+      } catch {
+        setFeedback({ url: data.url, text: 'Choose a sharing option below.' });
+      }
     }}><Share2 size={17} aria-hidden="true" /> Share via device</button>}
     <div className="share-platforms">
       {shareLinks(data).map(([name, href]) => <a key={name} href={href} {...actionEvents}
@@ -138,8 +147,10 @@ export function ShareAction({ className = '', defaultDestination = 'resume', ach
     const data = shareData(defaultDestination, achievement);
     if (!chooseDestination && matchMedia('(hover: none) and (pointer: coarse)').matches && canShare(data)) {
       sharingNatively.current = true;
+      const permission = analytics.token();
       try {
         await navigator.share(data);
+        analytics.track('share', { method: 'native', content_type: achievement ? 'achievement' : defaultDestination }, permission);
         return;
       } catch {
         // Offer the sharing options after dismissal or failure.

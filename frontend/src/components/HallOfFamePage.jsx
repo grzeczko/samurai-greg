@@ -1,3 +1,4 @@
+import { analytics } from '../services/analyticsService.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Medal, Timer, Trophy } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router-dom';
@@ -144,8 +145,16 @@ export default function HallOfFamePage() {
     }
   }, [hash]);
 
+  const lastView = useRef(null);
+  useEffect(() => {
+    if (lastView.current === device.value) return;
+    lastView.current = device.value;
+    analytics.track('leaderboard_view', { leaderboard_view: 'chronicle', selected_device: device.value || 'all' });
+  }, [device.value]);
+
   function selectDevice(value) {
     if (value === device.value) return;
+    analytics.track('leaderboard_filter', { selected_device: value || 'all' });
     const params = new URLSearchParams(searchParams);
     if (value) params.set('device', value);
     else params.delete('device');

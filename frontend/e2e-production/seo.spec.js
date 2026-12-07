@@ -2,7 +2,7 @@ import process from 'node:process';
 import { expect, test } from '@playwright/test';
 
 const origin = 'https://rzeczko.com';
-const indexable = ['/', '/resume', '/press', '/hall-of-fame', '/contact'];
+const indexable = ['/', '/resume', '/press', '/hall-of-fame', '/contact', '/privacy'];
 
 test.use({ javaScriptEnabled: false });
 
@@ -77,7 +77,7 @@ test('sitemap, robots, legacy gateway, transcript and downloads agree with the p
 
 test('Apache redirects public aliases and returns an actual 404 for missing and development pages', async ({ request }) => {
   test.skip(!process.env.SEO_APACHE_BASE_URL, 'Requires an Apache-served build');
-  for (const [alias, canonical] of [['/index.html', '/'], ['/RESUME.HTML/', '/resume'], ['/contact/', '/contact'], ['/press.html', '/press']]) {
+  for (const [alias, canonical] of [['/index.html', '/'], ['/RESUME.HTML/', '/resume'], ['/contact/', '/contact'], ['/press.html', '/press'], ['/privacy.html', '/privacy']]) {
     const result = await request.get(alias, { maxRedirects: 0 });
     expect(result.status()).toBe(301);
     expect(new URL(result.headers().location).pathname).toBe(canonical);

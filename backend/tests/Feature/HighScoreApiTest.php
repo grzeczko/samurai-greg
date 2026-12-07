@@ -406,8 +406,13 @@ class HighScoreApiTest extends TestCase
         $this->reportProgress($sessionId, $token, 'quest_completed')->assertOk();
         $this->postJson('/api/high-scores', $run)
             ->assertOk()
+            ->assertJsonPath('accepted', true)
+            ->assertJsonPath('rank', $first->json('rank'))
             ->assertJsonPath('score.id', $first->json('score.id'))
-            ->assertJsonMissingPath('score.ip_address');
+            ->assertJsonPath('score.completion_time_ms', 60000)
+            ->assertJsonMissingPath('score.ip_address')
+            ->assertJsonMissingPath('session_id')
+            ->assertJsonMissingPath('submission_token');
         $this->assertDatabaseCount('high_scores', 1);
     }
 

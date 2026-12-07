@@ -2,9 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import Phaser from 'phaser';
+import { analytics } from '../services/analyticsService.js';
+import { createGameAnalytics } from '../analytics/game.js';
 import gameConfig, { GAMEPLAY_CAPTURE_KEYS } from '../game/config.js';
 import { SFX_KEYS } from '../game/assets.js';
-import { LEVEL_POWERUP_IDS, Level1 } from '../game/scenes/Level1.js';
+import { Level1 } from '../game/scenes/Level1.js';
+import { LEVEL_POWERUP_IDS } from '../data/levelPowerups.js';
 import { TitleScene } from '../game/scenes/TitleScene.js';
 import { eventBridge } from '../game/events.js';
 import { resumePowerups } from '../data/resumePowerups.js';
@@ -30,6 +33,7 @@ import PauseMenuOverlay from './PauseMenuOverlay.jsx';
 import ResumeCard from './ResumeCard.jsx';
 import { CompletionScreen } from './ResumeQuestOverlays.jsx';
 import {
+  GAME_VERSION,
   createHighScoreSession,
   fetchHighScores,
   formatCompletionTime,
@@ -132,7 +136,7 @@ const EMPTY_RECORD_STATE = {
   error: '',
 };
 
-export default function GameContainer({ integrated = false, active = true, ownsPage = active, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
+export default function GameContainer({ integrated = false, active = true, ownsPage = active, gameAnalytics, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
   const navigate = useNavigate();
   const { state: routeState } = useLocation();
   const { enabled: desktop, expanded: desktopFullscreen, enter: enterFullscreen } = useDesktopFullscreen();
@@ -162,6 +166,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const phaserContainerRef = useRef(null);
   const lastHeroHoverAtRef = useRef(0);
   const pendingRunDeviceRef = useRef(null);
+  const pendingAnalyticsRef = useRef(null);
+  const [legacyAnalytics] = useState(createGameAnalytics);
+  const questAnalytics = gameAnalytics ?? legacyAnalytics;
   const preserveReplayPresentation = useRef(false);
   const standaloneVictoryPaused = useRef(false);
   const runSessionRef = useRef(null);
@@ -657,6 +664,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     bootReadyRef.current = false;
 
     const handleCollectibleCollected = (powerup, codexesCollected) => {
+      questAnalytics.collect(powerup, codexesCollected, LEVEL_POWERUP_IDS.length);
       setCurrentPowerup(powerup);
       setCollectedPowerups(prev => prev.includes(powerup.id) ? prev : [...prev, powerup.id]);
       reportRunProgress('codex_collected', {
@@ -666,17 +674,20 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     };
 
     const handlePortalOpen = () => {
+      questAnalytics.portal();
       setGamePhase('portal');
     };
 
     const handleBossDefeated = (payload = {}) => {
+      questAnalytics.defeated(payload.completion_time_ms, payload.death_count);
       reportRunProgress('boss_defeated', {
         codexesCollected: Number(payload.codexes_collected ?? payload.codexesCollected ?? LEVEL_POWERUP_IDS.length),
         totalCodexes: Number(payload.total_codexes ?? payload.totalCodexes ?? LEVEL_POWERUP_IDS.length),
       });
     };
 
-    const handlePlayerDied = ({ death_count: deathCount, deathCount: fallbackDeathCount } = {}) => {
+    const handlePlayerDied = ({ zone_id: zone, death_count: deathCount, deathCount: fallbackDeathCount } = {}) => {
+      questAnalytics.death(zone, deathCount ?? fallbackDeathCount);
       reportRunProgress('player_died', {
         deathCount: Number(deathCount ?? fallbackDeathCount ?? 0),
       });
@@ -686,6 +697,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       const completedIds = powerups.map(powerup => powerup.id);
       const run = normalizeCompletionRun(payload);
       const session = runSessionRef.current;
+      questAnalytics.complete(run, !unranked && Boolean(session?.submissionToken) && run?.codexesCollected === run?.totalCodexes);
       reportQuestCompletion()?.then(result => {
         if (!disposed && runSessionRef.current === session) setCompletionVerified(result.success === true);
       }).catch(() => {});
@@ -710,10 +722,18 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     };
 
     const handleHallOfFameOpen = () => {
+      questAnalytics.depart();
       void navigate('/hall-of-fame');
     };
 
+    const handleActualStart = elapsed => {
+      const attempt = pendingAnalyticsRef.current;
+      questAnalytics.start(attempt?.device ?? getDeviceType(), GAME_VERSION, elapsed, attempt ? attempt.token : analytics.token());
+    };
+    const handleGameAudioToggle = enabled => analytics.track('audio_toggle', { audio_enabled: enabled, experience: 'game' });
+
     const handleTitleBegin = ({ fromTitle } = {}) => {
+      if (!integrated) questAnalytics.enter('legacy_title', getDeviceType());
       if (fromTitle && !preserveReplayPresentation.current) enterFullscreen();
       setGamePhase(
         mobileDeviceRef.current && !landscapeRef.current
@@ -759,6 +779,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     eventBridge.on('collectible:collected', handleCollectibleCollected);
     eventBridge.on('title:begin', handleTitleBegin);
     eventBridge.on('game:ready', handleGameReady);
+    eventBridge.on('game:started', handleActualStart);
+    eventBridge.on('game:audio-toggle', handleGameAudioToggle);
+    eventBridge.on('quest:boss-encounter', questAnalytics.boss);
     eventBridge.on('player:died', handlePlayerDied);
     eventBridge.on('quest:boss-defeated', handleBossDefeated);
     eventBridge.on('quest:portal-open', handlePortalOpen);
@@ -862,6 +885,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       eventBridge.off('collectible:collected', handleCollectibleCollected);
       eventBridge.off('title:begin', handleTitleBegin);
       eventBridge.off('game:ready', handleGameReady);
+      eventBridge.off('game:started', handleActualStart);
+      eventBridge.off('game:audio-toggle', handleGameAudioToggle);
+      eventBridge.off('quest:boss-encounter', questAnalytics.boss);
       eventBridge.off('player:died', handlePlayerDied);
       eventBridge.off('quest:boss-defeated', handleBossDefeated);
       eventBridge.off('quest:portal-open', handlePortalOpen);
@@ -881,7 +907,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         gameInstanceRef.current = null;
       }
     };
-  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea, enterFullscreen, unranked, syncGameActivity, gameBootError]);
+  }, [integrated, navigate, reportQuestCompletion, reportRunProgress, focusGameArea, enterFullscreen, unranked, syncGameActivity, gameBootError, questAnalytics]);
 
   useEffect(() => {
     if (gamePhase !== 'rotate' || !isMobileGameDevice || !isLandscape) {
@@ -932,13 +958,15 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [focusGameArea, requestMobileFullscreen, integrated]);
 
   const handleHeroPressStart = useCallback(() => {
+    questAnalytics.enter('legacy_title', getDeviceType());
     unlockGameFromGesture();
     enterFullscreen();
-  }, [enterFullscreen, unlockGameFromGesture]);
+  }, [enterFullscreen, questAnalytics, unlockGameFromGesture]);
 
   const handleHeroPlayGame = event => {
     if (!desktop || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
+    questAnalytics.enter('legacy_title', getDeviceType());
     enterFullscreen();
   };
 
@@ -955,6 +983,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     setReplayMobileTitle(false);
     setGamePhase('playing');
     pendingRunDeviceRef.current = getDeviceType();
+    pendingAnalyticsRef.current = { device: pendingRunDeviceRef.current, token: analytics.token() };
     eventBridge.emit('objective:begin-journey');
     focusGameArea();
   }, [focusGameArea, isLandscape, isMobileGameDevice, requestMobileFullscreen]);
@@ -1027,6 +1056,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [onReplayIntro]);
 
   const handlePlayAgain = useCallback(() => {
+    questAnalytics.replay();
+    pendingAnalyticsRef.current = null;
     // Desktop fullscreen already deduplicates requests. Keep the title's
     // existing entry behavior if the player later exits that presentation.
     preserveReplayPresentation.current = !desktopFullscreen;
@@ -1049,7 +1080,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     game?.scene.stop('Level1');
     game?.scene.start('TitleScene');
     focusGameArea();
-  }, [canFillViewport, desktopFullscreen, integrated, isMobileGameDevice, focusGameArea]);
+  }, [canFillViewport, desktopFullscreen, integrated, isMobileGameDevice, focusGameArea, questAnalytics]);
 
   const handleRecordRun = useCallback(async ({ playerName, location }) => {
     if (unranked || !completionRun?.completionTimeMs || recordingRef.current) {
@@ -1068,6 +1099,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       return;
     }
 
+    const analyticsPermission = analytics.token();
     recordingRef.current = true;
     setRecordState({
       ...EMPTY_RECORD_STATE,
@@ -1112,6 +1144,11 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         error: '',
       });
       runSession.recorded = true;
+      analytics.track('leaderboard_submit', {
+        rank: payload.rank,
+        completion_time_ms: completionRun.completionTimeMs,
+        game_device_type: runSession.deviceType,
+      }, analyticsPermission);
 
       void refreshRecordedLeaderboard();
     } catch (error) {
@@ -1188,13 +1225,17 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         onActionPress={handleHeroActionPress}
         onPlayGame={handleHeroPlayGame}
         onPressStart={handleHeroPressStart}
+        onDepart={questAnalytics.depart}
         preserveQuest={['playing', 'portal', 'complete'].includes(gamePhase)}
       />}
       {integrated && <div className="quest-entry">
         <h2>The Interactive Quest</h2>
         <nav aria-label="Game options">
           {gamePhase !== 'title' && !['playing', 'portal'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(desktop); }}>View Title Screen</button>}
-          <button disabled={!titleReady} onClick={() => setIsHallOfFameOpen(true)}>Hall of Fame</button>
+          <button disabled={!titleReady} onClick={() => {
+            analytics.track('leaderboard_view', { leaderboard_view: 'overall', selected_device: 'all' });
+            setIsHallOfFameOpen(true);
+          }}>Hall of Fame</button>
           <button onClick={returnToStory}>{returnLabel ?? 'Replay Intro'}</button>
         </nav>
       </div>}
@@ -1242,6 +1283,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                 data-mobile-gameplay={mobileGameplayActive || undefined} aria-hidden="true" />}
               {mobileFullscreen && <button type="button" className="quest-fullscreen-close" aria-label="Exit fullscreen"
                 onClick={() => {
+                  analytics.track('fullscreen_toggle', { fullscreen_enabled: false, experience: 'game' });
                   setFullscreenDismissed(true);
                   focusGameArea(true);
                 }}>
@@ -1334,7 +1376,10 @@ export default function GameContainer({ integrated = false, active = true, ownsP
             </div>
 
             {canFillViewport && fullscreenDismissed && <button type="button" className="quest-fullscreen-open"
-              onClick={() => setFullscreenDismissed(false)}>
+              onClick={() => {
+                analytics.track('fullscreen_toggle', { fullscreen_enabled: true, experience: 'game' });
+                setFullscreenDismissed(false);
+              }}>
               Fullscreen
             </button>}
 

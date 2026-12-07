@@ -860,12 +860,16 @@ export function createParallaxEngine(root, options = {}) {
   };
   document.fonts.ready.then(refreshPanelFocus);
   listen(document.fonts, "loadingdone", refreshPanelFocus);
+  let analyticsNavigation;
   const nav = createNavigation(root, {
     chapters,
     isActive: () => !destroyed && active && visible && intersecting,
     reducedMotion: () => reduceMotion,
     canReleaseForward: () => completed || !swordRequested,
-    onDestination: options.onDestination,
+    onDestination(stop, method, from) {
+      options.onDestination?.(stop);
+      analyticsNavigation = method ? options.onNavigationRequested?.(method, from) : null;
+    },
     onEscape: () => mobileArtwork ? options.onExit?.() : options.onEnterGame?.(),
   });
   cleanup.push(nav.destroy);
@@ -901,6 +905,7 @@ export function createParallaxEngine(root, options = {}) {
     if (reader.open) {
       heading.focus({ preventScroll: true });
       readerScroll.scrollTop = 0;
+      options.onChapterRead?.(index + 1);
     }
   }
   function closeStory(restoreFocus = true) {
@@ -922,6 +927,7 @@ export function createParallaxEngine(root, options = {}) {
     if (reader.open || !chapter.reading) return;
     showReaderChapter(index);
     reader.showModal();
+    options.onChapterRead?.(index + 1);
     readerScroll.scrollTop = index === lastReadIndex ? lastReadScroll : 0;
   }));
   listen(closeReader, "click", () => closeStory());
@@ -931,8 +937,8 @@ export function createParallaxEngine(root, options = {}) {
     readerPrevious.setAttribute("aria-disabled", "true");
     readerNext.setAttribute("aria-disabled", "true");
   });
-  stepReader(readerPrevious, nav.previous);
-  stepReader(readerNext, nav.next);
+  stepReader(readerPrevious, () => nav.previous("previous"));
+  stepReader(readerNext, () => nav.next("next"));
   cleanup.push(() => closeStory(false));
 
   const skillItems = [...root.querySelectorAll(".skills li")];
@@ -947,14 +953,14 @@ export function createParallaxEngine(root, options = {}) {
     span.textContent = title;
     button.append(span);
     rail.append(button);
-    listen(button, "click", () => nav.goTo(i + 1));
+    listen(button, "click", () => nav.goTo(i + 1, "chapter_rail"));
     return button;
   });
   listen(previous, "click", () => {
-    if (!nav.transitioning && nav.chapter > 0) nav.previous();
+    if (!nav.transitioning && nav.chapter > 0) nav.previous("previous");
   });
   listen(next, "click", () => {
-    if (!nav.transitioning && nav.chapter < chapters.length - 1) nav.next();
+    if (!nav.transitioning && nav.chapter < chapters.length - 1) nav.next("next");
   });
 
   const hero = $("hero"), debug = $("debug");
@@ -974,6 +980,7 @@ export function createParallaxEngine(root, options = {}) {
     if (drawSword.disabled || nav.transitioning || nav.stop !== STOPS.length - 1 || swordRequested) return;
     root.scrollIntoView({ block: "start", behavior: "instant" });
     swordRequested = true;
+    options.onSwordDraw?.();
     focusFinale = true;
     root.focus({ preventScroll: true });
     setSwordActionAvailable(false);
@@ -994,7 +1001,7 @@ export function createParallaxEngine(root, options = {}) {
     listen(play, "click", () => options.onEnterGame?.());
     root.appendChild(play);
   }
-  listen(enterBtn, "click", event => options.onEnterGame?.(event));
+  listen(enterBtn, "click", event => options.onEnterGame?.(event, "cinematic_finale"));
   listen(replayBtn, "click", () => {
     replayStory();
     root.focus({ preventScroll: true });
@@ -1020,7 +1027,7 @@ export function createParallaxEngine(root, options = {}) {
   listen(scrollbar, "pointerup", e => {
     if (!barDrag) return;
     scrub(e.clientY);
-    nav.goTo(nearestStop(clamp(barDrag.p / (1 - BAR_SEQ)) * STOPS.at(-1)));
+    nav.goTo(nearestStop(clamp(barDrag.p / (1 - BAR_SEQ)) * STOPS.at(-1)), "progress_bar");
     endDrag();
   });
   listen(scrollbar, "lostpointercapture", endDrag);
@@ -1055,6 +1062,7 @@ export function createParallaxEngine(root, options = {}) {
     stopDrawCue();
     drawArmed = true;
     nav.setProgress(0);
+    analyticsNavigation = null;
     options.onDestination?.(0);
     options.onReplay?.();
     seq = 0; seqDir = -1; completed = false;
@@ -1465,7 +1473,8 @@ export function createParallaxEngine(root, options = {}) {
     if (destroyed) return;
     if (!nav.transitioning && lastSettledStop !== nav.stop) {
       lastSettledStop = nav.stop;
-      options.onSettled?.(nav.stop);
+      options.onSettled?.(nav.stop, analyticsNavigation);
+      analyticsNavigation = null;
     }
     if (loop.running && revealResume) options.onResumeReveal?.();
     if (loop.running) {

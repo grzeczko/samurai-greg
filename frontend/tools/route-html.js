@@ -2,6 +2,7 @@ import { mobileRecoveryKey, readMobileRecovery } from '../src/experience/mobileC
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { canonicalUrl, getRouteMeta, getSeoTags, buildStructuredData, routes } from '../src/seo.js';
+import { privacySections } from '../src/data/privacyNotice.js';
 import { resumeData } from '../src/data/resumeData.js';
 import { recognitionByDate, formatPublicationDate } from '../src/data/recognition.js';
 
@@ -69,11 +70,13 @@ function withFallbackBody(html, path, downloads) {
       <p>${link(entry.url, `Read the article on ${entry.publication}`)}</p>
     </article>`).join(''),
     '/hall-of-fame': () => '<h2>Quest Rankings</h2><p>Ranked by fastest official time, measured through the defeat of the Demon Samurai. Enable JavaScript to load the current rankings.</p>',
+    '/privacy': () => privacySections.map(({ heading, text }) => `<h2>${escape(heading)}</h2><p>${escape(text)}</p>`).join('')
+      + `<h2>Privacy questions</h2><p>${link('/contact', 'Contact Gregory Rzeczko')} with questions about this notice or your data.</p>`,
     '/contact': () => '<p>Enable JavaScript to use the contact form.</p>',
   };
   const nav = [
     ['/', 'Samurai Greg'], ['/resume', 'Résumé'], ['/press', 'Press & Recognition'],
-    ['/hall-of-fame', 'Hall of Fame'], ['/contact', 'Contact'], ['/#quest-section', 'Play Game'],
+    ['/hall-of-fame', 'Hall of Fame'], ['/contact', 'Contact'], ['/privacy', 'Privacy'], ['/#quest-section', 'Play Game'],
   ].map(([href, label]) => link(href, label));
 
   return html.replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>

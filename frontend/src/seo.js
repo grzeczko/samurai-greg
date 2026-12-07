@@ -49,6 +49,13 @@ export const routes = {
     type: 'website',
     image: image('samurai-greg-hall-of-fame-social', 'Samurai Greg Hall of Fame with artwork of the Golden Résumé'),
   },
+  '/privacy': {
+    title: 'Privacy Notice — Rzeczko.com',
+    description: 'Read about optional usage analytics, analytics choices, and Hall of Fame and contact form data on Rzeczko.com.',
+    heading: 'Privacy notice',
+    type: 'website',
+    lastModified: '2026-12-06',
+  },
   '/contact': {
     title: 'Contact Gregory Rzeczko — Software Architect & Engineer',
     description: 'Contact Gregory Rzeczko in Nashville about software architecture, engineering leadership and full-stack projects.',

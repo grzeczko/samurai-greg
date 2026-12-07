@@ -1129,6 +1129,7 @@ export class TitleScene extends Phaser.Scene {
       audioManager.setMusicEnabled(true);
       playSfx(this, SFX_KEYS.MENU_CONFIRM, { volume: 0.14 });
     }
+    eventBridge.emit('game:audio-toggle', !audioOn);
 
     if (audioManager.getSettings().musicEnabled && !audioManager.getSettings().muted) {
       this.requestAudioUnlockAndStart();

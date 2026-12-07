@@ -1,0 +1,63 @@
+.analytics-transport {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.analytics-preferences {
+  position: fixed;
+  z-index: 20;
+  inset-inline-start: max(.75rem, env(safe-area-inset-left));
+  bottom: max(.75rem, env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 1.5rem));
+  font: 400 .875rem/1.45 system-ui, sans-serif;
+  color: #f5e8cc;
+}
+.analytics-panel {
+  padding: .75rem 1rem;
+  border: 1px solid #8c744d;
+  border-radius: .5rem;
+  background: #17120e;
+  box-shadow: 0 4px 20px #0008;
+}
+.analytics-panel p { margin: 0 0 .5rem; }
+.analytics-panel a { display: inline-block; padding-block: .35rem; color: #f0d294; text-decoration: underline; }
+.analytics-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.analytics-choices button, .analytics-trigger {
+  padding: .4rem .65rem;
+  min-height: 44px;
+  border: 1px solid #9c845d;
+  border-radius: .25rem;
+  color: #f5e8cc;
+  background: #231a12;
+  cursor: pointer;
+}
+.analytics-choices button:hover, .analytics-trigger:hover { background: #36271a; }
+.analytics-preferences :focus-visible, .analytics-inline :focus-visible { outline: 2px solid #f0d294; outline-offset: 3px; }
+.analytics-trigger { margin-bottom: .25rem; }
+.analytics-preferences:has(.analytics-panel) .analytics-trigger { display: block; }
+.analytics-trigger[hidden] { display: none !important; }
+
+/* The in-page Privacy link remains available when the prompt is out of the way. */
+body:not(:has(#root main)) .analytics-preferences,
+body:has(.quest-slot[data-game-fullscreen], .game-shell[data-game-fullscreen], .cinematic-home[data-experience^="game-"], .cinematic-home[data-experience="cinematic-finale"], .sg-parallax .chapter.on, .game-shell [data-mobile-gameplay], dialog[open]) .analytics-preferences {
+  display: none;
+}
+
+.privacy-page {
+  width: min(42rem, 100% - 2rem);
+  margin: 0 auto;
+  padding: 3rem 0 5rem;
+  color: #f5e8cc;
+  line-height: 1.65;
+}
+.privacy-page h1 { font: 600 clamp(2rem, 5vw, 3rem)/1.2 Cinzel, Georgia, serif; }
+.privacy-page h2 { margin-top: 1.5rem; font-size: 1.15rem; color: #f0d294; }
+.privacy-page p { margin-block: .6rem; }
+.privacy-page a { color: #f0d294; text-decoration: underline; }
+@media print { .analytics-preferences, .analytics-inline { display: none; } }

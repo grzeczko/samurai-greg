@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createParallaxEngine } from './engine/engine.js';
 import { createBackgroundAudio } from './audio/controller.js';
 import { DRAW_SWORD_SAMPLE } from './audio/config.js';
+import { analytics } from '../services/analyticsService.js';
 import AudioSign from './audio/AudioSign.jsx';
 import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint } from '../experience/questDiagnostics.js';
 import './fonts.css';
 import './parallax.css';
 
-export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onReadFullStory, onExit, onAssetError, onRendererError, onSettled, onStageActive, onReplay, mobileProfile, progressRef, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
+export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onReadFullStory, onExit, onAssetError, onRendererError, onSettled, onStageActive, onReplay, mobileProfile, progressRef, journeyAnalytics, tablet, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
   const root = useRef(null);
   const callbacks = useRef({});
   const instance = useRef(null);
@@ -19,6 +20,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
     const soundtrack = createBackgroundAudio(setAudioState, {
       allowPreload: !mobileDom, mobileBudget: mobileDom && Boolean(mobileProfile),
     });
+    const renderingProfile = mobileDom ? (tablet ? 'tablet_' : 'mobile_') + mobileProfile : 'desktop';
     let engine;
     try {
       engine = createParallaxEngine(root.current, {
@@ -28,8 +30,17 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
           soundtrack.setActive(value);
           callbacks.current.onStageActive?.(value);
         },
-        onSettled: stop => callbacks.current.onSettled?.(stop),
-        onReplay: () => callbacks.current.onReplay?.(),
+        onSettled(stop, action) {
+          callbacks.current.onSettled?.(stop);
+          journeyAnalytics?.settle(stop, action, renderingProfile);
+        },
+        onNavigationRequested: journeyAnalytics?.request,
+        onChapterRead: chapter => journeyAnalytics?.read(chapter, renderingProfile),
+        onSwordDraw: () => journeyAnalytics?.draw(renderingProfile),
+        onReplay() {
+          journeyAnalytics?.reset();
+          callbacks.current.onReplay?.();
+        },
         onDestination: soundtrack.setDestination,
         drawSwordDuration: DRAW_SWORD_SAMPLE.end - DRAW_SWORD_SAMPLE.start,
         onDrawSwordStart: soundtrack.startDrawSword,
@@ -61,7 +72,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
       audio.current = null;
       instance.current = null;
     };
-  }, [debug, integrated, mobileDom, mobileProfile, progressRef]);
+  }, [debug, integrated, mobileDom, mobileProfile, progressRef, journeyAnalytics, tablet]);
   useEffect(() => {
     onEngine?.(instance.current);
     return () => onEngine?.(null);
@@ -70,6 +81,9 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
   return <>
     <section ref={root} className={mobileDom ? 'sg-parallax sg-parallax--mobile-dom' : 'sg-parallax'} data-mobile-budget={mobileDom ? mobileProfile : undefined} tabIndex={0} aria-label="Samurai Greg cinematic introduction" />
     {audioState.visible && <AudioSign enabled={audioState.enabled} starting={audioState.starting} integrated={integrated}
-      reducedMotion={reducedMotion} onToggle={() => audio.current?.toggle()} />}
+      reducedMotion={reducedMotion} onToggle={() => {
+        const enabled = audio.current?.toggle();
+        if (integrated && typeof enabled === 'boolean') analytics.track('audio_toggle', { audio_enabled: enabled, experience: 'cinematic' });
+      }} />}
   </>;
 }

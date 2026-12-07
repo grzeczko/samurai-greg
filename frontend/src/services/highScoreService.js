@@ -1,3 +1,4 @@
+export const GAME_VERSION = import.meta.env.VITE_GAME_VERSION || '1.0.0';
 export const HIGH_SCORES_ENDPOINT = import.meta.env.VITE_HIGH_SCORES_API_URL || '/api/high-scores';
 export const HIGH_SCORES_SESSION_ENDPOINT = `${HIGH_SCORES_ENDPOINT.replace(/\/+$/, '')}/session`;
 
@@ -145,7 +146,7 @@ export async function submitHighScore({
   deathCount,
   codexesCollected,
   totalCodexes,
-  gameVersion = import.meta.env.VITE_GAME_VERSION || '1.0.0',
+  gameVersion = GAME_VERSION,
 }) {
   const response = await fetch(HIGH_SCORES_ENDPOINT, {
     method: 'POST',

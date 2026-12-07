@@ -1,3 +1,4 @@
+import { analytics } from '../services/analyticsService.js';
 import { Download, FileText, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ShareAction } from './ShareQuestBar.jsx';
@@ -63,7 +64,12 @@ export default function ResumeDownloadButtons({
           className={styles.link}
           onPointerEnter={onActionHover}
           onFocus={onActionHover}
-          onClick={onActionPress}
+          onClick={event => {
+            onActionPress?.(event);
+            if (!event.defaultPrevented) analytics.track('resume_download', {
+              file_format: format, source_surface: variant === 'resume' ? 'resume_page' : 'game_header',
+            });
+          }}
         >
           <Download size={17} aria-hidden="true" />
           {variant === 'resume' ? `Download ${format.toUpperCase()} Résumé` : file.label}

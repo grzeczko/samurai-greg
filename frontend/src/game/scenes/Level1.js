@@ -1,3 +1,4 @@
+import { LEVEL_POWERUP_IDS } from '../../data/levelPowerups.js';
 import Phaser from 'phaser';
 import { Player } from '../entities/Player.js';
 import { Collectible } from '../entities/Collectible.js';
@@ -25,32 +26,6 @@ const TILE_SIZE = 32;
 const WALL_FACE_VISUAL_EXTENSION = 4;
 const WALL_JUMP_MARGIN = 2;
 const WALL_JUMP_FACE_TOLERANCE = 4;
-export const LEVEL_POWERUP_IDS = [
-  // ZONE 1: EDUCATION (2 powerups)
-  'ccsu',
-  'general-assembly',
-  // ZONE 2: CORE SKILLS (5 powerups)
-  'skills-cloud',
-  'skills-frontend',
-  'skills-backend',
-  'skills-mobile-apps',
-  'skills-security',
-  // ZONE 3: PROFESSIONAL EXPERIENCE (3 powerups)
-  'deloitte',
-  'music-battle-x',
-  'msg',
-  // ZONE 4: EARLIER EXPERIENCE (7 powerups)
-  'west-elm',
-  'ddb-health',
-  'high-5-games',
-  'gucci',
-  'nickelodeon',
-  'conde-nast',
-  'earlier-consulting',
-  // ZONE 5: ACHIEVEMENTS (1 powerup)
-  'selected-achievements',
-];
-
 const LEVEL_ZONES = [
   {
     id: 'education',
@@ -854,6 +829,8 @@ export class Level1 extends Phaser.Scene {
     this.physics.resume();
     this.runTimer.startRun();
     this.runTimer.resumeRun('objective_screen');
+    const timer = this.runTimer;
+    eventBridge.emit('game:started', () => timer.getElapsedMs());
     this.updateHud('Collect the career powerups.');
     if (GATE_PROBE_BUILD && this.gateProbe?.checkpoint && this.currentCheckpoint.id === 'start') {
       this.isBossArenaReady = true;
@@ -1789,6 +1766,7 @@ export class Level1 extends Phaser.Scene {
     }
 
     this.refreshGameSoundHud();
+    eventBridge.emit('game:audio-toggle', !audioOn);
   }
 
   installGameUnlockRetryHandlers() {
@@ -1956,6 +1934,7 @@ export class Level1 extends Phaser.Scene {
     };
     this.isBossEncounterStarted = true;
     this.beginBossAttempt();
+    eventBridge.emit('quest:boss-encounter', this.runTimer.getElapsedMs(), this.codexesCollected, this.deathCount);
   }
 
   beginBossAttempt({ retry = false } = {}) {
@@ -2218,7 +2197,7 @@ export class Level1 extends Phaser.Scene {
     this.isGameActive = false;
     this.isPlayerInvulnerable = true;
     this.deathCount += 1;
-    eventBridge.emit('player:died', { death_count: this.deathCount });
+    eventBridge.emit('player:died', { death_count: this.deathCount, zone_id: 'boss_arena' });
     this.runTimer.pauseRun('game_over');
     this.score = Math.max(0, this.score - 100);
     playSfx(this, SFX_KEYS.PLAYER_HURT, { volume: 0.44 });
@@ -2633,7 +2612,9 @@ export class Level1 extends Phaser.Scene {
     this.isGameActive = false;
     this.isPlayerInvulnerable = true;
     this.deathCount += 1;
-    eventBridge.emit('player:died', { death_count: this.deathCount });
+    const x = this.player.getSprite().x;
+    const zone = LEVEL_ZONES.find(area => x < area.endX) ?? LEVEL_ZONES.at(-1);
+    eventBridge.emit('player:died', { death_count: this.deathCount, zone_id: zone.id });
     this.runTimer.pauseRun('game_over');
     this.enemies.forEach(enemy => enemy.clearDaggers());
     this.player.playDeath();

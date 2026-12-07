@@ -1,3 +1,4 @@
+import { trackPress } from '../analytics/portfolio.js';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { recognitionByDate, formatPublicationDate } from '../data/recognition.js';
@@ -19,7 +20,7 @@ export default function PortfolioRecognition() {
         </div>
       </div>
       <div className="recognition-actions">
-        <a href={entry.url}>Read the Feature <ArrowRight size={15} aria-hidden="true" /></a>
+        <a href={entry.url} onClick={() => trackPress(entry)}>Read the Feature <ArrowRight size={15} aria-hidden="true" /></a>
         <Link to="/press">View Press &amp; Recognition</Link>
       </div>
     </section>
