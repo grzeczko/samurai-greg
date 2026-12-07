@@ -41,6 +41,8 @@ test('consent, keyboard controls, sanitized SPA history and network withdrawal',
   expect(tracking.payloads).toHaveLength(0);
 
   await preferences(page).click();
+  await expect(page.getByText('Google Analytics starts only after you accept it, wherever you visit from.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Regional analytics settings', exact: true })).toHaveCount(0);
   await accept(page).click();
   await page.goBack();
   await expect.poll(() => tracking.events('page_view').length).toBe(2);
