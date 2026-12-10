@@ -47,3 +47,11 @@ export async function interceptAnalytics(page, { blocked = false, networkFailure
     events: name => payloads.filter(payload => payload.name === name).map(payload => payload.params),
   };
 }
+
+export function restoreAnalyticsPreference(page, preference) {
+  return page.addInitScript(choice => {
+    if (localStorage.getItem('samurai-greg-analytics') === null) {
+      localStorage.setItem('samurai-greg-analytics', choice);
+    }
+  }, preference);
+}

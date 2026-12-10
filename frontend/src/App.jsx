@@ -4,7 +4,6 @@ import QuestDiagnosticExport from './components/QuestDiagnosticExport.jsx';
 import { QUEST_DIAGNOSTICS_BUILD } from './experience/questDiagnostics.js';
 import Home from './components/Home.jsx';
 import PrivacyPage from './components/PrivacyPage.jsx';
-import { AnalyticsPreferences } from './analytics/AnalyticsPreferences.jsx';
 import { analytics } from './services/analyticsService.js';
 const LegacyGame = lazy(() => import('./components/GameContainer.jsx'));
 import ContactPage from './components/ContactPage.jsx';
@@ -46,10 +45,7 @@ function SiteLayout() {
   useEffect(() => {
     if (pathname !== '/') exit();
   }, [pathname, exit]);
-  const privacyPage = /^\/privacy\/?$/i.test(pathname);
-  return <><SeoRouteEffects /><Outlet />
-    {!privacyPage && <AnalyticsPreferences compact={pathname === '/' && lightweightHome} />}
-  </>;
+  return <><SeoRouteEffects /><Outlet /></>;
 }
 
 const router = createBrowserRouter([{

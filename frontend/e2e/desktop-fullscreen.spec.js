@@ -1,5 +1,5 @@
 import { env } from 'node:process';
-import { interceptAnalytics } from './helpers/analytics.js';
+import { interceptAnalytics, restoreAnalyticsPreference } from './helpers/analytics.js';
 import { expect, test } from '@playwright/test';
 import { mockGameApi, observeExperiences } from './helpers/experience.js';
 
@@ -156,8 +156,8 @@ test('boss progress, victory and the ranked submission survive fullscreen change
     });
   }
   await observeExperiences(page);
+  if (tracking) await restoreAnalyticsPreference(page, 'accepted');
   await page.goto('/');
-  if (tracking) await page.getByRole('button', { name: 'Accept Analytics', exact: true }).click();
   await play(page).click();
   await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
   const ready = () => page.waitForFunction(() => window.__testGame?.scene.keys.Level1?.isGameActive);

@@ -1,12 +1,13 @@
 import { env } from 'node:process';
 import { devices, expect, test } from '@playwright/test';
-import { interceptAnalytics } from './helpers/analytics.js';
+import { interceptAnalytics, restoreAnalyticsPreference } from './helpers/analytics.js';
 import { mockGameApi, observeExperiences } from './helpers/experience.js';
 
 test.skip(env.VITE_GA_MOCK !== 'true', 'Run with VITE_GA_MOCK=true for isolated analytics tests');
 
-const accept = page => page.getByRole('button', { name: 'Accept Analytics', exact: true });
-const reject = page => page.getByRole('button', { name: 'Reject Analytics', exact: true });
+const floatingConsent = page => page.locator('.analytics-preferences, .analytics-switch')
+  .or(page.getByRole('button', { name: /^(Accept|Reject) Analytics$/ }));
+const keepOff = page => settings(page).getByRole('button', { name: 'Keep analytics off' });
 const preferences = page => page.getByRole('contentinfo', { name: 'Site footer' })
   .getByRole('link', { name: 'Analytics Preferences', exact: true });
 const settings = page => page.getByRole('region', { name: 'Analytics preferences' });
@@ -20,27 +21,28 @@ async function navigate(page, name) {
   await nav.getByRole('link', { name, exact: true }).click();
 }
 
-test('consent, keyboard controls, sanitized SPA history and network withdrawal', async ({ page, browserName }, testInfo) => {
+test('consent, keyboard controls, sanitized SPA history and network withdrawal', async ({ page }, testInfo) => {
   const tracking = await interceptAnalytics(page);
   await page.goto('/resume?utm_source=LINKEDIN&utm_medium=social&utm_campaign=portfolio&utm_content=privatevalue&email=leak@example.test&token=secrettoken#secret-hash', {
     referer: 'https://www.linkedin.com/account/password-reset?token=referrersecret',
   });
-  await expect(accept(page)).toBeVisible();
+  await expect(floatingConsent(page)).toHaveCount(0);
   await expect(page.locator('#samurai-greg-google-tag')).toHaveCount(0);
   expect(tracking.tagRequests).toHaveLength(0);
   expect(tracking.payloads).toHaveLength(0);
-  if (testInfo.project.name === 'chromium' || testInfo.project.name === 'mobile-webkit') {
-    await page.screenshot({ path: testInfo.outputPath('analytics-consent.png'), animations: 'disabled' });
-  }
-  await accept(page).focus();
-  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-  await expect(reject(page)).toBeFocused();
-  await page.keyboard.press('Enter');
+
+  await preferences(page).click();
+  await expect(keepOff(page)).toBeVisible();
+  await keepOff(page).press('Enter');
+  await expect(settings(page).getByRole('heading')).toBeFocused();
+  expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBe('rejected');
   await page.reload();
-  await expect(accept(page)).toHaveCount(0);
+  await expect(settings(page).getByRole('status')).toHaveText('Analytics are disabled.');
   expect(tracking.tagRequests).toHaveLength(0);
   expect(tracking.payloads).toHaveLength(0);
-
+  await page.goto('/resume?utm_source=LINKEDIN&utm_medium=social&utm_campaign=portfolio&utm_content=privatevalue&email=leak@example.test&token=secrettoken#secret-hash', {
+    referer: 'https://www.linkedin.com/account/password-reset?token=referrersecret',
+  });
   await preferences(page).click();
   await expect(page.getByText('Google Analytics starts only after you accept it, wherever you visit from.', { exact: false })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Regional analytics settings', exact: true })).toHaveCount(0);
@@ -91,14 +93,12 @@ test('the privacy switch leaves an undecided visitor off and saves only delibera
   const control = analyticsSwitch(page);
   await expect(control).toBeEnabled();
   await expect(control).not.toBeChecked();
-  await expect(control).toHaveAccessibleDescription(/Analytics are disabled/);
-  await expect(accept(page)).toHaveCount(0);
-  await expect(reject(page)).toHaveCount(0);
+  await expect(control).toHaveAccessibleDescription(/You haven’t made a choice/);
+  await expect(keepOff(page)).toBeVisible();
   expect(await savedChoice()).toBeNull();
   expect(tracking.tagRequests).toHaveLength(0);
   await page.goto('/resume');
-  await expect(accept(page)).toBeVisible();
-  await expect(reject(page)).toBeVisible();
+  await expect(floatingConsent(page)).toHaveCount(0);
   await page.goBack();
   await expect(control).toBeEnabled();
   await control.scrollIntoViewIfNeeded();
@@ -128,8 +128,8 @@ for (const failure of ['blocked script', 'failed collection']) {
     const tracking = await interceptAnalytics(page, { blocked: failure === 'blocked script', networkFailure: failure === 'failed collection' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    await restoreAnalyticsPreference(page, 'accepted');
     await page.goto('/resume');
-    await accept(page).click();
     await expect.poll(() => tracking.tagRequests.length).toBe(1);
     await navigate(page, 'Press & Recognition');
     await expect(page.getByRole('heading', { name: 'Press & Recognition', exact: true })).toBeVisible();
@@ -152,8 +152,8 @@ test('download and sharing success events and bounded project and press identifi
     } } });
   });
   await page.context().route(/https?:\/\/(?:www\.)?(?:phaser\.io|musicbattlex\.com)\//, route => route.fulfill({ body: 'Fixture' }));
+  await restoreAnalyticsPreference(page, 'accepted');
   await page.goto('/resume');
-  await accept(page).click();
   await expect.poll(() => tracking.events('page_view').length).toBe(1);
   await page.getByRole('link', { name: /Download PDF/ }).click();
   await page.getByRole('link', { name: /Download DOCX/ }).click();
@@ -183,8 +183,8 @@ test('download and sharing success events and bounded project and press identifi
 test('Hall of Fame filters change view without extra page views', async ({ page }) => {
   const tracking = await interceptAnalytics(page);
   await mockGameApi(page);
+  await restoreAnalyticsPreference(page, 'accepted');
   await page.goto('/resume');
-  await accept(page).click();
   await navigate(page, 'Hall of Fame');
   await page.getByRole('button', { name: 'Mobile', exact: true }).click();
   await page.getByRole('button', { name: 'Mobile', exact: true }).click();
@@ -221,8 +221,8 @@ test('contact tracks one confirmed conversion with an empty analytics PII surfac
     await page.locator('#contact-message').fill('Private Test Message');
   }
   const submit = page.locator('button[type=submit]');
+  await restoreAnalyticsPreference(page, 'accepted');
   await page.goto('/contact');
-  await accept(page).click();
   await fillContact();
   await submit.click();
   await expect(page.getByText('Fixture rejected')).toBeVisible();
@@ -241,7 +241,10 @@ test('contact tracks one confirmed conversion with an empty analytics PII surfac
   expect(tracking.events('generate_lead')).toHaveLength(0);
   await fillContact();
   await page.evaluate(() => window.captchaCallback('private-recaptcha-test'));
-  await submit.click();
+  await submit.evaluate(button => {
+    button.form.requestSubmit(button);
+    button.form.requestSubmit(button);
+  });
   await expect(page.getByText('Fixture sent')).toBeVisible();
   await expect.poll(() => tracking.events('generate_lead').length).toBe(1);
   expect(posts).toBe(3);
@@ -250,8 +253,8 @@ test('contact tracks one confirmed conversion with an empty analytics PII surfac
 
 test('Prologue, restored positions and replay do not record chapter views', async ({ page, isMobile }) => {
   const tracking = await interceptAnalytics(page);
+  await restoreAnalyticsPreference(page, 'accepted');
   await page.goto('/');
-  await accept(page).click();
   await expect.poll(() => tracking.events('page_view').length).toBe(1);
   const label = page.locator('[data-sg=chapter-label]');
   const alignStage = async () => {
@@ -289,8 +292,8 @@ test('cinematic events use settled chapters, deliberate folios and the sword seq
   const tracking = await interceptAnalytics(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await observeExperiences(page);
+  await restoreAnalyticsPreference(page, 'accepted');
   await page.goto('/');
-  await accept(page).click();
   await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
   expect(tracking.events('cinematic_start')).toHaveLength(0);
   expect(tracking.events('audio_toggle')).toHaveLength(0);
@@ -318,16 +321,16 @@ test('cinematic events use settled chapters, deliberate folios and the sword seq
 });
 
 test('game entry, actual start, death and fullscreen preserve the active attempt', async ({ page, isMobile }) => {
-  const tracking = await interceptAnalytics(page);
   await mockGameApi(page);
+  const tracking = await interceptAnalytics(page);
   await observeExperiences(page);
+  await restoreAnalyticsPreference(page, 'accepted');
   await page.goto('/');
-  await accept(page).click();
   await primary(page).getByRole('button', { name: 'Play Game', exact: true }).click();
   await expect.poll(() => tracking.events('game_enter').length).toBe(1);
   expect(tracking.events('game_enter')[0].entry_source).toBe('navigation');
   expect(tracking.events('game_start')).toHaveLength(0);
-  await expect(page.locator('.analytics-preferences')).toBeHidden();
+  await expect(floatingConsent(page)).toHaveCount(0);
   if (isMobile) {
     await expect(page.getByRole('heading', { name: /Rotate your device/ })).toBeVisible();
     const viewport = page.viewportSize();
@@ -357,8 +360,6 @@ test('game entry, actual start, death and fullscreen preserve the active attempt
 });
 
 
-const floatingConsent = page => page.locator('.analytics-preferences');
-
 async function touchTarget(locator) {
   await expect(locator).toBeVisible();
   const result = await locator.evaluate(element => {
@@ -387,109 +388,41 @@ const landscapes = {
 };
 
 for (const size of ['default', 'landscape', 'short landscape']) {
-  test(`initial consent leaves the footer preferences link clear in the ${size} viewport`, async ({ page, isMobile, browserName }, testInfo) => {
+  test(`banner-free homepage keeps the footer preferences link clear in the ${size} viewport`, async ({ page, isMobile }, testInfo) => {
     test.skip(size === 'short landscape' && testInfo.project.name !== 'mobile-webkit', 'Cover the narrow landscape case in WebKit');
     if (size === 'landscape') await page.setViewportSize(landscapes[testInfo.project.name] ?? { width: 800, height: 500 });
     if (size === 'short landscape') await page.setViewportSize({ width: 568, height: 320 });
     const tracking = await interceptAnalytics(page);
-    const path = size === 'short landscape' ? '/' : '/resume';
-    await page.goto(path);
-    await expect(accept(page)).toBeVisible();
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      window.scrollTo(0, document.documentElement.scrollHeight);
-    });
-
-    const banner = page.getByRole('complementary', { name: 'Analytics preferences' });
-    const footer = page.getByRole('contentinfo', { name: 'Site footer' });
-    const link = preferences(page);
-    await expect(banner).toMatchAriaSnapshot(`
-      - complementary "Analytics preferences":
-        - button "Accept Analytics"
-        - button "Reject Analytics"
-        - link "Privacy notice"
-    `);
-    await expect(footer.getByRole('link', { name: 'Analytics Preferences', exact: true })).toHaveAttribute('href', '/privacy#analytics-settings');
-    const target = await touchTarget(link);
-    await touchTarget(accept(page));
-    await touchTarget(reject(page));
-    const panel = await banner.boundingBox();
-    const linkBox = await link.boundingBox();
-    expect(
-      linkBox.x + linkBox.width <= panel.x || panel.x + panel.width <= linkBox.x ||
-      linkBox.y + linkBox.height <= panel.y || panel.y + panel.height <= linkBox.y,
-      'the footer link and consent banner must have disjoint bounding boxes',
-    ).toBe(true);
-
-    if (isMobile) await page.touchscreen.tap(target.x, target.y);
-    else {
-      await footer.getByRole('link', { name: 'Phaser 4', exact: true }).focus();
-      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-      await expect(link).toBeFocused();
-      await page.keyboard.press('Enter');
+    const policy = page.waitForResponse('**/api/privacy-policy');
+    await page.goto('/');
+    await policy;
+    await expect(page.locator('.portfolio-opening')).toBeVisible();
+    await expect(floatingConsent(page)).toHaveCount(0);
+    if (size === 'default') {
+      await page.screenshot({ path: testInfo.outputPath('homepage.png'), animations: 'disabled' });
     }
+    const link = preferences(page);
+    await expect(link).toHaveAttribute('href', '/privacy#analytics-settings');
+    await page.evaluate(() => document.fonts.ready);
+    await link.scrollIntoViewIfNeeded();
+    const { x, y } = await touchTarget(link);
+    if (isMobile) await page.touchscreen.tap(x, y);
+    else await link.press('Enter');
+
     await expect(page).toHaveURL(/\/privacy#analytics-settings$/);
     await expect(settings(page).getByRole('heading')).toBeFocused();
     await expect(analyticsSwitch(page)).not.toBeChecked();
+    await expect(settings(page).getByRole('status')).toContainText('You haven’t made a choice');
     expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBeNull();
     expect(tracking.tagRequests).toHaveLength(0);
+    expect(tracking.payloads).toHaveLength(0);
+    expect(tracking.external).toEqual([]);
   });
 }
 
 for (const orientation of ['portrait', 'landscape']) {
-  for (const choice of ['accept', 'reject']) {
-    test(`initial consent is in the ${orientation} viewport and ${choice} works on the first tap`, async ({ page, isMobile }, testInfo) => {
-      test.skip(!isMobile && orientation === 'portrait', 'Desktop exercises the short landscape viewport');
-      if (orientation === 'landscape') {
-        await page.setViewportSize(landscapes[testInfo.project.name] ?? { width: 1280, height: 720 });
-      }
-      const tracking = await interceptAnalytics(page);
-      await page.goto('/');
-      await expect(floatingConsent(page)).toHaveCount(1);
-      await expect(floatingConsent(page)).toHaveCSS('position', 'fixed');
-      const yes = await touchTarget(accept(page));
-      const no = await touchTarget(reject(page));
-      const privacy = floatingConsent(page).getByRole('link', { name: 'Privacy notice' });
-      await touchTarget(privacy);
-      expect(Math.abs(yes.width - no.width)).toBeLessThan(2);
-      expect(await page.evaluate(() => scrollY)).toBe(0);
-      expect(tracking.tagRequests).toHaveLength(0);
-      expect(tracking.payloads).toHaveLength(0);
-      const primaryGame = primary(page).getByRole('button', { name: 'Play Game', exact: true });
-      await touchTarget(primaryGame);
-      const begin = page.locator('.portfolio-opening').getByRole('button', { name: 'Begin the Journey', exact: true });
-      if (await begin.isVisible()) await touchTarget(begin);
-
-      const { x, y } = choice === 'accept' ? yes : no;
-      if (isMobile) await page.touchscreen.tap(x, y);
-      else await page.mouse.click(x, y);
-      await expect(preferences(page)).toBeVisible();
-      const saved = choice === 'accept' ? 'accepted' : 'rejected';
-      expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBe(saved);
-      if (choice === 'accept') {
-        await expect.poll(() => tracking.events('page_view').length).toBe(1);
-        expect(tracking.tagRequests).toHaveLength(1);
-      } else {
-        expect(tracking.tagRequests).toHaveLength(0);
-        expect(tracking.payloads).toHaveLength(0);
-      }
-      await page.reload();
-      await expect(floatingConsent(page)).toHaveCount(0);
-      await preferences(page).click();
-      await expect(page).toHaveURL(/\/privacy#analytics-settings$/);
-      await expect(settings(page).getByRole('heading')).toBeFocused();
-      await expect(analyticsSwitch(page)).toHaveAttribute('aria-checked', String(choice === 'accept'));
-      await touchTarget(analyticsSwitch(page));
-      await expect(floatingConsent(page)).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Analytics preferences' })).toHaveCount(1);
-      expect(tracking.external).toEqual([]);
-    });
-  }
-}
-
-for (const orientation of ['portrait', 'landscape']) {
-  test(`mobile chapter navigation keeps initial consent available in ${orientation} and yields to the finale`, async ({ page, isMobile }, testInfo) => {
-    test.skip(!isMobile, 'The compact strip and chapter dock share mobile viewport space');
+  test(`mobile chapter navigation and finale stay banner-free in ${orientation}`, async ({ page, isMobile }, testInfo) => {
+    test.skip(!isMobile, 'Exercises the lightweight chapter dock');
     if (orientation === 'landscape') await page.setViewportSize(landscapes[testInfo.project.name]);
     const tracking = await interceptAnalytics(page);
     await page.goto('/');
@@ -509,68 +442,63 @@ for (const orientation of ['portrait', 'landscape']) {
       await page.touchscreen.tap(x, y);
       await expect(page.locator('.chapter[data-chapter=I].reading')).toBeVisible();
     }
-    await touchTarget(accept(page));
-    await touchTarget(reject(page));
+    await expect(floatingConsent(page)).toHaveCount(0);
     await touchTarget(next);
     const folio = page.locator('.chapter.reading').getByRole('button', { name: 'Read the Chapter' });
     await touchTarget(folio);
     await folio.tap();
     const story = page.locator('dialog[data-sg=story-dialog]');
     await expect(story).toBeVisible();
-    await expect(floatingConsent(page)).toBeHidden();
+    await expect(floatingConsent(page)).toHaveCount(0);
     await story.getByRole('button', { name: /close/i }).tap();
-    await touchTarget(accept(page));
+    await expect(floatingConsent(page)).toHaveCount(0);
     await page.getByRole('navigation', { name: 'Story chapters', exact: true })
       .getByRole('button', { name: 'Enter the Game', exact: true }).tap();
-    await expect(floatingConsent(page)).toBeHidden();
+    await expect(floatingConsent(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Draw Your Sword', exact: true })).toBeVisible();
     expect(tracking.tagRequests).toHaveLength(0);
     expect(tracking.payloads).toHaveLength(0);
   });
 }
 
-test('the undecided mobile consent prompt returns after leaving the game presentation', async ({ page, isMobile }) => {
+test('the undecided mobile game and replay stay banner-free', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Mobile inline controls own the viewport while in game');
   const tracking = await interceptAnalytics(page);
   await mockGameApi(page);
   await page.goto('/');
-  await touchTarget(accept(page));
+  await expect(floatingConsent(page)).toHaveCount(0);
   await primary(page).getByRole('button', { name: 'Play Game', exact: true }).tap();
   await expect(page.getByRole('heading', { name: /Rotate your device/ })).toBeVisible();
-  await expect(floatingConsent(page)).toBeHidden();
+  await expect(floatingConsent(page)).toHaveCount(0);
   const options = page.getByRole('navigation', { name: 'Game options' });
   await options.getByRole('button', { name: 'Replay Intro', exact: true }).tap();
-  await touchTarget(accept(page));
-  await touchTarget(reject(page));
-  await expect(floatingConsent(page)).toHaveCount(1);
+  await expect(page.locator('.portfolio-opening')).toBeVisible();
+  await expect(floatingConsent(page)).toHaveCount(0);
   expect(tracking.tagRequests).toHaveLength(0);
 });
 
 
-test('initial consent fits the static opening on a narrow phone', async ({ page }, testInfo) => {
+test('banner-free static opening fits a narrow phone', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile-webkit', 'Exercises a narrow reduced-motion iPhone viewport');
   await interceptAnalytics(page);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.locator('.mobile-opening:not(.mobile-opening--animated)')).toBeVisible();
-  await touchTarget(accept(page));
-  await touchTarget(reject(page));
-  await touchTarget(floatingConsent(page).getByRole('link', { name: 'Privacy notice' }));
+  await expect(floatingConsent(page)).toHaveCount(0);
+
   expect(await page.evaluate(() => ({ viewport: innerWidth, width: document.documentElement.scrollWidth })))
     .toEqual({ viewport: 320, width: 320 });
 });
 
 for (const orientation of ['portrait', 'landscape']) {
-  test(`initial consent preferences are unobtrusive by default in ${orientation}`, async ({ page, isMobile }, testInfo) => {
+  test(`an opt-out-permitted policy leaves the homepage banner-free in ${orientation}`, async ({ page, isMobile }, testInfo) => {
     test.skip(!isMobile && orientation === 'portrait', 'Desktop uses its native viewport');
     if (isMobile && orientation === 'landscape') await page.setViewportSize(landscapes[testInfo.project.name]);
     const tracking = await interceptAnalytics(page, { policy: 'opt_out_permitted' });
     await page.goto('/');
     await expect.poll(() => tracking.events('page_view').length).toBe(1);
     expect(tracking.tagRequests).toHaveLength(1);
-    await expect(accept(page)).toHaveCount(0);
-    await expect(reject(page)).toHaveCount(0);
     await expect(floatingConsent(page)).toHaveCount(0);
     const link = preferences(page);
     await link.scrollIntoViewIfNeeded();
@@ -620,12 +548,14 @@ test('a slow policy preserves navigation and never replays earlier events', asyn
   expect(JSON.stringify(tracking.payloads)).not.toMatch(/analytics_policy|policy_version|US-OR/);
 });
 
-test('unknown policy keeps consent in the viewport', async ({ page }) => {
+test('unknown policy keeps analytics off until an explicit choice', async ({ page }) => {
   const tracking = await interceptAnalytics(page, { policy: 'unknown' });
   await page.goto('/');
-  await touchTarget(accept(page));
-  await touchTarget(reject(page));
+  await expect(floatingConsent(page)).toHaveCount(0);
+  await preferences(page).click();
+  await expect(settings(page).getByRole('status')).toContainText('You haven’t made a choice');
   expect(tracking.tagRequests).toHaveLength(0);
+  expect(tracking.payloads).toHaveLength(0);
 });
 
 for (const source of ['navigator', 'server', 'Do Not Track', 'global disable']) {
@@ -643,7 +573,7 @@ for (const source of ['navigator', 'server', 'Do Not Track', 'global disable']) 
       : 'your browser sends a privacy signal');
     await expect(analyticsSwitch(page)).toBeDisabled();
     await expect(analyticsSwitch(page)).not.toBeChecked();
-    await expect(accept(page)).toHaveCount(0);
+    await expect(keepOff(page)).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('samurai-greg-analytics'))).toBe('accepted');
     expect(tracking.tagRequests).toHaveLength(0);
   });
