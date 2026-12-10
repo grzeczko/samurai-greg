@@ -1187,7 +1187,7 @@ export function createParallaxEngine(root, options = {}) {
   const worldSets = ["w1", "w5", "w6"];
   const sets = [...worldSets, "char"];
   const setScales = {};
-  const prepareArtwork = t => !mobileArtwork || mobileArtwork.prepare(t, lastT);
+  const prepareArtwork = t => !mobileArtwork || mobileArtwork.prepare(t, lastT, nav.transitioning ? nav.target : undefined);
   let lastSettledStop;
   let lastNavigationChapter;
   const SCROLL_STRIKES = [3.0, 3.22, 3.45];
@@ -1219,9 +1219,12 @@ export function createParallaxEngine(root, options = {}) {
       stopDrawCue();
       swordRequested = focusFinale = false;
     }
-    if (!nav.update(time, prepareArtwork)) return;
+    const positionReady = nav.update(time, prepareArtwork);
+    // A cold destination can still need time to decode. Its navigation clock
+    // stays at the gate while the fully prepared outgoing picture keeps moving.
+    if (!positionReady && (profile !== "low" || !nav.transitioning || nav.current !== lastT)) return;
     const t = nav.current;
-    if (cut) {
+    if (cut && positionReady) {
       prevT = lastT = t;
       if (t < SEQ_BACK) seq = 0;
     }

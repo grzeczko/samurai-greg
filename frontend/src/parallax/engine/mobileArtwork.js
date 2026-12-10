@@ -14,6 +14,7 @@ const ranges = {
   char: { visible: [0, Infinity], preload: [0, Infinity] },
 };
 const contains = ([start, end], position) => position >= start && position <= end;
+const visibleRanges = Object.values(ranges).map(group => group.visible);
 const preparationTimeoutMs = 8000;
 const visibleWaitLimitMs = 12000;
 
@@ -30,6 +31,7 @@ export function createMobileArtwork(profile) {
   const pending = new Set();
   const maxPreparations = 3;
   let suspendedAt = null, waitingSince = null;
+  let preparingDestination = false;
 
   function finish(entry, ready) {
     pending.delete(entry);
@@ -47,13 +49,28 @@ export function createMobileArtwork(profile) {
     img.src = src;
     try {
       img.decode().then(() => {
-        if (entry.ticket === ticket) finish(entry, true);
+        if (entry.ticket !== ticket) return;
+        finish(entry, true);
+        if (preparingDestination && suspendedAt === null) fillSlots(performance.now());
       }, () => {
         if (entry.ticket === ticket) ticket.rejected = true;
       });
     } catch {
       // A missing or throwing decode() can still produce a usable DOM image.
       ticket.rejected = true;
+    }
+  }
+
+  function fillSlots(now) {
+    // Let artwork needed for the next paint claim a slot before lookahead.
+    for (const priority of [true, false]) {
+      for (const group of groups.values()) {
+        if (!group.active || group.needed !== priority) continue;
+        for (const entry of group.images) {
+          if (pending.size >= maxPreparations) return;
+          if (!entry.ticket && !entry.ready && !entry.failed) start(entry, now);
+        }
+      }
     }
   }
   return {
@@ -75,20 +92,27 @@ export function createMobileArtwork(profile) {
       group.images.push({ img, src: mobileArtworkUrl(src, box, profile) });
       groups.set(phase, group);
     },
-    prepare(target, previous) {
+    prepare(target, previous, destination) {
       const now = performance.now();
+      preparingDestination = profile === 'low' && destination !== undefined;
       if (suspendedAt !== null) {
         const paused = now - suspendedAt;
         for (const entry of pending) entry.ticket.startedAt += paused;
         if (waitingSince !== null) waitingSince += paused;
         suspendedAt = null;
       }
+      // If every layer still on screen also belongs to the destination, we
+      // can start its remaining layers without exceeding its own footprint.
+      const withinDestinationBudget = preparingDestination && visibleRanges.every(visible =>
+        contains(visible, destination) || !contains(visible, previous) && !contains(visible, target));
       for (const [phase, group] of groups) {
         const { visible, preload } = ranges[phase];
         const needed = contains(visible, target);
         if (group.needed !== needed) waitingSince = null;
         group.needed = needed;
-        const ahead = profile === 'balanced' && target < visible[0] && contains(preload, target);
+        const nearby = contains(preload, target);
+        const ahead = profile === 'balanced' && target < visible[0] && nearby ||
+          preparingDestination && contains(visible, destination) && (withinDestinationBudget || nearby);
         const keep = (profile ? needed || ahead : contains(preload, target)) || contains(visible, previous);
         if (group.active && !keep) {
           for (const entry of group.images) {
@@ -108,16 +132,7 @@ export function createMobileArtwork(profile) {
         if ((ticket.rejected || expired || atWaitLimit) && img.complete && img.naturalWidth > 0) finish(entry, true);
         else if (expired) finish(entry, false);
       }
-      // Newly visible images take the next available slots ahead of preload work.
-      for (const priority of [true, false]) {
-        for (const group of groups.values()) {
-          if (!group.active || group.needed !== priority) continue;
-          for (const entry of group.images) {
-            if (pending.size >= maxPreparations) break;
-            if (!entry.ticket && !entry.ready && !entry.failed) start(entry, now);
-          }
-        }
-      }
+      fillSlots(now);
       let waiting = false;
       for (const group of groups.values()) {
         if (!group.needed) continue;
