@@ -13,6 +13,6 @@ export default function PrivacyPage() {
       <h2>Privacy questions</h2>
       <p><Link to="/contact">Contact Gregory Rzeczko</Link> with questions about this notice or your data.</p>
     </section>
-    <AnalyticsPreferences inline />
+    <AnalyticsPreferences />
   </main>;
 }
