@@ -16,7 +16,7 @@ test('Hall of Fame rankings stay anchored when the initial archive is empty', as
   const top = () => body.evaluate(element => element.getBoundingClientRect().top);
   try {
     await page.goto('/hall-of-fame');
-    await expect(body).toHaveClass(/chronicle-body--loading/);
+    await expect(body.getByRole('status')).toHaveClass(/chronicle-body--loading/);
     await page.evaluate(() => document.fonts.ready);
     const loadingTop = await top();
     resolve();
@@ -65,12 +65,12 @@ test('the mobile opening prioritizes only its own artwork and starts without gam
   try {
     await page.goto('/');
     await expect(page.locator('.sg-parallax--mobile-dom [data-sg="loader"]')).toHaveClass(/\bdone\b/, { timeout: 15_000 });
-    const opening = [...seen].filter(url => /^\/parallax\/(?:mobile|assets)\/(?:s1_|char_)/.test(url));
+    const opening = [...seen].filter(url => /^\/parallax\/(?:mobile(?:-balanced|-low)?|assets)\/(?:s1_|char_)/.test(url));
     expect(opening.length).toBeGreaterThanOrEqual(10);
     const assetResponses = await Promise.all(opening.map(url => page.request.get(url)));
     const sizes = await Promise.all(assetResponses.map(async response => (await response.body()).byteLength));
     expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(700 * 1024);
-    expect([...seen].filter(url => /\/parallax\/(?:mobile|assets)\/s[2-7]_|\/GameContainer-|\.(mp3|wav)$/.test(url))).toEqual([]);
+    expect([...seen].filter(url => /\/parallax\/(?:mobile(?:-balanced|-low)?|assets)\/s[2-7]_|\/GameContainer-|\.(mp3|wav)$/.test(url))).toEqual([]);
   } finally {
     await context.close();
   }

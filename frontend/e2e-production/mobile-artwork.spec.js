@@ -34,7 +34,7 @@ test('failed mobile artwork opens the static story and a fresh intro can retry',
   // The pending callbacks belong to the destroyed engine. A new intro can prepare its own artwork.
   failRequest = false;
   await page.evaluate(() => { window.artworkTrial.hold = false; });
-  await page.getByRole('button', { name: 'Play animated intro', exact: true }).tap();
+  await page.getByRole('button', { name: 'Retry animated intro', exact: true }).tap();
   await expect(ready).toBeAttached();
   await rail.nth(4).tap();
   await page.evaluate(() => window.artworkTrial.pending.splice(0).forEach(resolve => resolve()));

@@ -62,7 +62,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
   let canvas, gl, program, uniforms, limits, active = false, failed = false;
   let softenAtScale;
   let twinLookup, twins = [], cloneImages = [];
-  let refreshSoft, quadBuffer;
+  let refreshSoft, quadBuffer, preparation, waitingForImages = false;
   const ownedTextures = new Set();
   function deleteTexture(texture) {
     gl.deleteTexture(texture);
@@ -109,6 +109,8 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
     for (const { output } of [...runs, ...stills, ...twins]) output.style.display = value ? 'block' : 'none';
   }
   function dispose() {
+    preparation?.abort();
+    preparation = null;
     show(false);
     clearTwins();
     refreshSoft = null;
@@ -131,6 +133,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
   }
   function contextLost(event) {
     event.preventDefault();
+    preparation?.abort();
     show(false);
   }
   function contextRestored() {
@@ -149,7 +152,7 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
     anchor.before(output);
     return output;
   }
-  function init(artScale) {
+  async function init(artScale, signal) {
     for (const names of artworkRuns) {
       const entries = names.map(id => byId.get(id));
       const output = outputBefore(entries[0].rec.el);
@@ -196,37 +199,77 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
       return texture;
     }
+    // Prepare at most two native sources concurrently. Keep the complete DOM scene
+    // visible until every presenter is ready to replace it in the same frame.
+    async function decode(image) {
+      try {
+        await image.decode();
+      } catch (error) {
+        signal.throwIfAborted();
+        // Some decoders can reject an already usable image. Keep the original
+        // direct upload path. A broken source may later load successfully.
+        if (image.complete && image.naturalWidth) return;
+        waitingForImages = true;
+        throw error;
+      }
+    }
+    async function prepareTexture(source) {
+      if (source instanceof HTMLImageElement) await decode(source);
+      if (globalThis.scheduler?.yield) await scheduler.yield();
+      else await new Promise(resolve => setTimeout(resolve, 0));
+      signal.throwIfAborted();
+      return upload(source);
+    }
+    async function inPairs(items, prepare) {
+      for (let i = 0; i < items.length; i += 2) {
+        await Promise.all(items.slice(i, i + 2).map(prepare));
+      }
+    }
     gl.uniform4f(uniforms.pose, 1, 0, 0, 0);
-    const textures = new Map();
+    const shared = new Map();
     const softEntries = [];
     for (const run of runs) for (const e of run.entries) {
       if (e.soft) { softEntries.push(e); continue; }
       const image = e.rec.img;
-      if (!textures.has(image.src)) textures.set(image.src, upload(image));
-      e.texture = textures.get(image.src);
+      if (!shared.has(image.src)) shared.set(image.src, []);
+      shared.get(image.src).push(e);
     }
+    await inPairs([...shared.values()], async entries => {
+      const texture = await prepareTexture(entries[0].rec.img);
+      for (const entry of entries) entry.texture = texture;
+    });
 
     // CSS blurs the fog image before its parent applies drift/zoom. Bake at
     // native image resolution with transparent padding, once per layout scale.
+    function fogSurface(e, scale) {
+      const image = e.rec.img, blur = 5 / scale, pad = Math.ceil(4 * blur);
+      const surface = new OffscreenCanvas(image.naturalWidth + 2 * pad, image.naturalHeight + 2 * pad);
+      const ctx = surface.getContext('2d');
+      if (!ctx || !('filter' in ctx)) throw Error('fog preparation unavailable');
+      ctx.filter = 'blur(' + blur + 'px)';
+      ctx.drawImage(image, pad, pad);
+      e.padded = [e.box[0] - pad, e.box[1] - pad, surface.width, surface.height];
+      return surface;
+    }
+    for (const e of softEntries) {
+      await decode(e.rec.img);
+      signal.throwIfAborted();
+      e.texture = await prepareTexture(fogSurface(e, artScale));
+    }
+    softenAtScale = artScale;
     refreshSoft = scale => {
       if (scale === softenAtScale) return;
       for (const e of softEntries) {
-        const image = e.rec.img, blur = 5 / scale, pad = Math.ceil(4 * blur);
-        const surface = new OffscreenCanvas(image.naturalWidth + 2 * pad, image.naturalHeight + 2 * pad);
-        const ctx = surface.getContext('2d');
-        if (!ctx || !('filter' in ctx)) throw Error('fog preparation unavailable');
-        ctx.filter = 'blur(' + blur + 'px)';
-        ctx.drawImage(image, pad, pad);
-        if (e.texture) deleteTexture(e.texture);
-        e.texture = upload(surface);
-        e.padded = [e.box[0] - pad, e.box[1] - pad, surface.width, surface.height];
+        deleteTexture(e.texture);
+        e.texture = upload(fogSurface(e, scale));
       }
       softenAtScale = scale;
       if (gl.getError() !== gl.NO_ERROR) throw Error('fog preparation failed');
     };
-    softenAtScale = null;
-    refreshSoft(artScale);
-    for (const image of stillImages) {
+    await inPairs(stillImages, async image => {
+      const texture = await prepareTexture(image);
+      signal.throwIfAborted();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
       const output = outputBefore(image);
       stills.push({ output, anchor: image });
       if (image === layers.s6fogTemple.img) output.style.filter = 'blur(5px)';
@@ -236,7 +279,6 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
       canvas.width = output.width = w;
       canvas.height = output.height = h;
       if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) throw Error('native artwork size unsupported');
-      const texture = upload(image);
       gl.viewport(0, 0, w, h);
       gl.uniform2f(uniforms.viewport, w, h);
       gl.uniform4f(uniforms.rect, 0, 0, w, h);
@@ -248,18 +290,30 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
       if (!presenter) throw Error('bitmap presentation unavailable');
       presenter.transferFromImageBitmap(canvas.transferToImageBitmap());
       deleteTexture(texture);
-    }
+    });
     if (gl.getError() !== gl.NO_ERROR) throw Error('texture upload failed');
   }
 
   const stillImages = [...isolatedImages, ...isolatedLayers.map(id => layers[id].img)];
   const requiredImages = [...byId.values()].map(entry => entry.rec.img).concat(stillImages);
-  return function draw(viewportWidth, viewportHeight, artWidth, artHeight, baseX, baseY, dpr, reduced, split, visibility, scales, cut, lookup) {
+  return function draw(viewportWidth, viewportHeight, artWidth, artHeight, baseX, baseY, dpr, reduced, split, visibility, scales, cut, lookup, worldVisible) {
     if (failed) return;
     try {
+      if (preparation) return;
       if (!gl) {
-        if (!requiredImages.every(image => image.complete && image.naturalWidth)) return;
-        init(artWidth / sceneWidth);
+        if (waitingForImages && !requiredImages.every(image => image.complete && image.naturalWidth)) return;
+        if (!requiredImages.every(image => image.hasAttribute('src'))) return;
+        waitingForImages = false;
+        preparation = new AbortController();
+        const { signal } = preparation;
+        init(artWidth / sceneWidth, signal).then(() => {
+          if (!signal.aborted) preparation = null;
+        }).catch(() => {
+          if (signal.aborted || gl?.isContextLost()) return;
+          dispose();
+          failed = !waitingForImages;
+        });
+        return;
       }
       if (gl.isContextLost()) { show(false); return; }
       refreshSoft(artWidth / sceneWidth);
@@ -269,6 +323,9 @@ export function createArtworkRenderer(layers, specs, assets, sceneWidth, sceneHe
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
       if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) throw Error('stage backing unavailable');
+      // The two split halves share the same fade. Keep textures, restored contexts
+      // and stage sizing ready, then repaint on the very first visible frame.
+      if (!worldVisible) return;
       // Invert the first set's centered zoom for the canvas box. Apply the zoom
       // to the quads instead, so the backing covers exactly the stage at native DPR.
       baseX = Number(baseX.toFixed(1));

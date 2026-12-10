@@ -35,7 +35,7 @@ export function createBackgroundAudio(onState, {
   const publish = () => {
     const enabled = players.some(player => player.playing && !player.media.paused && player.gain > 0);
     const visible = ready && active && chapter !== null;
-    const starting = mobileBudget && wanted && !enabled && players.some(player => player.pending);
+    const starting = wanted && !enabled && players.some(player => player.pending && (mobileBudget || player.pending.gesture));
     if (lastState?.enabled !== enabled || lastState?.visible !== visible || Boolean(lastState?.starting) !== starting) {
       lastState = starting ? { enabled, visible, starting } : { enabled, visible };
       onState(lastState);
@@ -229,7 +229,6 @@ export function createBackgroundAudio(onState, {
 
   function start(duration, gesture = false) {
     if (!wanted || !available()) return;
-    if (gesture && !mobileBudget) unlockEffects();
     const track = selected();
     const target = players.find(player => player.track === track) ??
       (nativeVolume ? getSpare() : players[0]);
@@ -248,7 +247,7 @@ export function createBackgroundAudio(onState, {
 
     if (target.track === track && target.playing && !target.media.paused) {
       fade(target, duration);
-      if (gesture && mobileBudget) unlockEffects();
+      if (gesture) unlockEffects();
       return;
     }
     if (target.track === track && target.pending && !gesture) return;
@@ -257,7 +256,7 @@ export function createBackgroundAudio(onState, {
     // An explicit mobile opt-in starts at listening volume. Chapter changes still crossfade.
     if (mobileBudget && gesture && !players.some(player => player.playing)) setGain(target, AUDIO_VOLUMES.playback);
     clearPending(target);
-    const request = {};
+    const request = { gesture };
     target.pending = request;
     const reject = error => {
       if (target.pending === request) failed(target, error);
@@ -283,7 +282,7 @@ export function createBackgroundAudio(onState, {
       reject(error);
     }
     if (gesture) {
-      if (mobileBudget) unlockEffects();
+      unlockEffects();
       try { prime(target); } catch { /* The spare can still be retried from a future gesture. */ }
     }
     publish();
@@ -308,7 +307,9 @@ export function createBackgroundAudio(onState, {
   }
 
   function unlockEffects() {
-    if (mobileBudget) effects.prepare(Math.max(chapter, destination ?? chapter));
+    // Keep Safari's first-gesture authorization for later effects. Other desktops
+    // can wait until a trusted journey reaches an effect-bearing chapter.
+    if (mobileBudget || !primeSpare) effects.prepare(Math.max(chapter, destination ?? chapter));
     else effects.unlock();
   }
 
@@ -354,7 +355,7 @@ export function createBackgroundAudio(onState, {
       publish();
     },
     setDestination(stop) {
-      if (!mobileBudget) return;
+      if (!mobileBudget && primeSpare) return;
       destination = Math.max(0, stop - 1);
       // A trusted navigation gesture may be the only opportunity to unlock
       // Web Audio before the visual timeline reaches a cue.

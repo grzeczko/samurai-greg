@@ -257,6 +257,7 @@ export function createParallaxEngine(root, options = {}) {
     const box = [x - CLOAK_PAD, y - CLOAK_PAD, w + CLOAK_PAD * 2, h + CLOAK_PAD * 2];
     canvas.className = "cloak-gl";
     boxStyle(canvas, box);
+    canvas.style.transformOrigin = "top left";
     parent.appendChild(canvas);
 
     const vs = `attribute vec2 p; varying vec2 v; void main() { v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -346,18 +347,39 @@ export function createParallaxEngine(root, options = {}) {
       finish();
     };
     img.src = ASSETS[key].src;
-    let scale = 0;
+    let scale = 0, previousSceneScale = 0, previousDpr = 0;
     gl.clearColor(0, 0, 0, 0);
     return {
-      // on-screen px per canvas px × device pixel ratio, capped at the asset resolution ×1.25
-      resize(pxPerCanvasPx) {
-        const s = clamp(pxPerCanvasPx * Math.min(devicePixelRatio || 1, 2), 0.35, 1.25);
-        if (Math.abs(s - scale) < 0.02) return;
+      resize(sceneScale, cameraScale) {
+        const dpr = devicePixelRatio || 1;
+        const base = sceneScale * Math.min(dpr, 2);
+        const s = clamp(base * cameraScale, 0.35, 1.25);
+        if (sceneScale === previousSceneScale && dpr === previousDpr && Math.abs(s - scale) < 0.02) return;
+        previousSceneScale = sceneScale;
+        previousDpr = dpr;
         scale = s;
-        const width = Math.round(box[2] * s), height = Math.round(box[3] * s);
-        if (canvas.width !== width) canvas.width = width;
-        if (canvas.height !== height) canvas.height = height;
-        gl.viewport(0, 0, canvas.width, canvas.height);
+        // Reserve the camera's maximum zoom for this layout (quest, anticipation,
+        // draw and idle sway). The active viewport keeps the original sample grid.
+        const capacity = clamp(base * Math.max(1.17, cameraScale), 0.35, 1.25);
+        const backingW = Math.round(box[2] * capacity), backingH = Math.round(box[3] * capacity);
+        if (canvas.width !== backingW) canvas.width = backingW;
+        if (canvas.height !== backingH) canvas.height = backingH;
+        const w = Math.round(box[2] * s), h = Math.round(box[3] * s);
+        if (w === backingW && h === backingH) {
+          canvas.style.width = pct(box[2], CW);
+          canvas.style.height = pct(box[3], CH);
+          canvas.style.transform = "";
+        } else {
+          // A native-pixel layer avoids a second resample. Snap both edges of the
+          // authored box before mapping the live top-left subrectangle onto it.
+          const pixels = sceneScale * dpr;
+          const targetW = Math.round((box[0] + box[2]) * pixels) - Math.round(box[0] * pixels);
+          const targetH = Math.round((box[1] + box[3]) * pixels) - Math.round(box[1] * pixels);
+          canvas.style.width = `${backingW / dpr}px`;
+          canvas.style.height = `${backingH / dpr}px`;
+          canvas.style.transform = `scale(${targetW / w}, ${targetH / h})`;
+        }
+        gl.viewport(0, backingH - h, w, h);
       },
       render(phase, amp) {
         if (unavailable() || failed || !loaded) return;
@@ -1165,7 +1187,7 @@ export function createParallaxEngine(root, options = {}) {
   const worldSets = ["w1", "w5", "w6"];
   const sets = [...worldSets, "char"];
   const setScales = {};
-  const prepareArtwork = t => !mobileArtwork || mobileArtwork.prepare(t, lastT);
+  const prepareArtwork = t => !mobileArtwork || mobileArtwork.prepare(t, lastT, nav.transitioning ? nav.target : undefined);
   let lastSettledStop;
   let lastNavigationChapter;
   const SCROLL_STRIKES = [3.0, 3.22, 3.45];
@@ -1197,9 +1219,12 @@ export function createParallaxEngine(root, options = {}) {
       stopDrawCue();
       swordRequested = focusFinale = false;
     }
-    if (!nav.update(time, prepareArtwork)) return;
+    const positionReady = nav.update(time, prepareArtwork);
+    // A cold destination can still need time to decode. Its navigation clock
+    // stays at the gate while the fully prepared outgoing picture keeps moving.
+    if (!positionReady && (profile !== "low" || !nav.transitioning || nav.current !== lastT)) return;
     const t = nav.current;
-    if (cut) {
+    if (cut && positionReady) {
       prevT = lastT = t;
       if (t < SEQ_BACK) seq = 0;
     }
@@ -1397,7 +1422,7 @@ export function createParallaxEngine(root, options = {}) {
     }
     split(splitP, finP, time, dt);
     drawArtwork?.(vw, vh, artW, artH, baseX, baseY, pixelRatio, reduceMotion, splitP,
-      setVisible, setScales, cutPose, splitLookup);
+      setVisible, setScales, cutPose, splitLookup, world.style.opacity !== "0");
 
     // ---- hero, captions, progress ----
     const heroO = 1 - range(t, 0.06, 0.32);
@@ -1750,7 +1775,7 @@ export function createParallaxEngine(root, options = {}) {
       const amp = reduceMotion ? 0 : (28 + 24 * cloakWind) * (0.85 + 0.15 * Math.sin(cloakPhase * 0.7));
       if (g.fallback.style.display !== "none" && g.cloth) g.cloth.render(cloakPhase, amp, time);
       if (g.gl) {
-        g.gl.resize(artW / CW * (1 + cam.z));
+        g.gl.resize(artW / CW, 1 + cam.z);
         g.gl.render(cloakPhase, amp);
       }
     }
@@ -1896,6 +1921,13 @@ export function createParallaxEngine(root, options = {}) {
         if (q.y > vh + 30 || q.x < -40) Object.assign(q, newPetal(false));
         const sz = 13 * q.s;
         ctx.save();
+        if (!mobileArtwork && q.z > 0.85) {
+          // Bound the native blur to the rotated petal plus its filter bleed.
+          const margin = sz + 12 / Math.min(1, devicePixelRatio || 1);
+          ctx.beginPath();
+          ctx.rect(q.x - margin, q.y - margin, 2 * margin, 2 * margin);
+          ctx.clip();
+        }
         ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.scale(1, Math.max(0.15, Math.abs(Math.sin(q.flip))));
         ctx.globalAlpha = q.o * (1 - storm * 0.5) * petalAmt * (q.z > 0.85 ? 0.7 : 1);
         if (q.z > 0.85) ctx.filter = "blur(1.5px)";          // nearest petals are slightly out of focus

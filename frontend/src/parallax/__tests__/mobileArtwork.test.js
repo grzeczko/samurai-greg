@@ -160,3 +160,56 @@ it('invalidates pending preparations on teardown', async () => {
   expect(await prepare(2.81, 2.81, 20_000)).toBe(true);
   expect(layers.map(layer => layer.attempts.length)).toEqual([1, 1, 1, 0]);
 });
+
+it('uses the confirmed Low destination to prepare Mastery without delaying Chapter II', async () => {
+  loader = createMobileArtwork('low');
+  const layers = mastery(25);
+  const demon = artwork('s4_04_demon_samurai');
+  const crossroadsLayer = artwork(crossroads);
+
+  expect(loader.prepare(0, 0)).toBe(true);
+  expect(loader.prepare(1.45, 1.45)).toBe(true);
+  expect(layers.every(layer => !layer.img.src)).toBe(true);
+  expect(loader.prepare(1.45, 1.45, 2.81)).toBe(true);
+  expect(layers.filter(layer => layer.img.src)).toHaveLength(3);
+  // A finished decode offers its slot to the next piece even between paints.
+  for (const [i, layer] of layers.entries()) {
+    expect(layer.attempts).toHaveLength(1);
+    layer.attempts[0].resolve();
+    await Promise.resolve();
+    expect(layers.filter(piece => piece.img.src)).toHaveLength(Math.min(i + 4, layers.length));
+  }
+  expect(loader.prepare(1.86, 1.8, 2.81)).toBe(true);
+  expect(demon.attempts).toHaveLength(1);
+  expect(loader.prepare(2.25, 2.18, 2.81)).toBe(true);
+  expect(demon.attempts).toHaveLength(1);
+  expect(loader.prepare(2.81, 2.7, 2.81)).toBe(false);
+  demon.attempts[0].resolve();
+  await Promise.resolve();
+  expect(loader.prepare(2.81, 2.7, 2.81)).toBe(true);
+  expect(crossroadsLayer.img.src).toBeUndefined();
+});
+
+it('starts reverse Mastery preparation immediately when its destination contains the outgoing layers', () => {
+  loader = createMobileArtwork('low');
+  const layers = mastery(4);
+  const crossroadsLayer = artwork(crossroads);
+  expect(loader.prepare(3.72, 3.72, 2.81)).toBe(true);
+  expect(layers.filter(layer => layer.img.src)).toHaveLength(3);
+  expect(crossroadsLayer.img.src).toBeUndefined();
+});
+
+it('stops Low destination work on suspension or retarget and ignores cancelled decodes', async () => {
+  loader = createMobileArtwork('low');
+  const layers = mastery(5);
+  expect(loader.prepare(1.45, 1.45, 2.81)).toBe(true);
+  loader.suspend();
+  layers[0].attempts[0].resolve();
+  await Promise.resolve();
+  expect(layers.filter(layer => layer.img.src)).toHaveLength(3);
+  expect(loader.prepare(1.45, 1.45, .55)).toBe(true);
+  layers[1].attempts[0].resolve();
+  await Promise.resolve();
+  expect(layers.every(layer => !layer.img.src)).toBe(true);
+  expect(layers[3].attempts).toHaveLength(0);
+});
