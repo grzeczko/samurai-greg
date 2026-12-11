@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { KeyboardGuide } from './DesktopControls.jsx';
 
@@ -23,31 +22,10 @@ const OBJECTIVES = [
   'Restore Honor to the Realm',
 ];
 
-export default function ObjectiveScreen({ onBeginJourney, onBeginJourneyGesture, showKeyboardGuide = false }) {
-  const [isLeaving, setIsLeaving] = useState(false);
-  const transitionTimeoutRef = useRef(null);
-
-  useEffect(() => () => {
-    if (transitionTimeoutRef.current) {
-      window.clearTimeout(transitionTimeoutRef.current);
-    }
-  }, []);
-
-  const handleBeginJourney = () => {
-    if (isLeaving) {
-      return;
-    }
-
-    onBeginJourneyGesture?.();
-    setIsLeaving(true);
-    transitionTimeoutRef.current = window.setTimeout(() => {
-      onBeginJourney();
-    }, 460);
-  };
-
+export default function ObjectiveScreen({ onBeginJourney, startingJourney, showKeyboardGuide = false }) {
   return (
     <section
-      className={`objective-screen ${isLeaving ? 'objective-screen--leaving' : ''}`}
+      className="objective-screen"
       data-keyboard-briefing={showKeyboardGuide || undefined}
       aria-labelledby="objective-heading"
       aria-describedby="objective-story"
@@ -102,12 +80,13 @@ export default function ObjectiveScreen({ onBeginJourney, onBeginJourneyGesture,
         <button
           type="button"
           className="objective-screen__button"
-          onClick={handleBeginJourney}
-          disabled={isLeaving}
+          onClick={onBeginJourney}
+          disabled={startingJourney}
         >
           <Play size={17} strokeWidth={2.4} aria-hidden="true" />
-          BEGIN JOURNEY
+          {startingJourney ? 'STARTING JOURNEY…' : 'BEGIN JOURNEY'}
         </button>
+        <span className="sr-only" role="status">{startingJourney ? 'Starting journey.' : ''}</span>
       </div>
     </section>
   );
