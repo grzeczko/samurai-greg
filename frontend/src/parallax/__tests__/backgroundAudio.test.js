@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBackgroundAudio } from '../audio/controller.js';
-import { AUDIO_PREFERENCE, AUDIO_TIMING, TRACKS } from '../audio/config.js';
+import { createAudioPreference, AUDIO_PREFERENCE_KEY, LEGACY_CINEMATIC_AUDIO_KEY } from '../../experience/audioPreference.js';
+import { AUDIO_TIMING, TRACKS } from '../audio/config.js';
 
 class Media extends EventTarget {
   paused = true;
@@ -19,7 +20,7 @@ class Media extends EventTarget {
 
 let controller;
 function setup({ preference = null, storageBlocked = false, hidden = false, createPlayer = () => new Media(), allowPreload = false, connection, primeSpare = false, mobileBudget = false } = {}) {
-  const storage = new Map([[AUDIO_PREFERENCE, preference]]);
+  const storage = new Map([[LEGACY_CINEMATIC_AUDIO_KEY, preference]]);
   const document = Object.assign(new EventTarget(), { hidden });
   const clock = Object.assign(new EventTarget(), {
     performance,
@@ -33,10 +34,11 @@ function setup({ preference = null, storageBlocked = false, hidden = false, crea
       setItem: (key, value) => { if (storageBlocked) throw new Error('denied'); storage.set(key, value); },
     },
   });
+  const audioPreference = createAudioPreference(clock);
   const media = [];
   const onState = vi.fn();
   controller = createBackgroundAudio(onState, {
-    clock, document, primeSpare, allowPreload, mobileBudget,
+    clock, document, preference: audioPreference, primeSpare, allowPreload, mobileBudget,
     createAudio: () => { const player = createPlayer(); media.push(player); return player; },
   });
   const expose = (chapter = 0) => {
@@ -49,7 +51,8 @@ function setup({ preference = null, storageBlocked = false, hidden = false, crea
     document.dispatchEvent(new Event('visibilitychange'));
   };
   const state = () => onState.mock.lastCall[0];
-  return { media, expose, hide, state, storage, document, clock };
+  const gesture = () => document.dispatchEvent(Object.defineProperty(new Event('click'), 'isTrusted', { value: true }));
+  return { media, expose, hide, state, storage, document, clock, gesture };
 }
 
 const advance = ms => vi.advanceTimersByTimeAsync(ms);
@@ -60,7 +63,7 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'perf
 afterEach(() => { controller?.destroy(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('cinematic background audio', () => {
-  it('creates no resources before opt-in and fades the default loop in and out', async () => {
+  it('creates no resources before opt-in and fades in the default loop and mutes immediately', async () => {
     const { media, expose, state, storage } = setup({ storageBlocked: true });
     expose();
     await advance(1000);
@@ -73,13 +76,10 @@ describe('cinematic background audio', () => {
     expect(media[0].volume).toBe(.3);
     expect(state().enabled).toBe(true);
     controller.toggle();
-    await advance(200);
-    expect(media[0].volume).toBeGreaterThan(0);
-    expect(media[0].volume).toBeLessThan(.3);
-    await settleToggle();
+    expect(media[0]).toMatchObject({ muted: true, volume: 0 });
     expect(media[0].paused).toBe(true);
     expect(state().enabled).toBe(false);
-    expect(storage.get(AUDIO_PREFERENCE)).toBeNull();
+    expect(storage.get(AUDIO_PREFERENCE_KEY)).toBeUndefined();
   });
 
   it('starts desktop music on the opt-in and prepares effects at the first eligible destination', async () => {
@@ -104,8 +104,8 @@ describe('cinematic background audio', () => {
     expect(state().enabled).toBe(true);
   });
 
-  it('clears desktop first-press feedback when playback fails and retries on the next press', async () => {
-    const { expose, media, state } = setup({
+  it('keeps the preference on when playback fails and retries on a story gesture', async () => {
+    const { expose, media, state, gesture } = setup({
       createPlayer: () => {
         const player = new Media();
         player.play.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
@@ -116,8 +116,8 @@ describe('cinematic background audio', () => {
     controller.toggle();
     expect(state().starting).toBe(true);
     await advance(0);
-    expect(state()).toEqual({ visible: true, enabled: false });
-    controller.toggle();
+    expect(state()).toEqual({ visible: true, enabled: true });
+    gesture();
     await settleToggle();
     expect(media[0].play).toHaveBeenCalledTimes(2);
     expect(state()).toEqual({ visible: true, enabled: true });
@@ -139,7 +139,7 @@ describe('cinematic background audio', () => {
     controller.toggle();
     expect(media[0].play).toHaveBeenCalledOnce();
     expect(media[0].volume).toBe(.3);
-    expect(state()).toEqual({ visible: true, enabled: false, starting: true });
+    expect(state()).toEqual({ visible: true, enabled: true, starting: true });
     finishStart();
     await advance(0);
     expect(state()).toEqual({ visible: true, enabled: true });
@@ -151,8 +151,8 @@ describe('cinematic background audio', () => {
     expect(media[0].play).toHaveBeenCalledTimes(2);
   });
 
-  it('clears the mobile starting state after a blocked play and accepts another tap', async () => {
-    const { media, expose, state } = setup({
+  it('clears the mobile starting state after a blocked play and retries on a story gesture', async () => {
+    const { media, expose, state, gesture } = setup({
       mobileBudget: true,
       createPlayer: () => {
         const player = new Media();
@@ -164,9 +164,9 @@ describe('cinematic background audio', () => {
     controller.toggle();
     expect(state().starting).toBe(true);
     await advance(0);
-    expect(state()).toEqual({ visible: true, enabled: false });
+    expect(state()).toEqual({ visible: true, enabled: true });
     expect(media[0].paused).toBe(true);
-    controller.toggle();
+    gesture();
     await advance(0);
     expect(state()).toEqual({ visible: true, enabled: true });
   });
@@ -208,9 +208,9 @@ describe('cinematic background audio', () => {
     expect(media).toHaveLength(1);
     expect(media[0].src).toBe(TRACKS.darkness);
     await settleToggle();
-    expect(storage.get(AUDIO_PREFERENCE)).toBe('on');
+    expect(storage.get(AUDIO_PREFERENCE_KEY)).toBe('on');
     controller.toggle();
-    expect(storage.get(AUDIO_PREFERENCE)).toBe('off');
+    expect(storage.get(AUDIO_PREFERENCE_KEY)).toBe('off');
     await settleToggle();
     controller.setChapter(2);
     expect(media).toHaveLength(1);
@@ -339,8 +339,8 @@ describe('cinematic background audio', () => {
     expose();
     await settleToggle();
     expect(media[0].play).toHaveBeenCalledOnce();
-    expect(state().enabled).toBe(false);
-    expect(storage.get(AUDIO_PREFERENCE)).toBe('on');
+    expect(state().enabled).toBe(true);
+    expect(storage.get(AUDIO_PREFERENCE_KEY)).toBe('on');
     document.dispatchEvent(Object.defineProperty(new Event('click'), 'isTrusted', { value: true }));
     await settleToggle();
     expect(media[0].play).toHaveBeenCalledTimes(2);
@@ -353,7 +353,7 @@ describe('cinematic background audio', () => {
     await settleToggle();
     hide(true);
     expect(media[0].paused).toBe(true);
-    expect(state().enabled).toBe(false);
+    expect(state().enabled).toBe(true);
     controller.setChapter(4);
     expect(media).toHaveLength(1);
     hide(false);
@@ -367,7 +367,7 @@ describe('cinematic background audio', () => {
   });
 
   it('handles asset errors, interruptions and network timeouts without discarding the preference', async () => {
-    const { media, expose, state } = setup({
+    const { media, expose, state, gesture } = setup({
       createPlayer: () => {
         const player = new Media();
         player.play.mockImplementationOnce(() => new Promise(() => {}));
@@ -378,16 +378,16 @@ describe('cinematic background audio', () => {
     controller.toggle();
     await advance(AUDIO_TIMING.startTimeout);
     expect(media[0].paused).toBe(true);
-    expect(state().enabled).toBe(false);
-    controller.toggle();
+    expect(state().enabled).toBe(true);
+    gesture();
     await settleToggle();
     expect(state().enabled).toBe(true);
     media[0].dispatchEvent(new Event('error'));
-    expect(state().enabled).toBe(false);
-    controller.toggle();
+    expect(state().enabled).toBe(true);
+    gesture();
     await settleToggle();
     media[0].pause();
-    expect(state().enabled).toBe(false);
+    expect(state().enabled).toBe(true);
   });
 
   it('keeps chapter updates usable when the browser cannot create a media element', () => {
@@ -395,7 +395,7 @@ describe('cinematic background audio', () => {
     expose();
     expect(() => controller.toggle()).not.toThrow();
     expect(() => controller.setChapter(3)).not.toThrow();
-    expect(state()).toEqual({ visible: true, enabled: false });
+    expect(state()).toEqual({ visible: true, enabled: true });
   });
 
   it('preloads Darkness metadata only near Chapter IV on an eligible desktop connection', async () => {

@@ -9,6 +9,7 @@ import {
   playSfx,
 } from '../assets.js';
 import { GameEntryScene } from './GameEntryScene.js';
+import { audioPreference } from '../../experience/audioPreference.js';
 import { audioManager } from '../audio/AudioManager.js';
 import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from '../../components/gameHeaderCopy.js';
 
@@ -41,7 +42,7 @@ export class TitleScene extends GameEntryScene {
     this.handlePanelOutsideClick = null;
     this.titleMusic = null;
     this.pendingMusicRetry = false;
-    this.waitingForAudioUnlock = false;
+    this.audioUnlockRequest = null;
     this.handleUnlockRetry = null;
     this.handleUnlockRetryKey = null;
     this.handleNativeUnlockRetry = null;
@@ -57,7 +58,7 @@ export class TitleScene extends GameEntryScene {
     if (this.bootAssetError) return;
     createGameAnimations(this);
     this.pendingMusicRetry = false;
-    this.waitingForAudioUnlock = false;
+    this.audioUnlockRequest = null;
 
     const { width, height } = this.scale;
 
@@ -68,6 +69,16 @@ export class TitleScene extends GameEntryScene {
     this.createAudioHud(width);
     this.createInput();
     this.installUnlockRetryHandlers();
+    const unsubscribeAudio = audioPreference.subscribe((enabled, gesture) => {
+      this.refreshMusicUi();
+      if (!enabled) {
+        this.audioUnlockRequest = null;
+        this.pendingMusicRetry = false;
+        this.tryStartTitleMusic();
+      } else {
+        this.requestAudioUnlockAndStart({ force: gesture });
+      }
+    });
     this.tryStartTitleMusic();
     eventBridge.on('ui:menu-hover', this.handleExternalMenuHover, this);
     eventBridge.on('ui:menu-confirm', this.handleExternalMenuConfirm, this);
@@ -75,6 +86,7 @@ export class TitleScene extends GameEntryScene {
     eventBridge.on('objective:begin-journey', this.handleBeginJourney, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubscribeAudio();
       eventBridge.off('ui:menu-hover', this.handleExternalMenuHover, this);
       eventBridge.off('ui:menu-confirm', this.handleExternalMenuConfirm, this);
       eventBridge.off('ui:press-start', this.handleExternalPressStart, this);
@@ -871,7 +883,7 @@ export class TitleScene extends GameEntryScene {
       fill.width = width * next;
       knob.x = width * next;
       knobGlow.x = width * next;
-      this.applyAudioSettings();
+      this.tryStartTitleMusic();
     };
 
     const clearActivePointer = (pointer) => {
@@ -1023,95 +1035,50 @@ export class TitleScene extends GameEntryScene {
   }
 
   tryStartTitleMusic() {
+    if (this.levelStarting) return false;
     if (!this.sound || !this.cache.audio.exists(SFX_KEYS.TITLE_BGM)) {
       this.refreshMusicUi();
       return false;
     }
 
-    if (this.sound.locked) {
+    if (audioPreference.get() === true && (!audioManager.isActive(this) || this.sound.locked ||
+        ['suspended', 'interrupted'].includes(this.sound.context?.state))) {
       this.pendingMusicRetry = true;
       this.refreshMusicUi();
       return false;
     }
 
-    this.titleMusic = audioManager.syncMusicTrack(this, 'title', SFX_KEYS.TITLE_BGM, 1, 340);
-
+    this.titleMusic = audioManager.syncMusicTrack(this, 'title', SFX_KEYS.TITLE_BGM, 1, 220);
     this.pendingMusicRetry = false;
-    this.applyAudioSettings();
+    this.refreshMusicUi();
     return true;
   }
 
   requestAudioUnlockAndStart({ force = false } = {}) {
-    if (!this.sound) return;
+    if (!this.sound || audioPreference.get() !== true || this.levelStarting) return;
     this.pendingMusicRetry = true;
-    // An entry/visibility pause can precede async audio resolution. Retry only
-    // the pending request on the supported Game RESUME event.
-    if (this.game.isPaused) return;
+    // The existing RESUME handler retries requests deferred by rotation or visibility.
+    if (this.game.isPaused || !audioManager.isActive(this) || (this.audioUnlockRequest && !force)) return;
 
-    if (this.waitingForAudioUnlock && !force) {
-      this.refreshMusicUi();
-      return;
-    }
-
-    this.waitingForAudioUnlock = true;
-
-    audioManager.unlockSceneAudio(this)
-      .then((unlocked) => {
-        this.waitingForAudioUnlock = false;
-
-        if (!this.sys.isActive() || this.game.isPaused) return;
-        if (!unlocked || this.sound?.locked) {
-          eventBridge.emit('game:audio-blocked', true);
-          this.pendingMusicRetry = true;
-          this.refreshMusicUi();
-          return;
-        }
-
-        eventBridge.emit('game:audio-blocked', false);
-        this.tryStartTitleMusic();
-      })
-      .catch(() => {
-        if (!this.sys.isActive() || this.game.isPaused) return;
-        eventBridge.emit('game:audio-blocked', true);
-        this.waitingForAudioUnlock = false;
-        this.pendingMusicRetry = true;
-        this.refreshMusicUi();
-      });
+    const request = {};
+    this.audioUnlockRequest = request;
+    const finish = unlocked => {
+      if (this.audioUnlockRequest !== request) return;
+      this.audioUnlockRequest = null;
+      if (!this.sys.isActive() || this.game.isPaused || !audioManager.isActive(this) ||
+          audioPreference.get() !== true || this.levelStarting) return;
+      const blocked = !unlocked || this.sound.locked;
+      eventBridge.emit('game:audio-blocked', blocked);
+      if (blocked) this.refreshMusicUi();
+      else this.tryStartTitleMusic();
+    };
+    audioManager.unlockSceneAudio(this).then(finish, () => finish(false));
   }
 
   toggleTitleMusic() {
-    const settings = audioManager.getSettings();
-    const audioOn = settings.musicEnabled && !settings.muted;
-
-    // If we're already ON but waiting for browser audio unlock, treat clicks as
-    // retry attempts instead of toggling OFF (prevents multi-click flip-flop).
-    if (audioOn && this.pendingMusicRetry) {
-      this.requestAudioUnlockAndStart();
-      return;
-    }
-
-    if (audioOn) {
-      playSfx(this, SFX_KEYS.MENU_CONFIRM, { volume: 0.14 });
-      audioManager.setMusicEnabled(false);
-      audioManager.setMuted(true);
-    } else {
-      audioManager.setMuted(false);
-      audioManager.setMusicEnabled(true);
-      playSfx(this, SFX_KEYS.MENU_CONFIRM, { volume: 0.14 });
-    }
-    eventBridge.emit('game:audio-toggle', !audioOn);
-
-    if (audioManager.getSettings().musicEnabled && !audioManager.getSettings().muted) {
-      this.requestAudioUnlockAndStart();
-    } else {
-      this.pendingMusicRetry = false;
-      this.applyAudioSettings();
-    }
-  }
-
-  applyAudioSettings() {
-    this.refreshMusicUi();
-    this.titleMusic = audioManager.syncMusicTrack(this, 'title', SFX_KEYS.TITLE_BGM, 1, 220);
+    const enabled = audioPreference.toggle();
+    if (enabled) playSfx(this, SFX_KEYS.MENU_CONFIRM, { volume: 0.14 });
+    eventBridge.emit('game:audio-toggle', enabled);
   }
 
   fadeOutTitleMusic(onComplete) {
@@ -1131,7 +1098,7 @@ export class TitleScene extends GameEntryScene {
     if (this.__audioTracks) this.__audioTracks.title = null;
 
     this.pendingMusicRetry = false;
-    this.waitingForAudioUnlock = false;
+    this.audioUnlockRequest = null;
     this.audioHud = null;
     this.audioToggleBg = null;
     this.audioToggleLabel = null;
@@ -1179,7 +1146,7 @@ export class TitleScene extends GameEntryScene {
     this.menuStarted = true;
 
     if (audioManager.enableMusicFromUserGesture()) {
-      this.requestAudioUnlockAndStart();
+      this.requestAudioUnlockAndStart({ force: true });
     } else {
       this.refreshMusicUi();
     }

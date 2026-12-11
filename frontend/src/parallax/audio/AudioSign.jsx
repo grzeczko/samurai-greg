@@ -37,7 +37,7 @@ export default function AudioSign({ enabled, starting, integrated, onToggle, red
   }, [enabled, starting, reducedMotion]);
 
   const Icon = enabled ? Volume2 : VolumeX;
-  const label = starting ? 'Starting audio' : enabled ? 'Audio On' : 'Audio Off';
+  const label = enabled ? 'Audio On' : 'Audio Off';
   return (
     <button type="button" className="sg-audio-sign" data-integrated={integrated}
       aria-label={`${label} — Background audio`} aria-pressed={enabled} aria-busy={starting || undefined} onClick={onToggle}>
@@ -45,7 +45,7 @@ export default function AudioSign({ enabled, starting, integrated, onToggle, red
         onAnimationEnd={() => setSwinging(false)} aria-hidden="true">
         <span className="sg-audio-sign__plate">
           <Icon size={16} strokeWidth={1.65} />
-          <span>{label}</span>
+          <span>{starting ? 'Starting audio' : label}</span>
         </span>
       </span>
     </button>

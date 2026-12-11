@@ -1,5 +1,5 @@
-const STORAGE_KEY = 'samurai-greg-audio-settings';
-const LEGACY_MUSIC_KEY = 'samurai-greg-title-music';
+import { audioPreference, GAME_AUDIO_SETTINGS_KEY } from '../../experience/audioPreference.js';
+import { authorizeQuestAudio } from '../../experience/audioContext.js';
 
 const DEFAULT_SETTINGS = {
   masterVolume: 0.8,
@@ -7,11 +7,8 @@ const DEFAULT_SETTINGS = {
   sfxVolume: 0.65,
   ambientVolume: 0.22,
   uiVolume: 0.5,
-  muted: false,
-  musicEnabled: false,
 };
 
-const MIN_AUDIBLE_VOLUME = 0.05;
 const PHASER_SOUND_UNLOCKED_EVENT = 'unlocked';
 
 const clamp01 = (value) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -19,142 +16,61 @@ const clamp01 = (value) => Math.max(0, Math.min(1, Number.isFinite(value) ? valu
 class AudioManager {
   constructor() {
     this.settings = { ...DEFAULT_SETTINGS };
-    this.hasStoredSettings = false;
-    this.musicPreferenceEnabled = false;
-    this.loadSettings();
-  }
-
-  loadSettings() {
-    this.hasStoredSettings = false;
-    this.musicPreferenceEnabled = false;
-
+    this.soundOwners = new WeakMap();
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        this.hasStoredSettings = true;
-        this.musicPreferenceEnabled = !!parsed.musicEnabled;
-        this.settings = {
-          ...DEFAULT_SETTINGS,
-          ...parsed,
-          masterVolume: clamp01(parsed.masterVolume ?? DEFAULT_SETTINGS.masterVolume),
-          musicVolume: clamp01(parsed.musicVolume ?? DEFAULT_SETTINGS.musicVolume),
-          sfxVolume: clamp01(parsed.sfxVolume ?? DEFAULT_SETTINGS.sfxVolume),
-          ambientVolume: clamp01(parsed.ambientVolume ?? DEFAULT_SETTINGS.ambientVolume),
-          uiVolume: clamp01(parsed.uiVolume ?? DEFAULT_SETTINGS.uiVolume),
-          muted: !!parsed.muted,
-          // Runtime audio always boots OFF after refresh; Press Start can re-enable it.
-          musicEnabled: false,
-        };
-        return;
+      const saved = JSON.parse(window.localStorage.getItem(GAME_AUDIO_SETTINGS_KEY));
+      for (const key of Object.keys(DEFAULT_SETTINGS)) {
+        this.settings[key] = clamp01(saved?.[key] ?? DEFAULT_SETTINGS[key]);
       }
-
-      const legacy = window.localStorage.getItem(LEGACY_MUSIC_KEY);
-      if (legacy === 'enabled' || legacy === 'muted') {
-        this.hasStoredSettings = true;
-        this.musicPreferenceEnabled = legacy === 'enabled';
-        this.settings.musicEnabled = false;
-        this.settings.muted = legacy === 'muted';
-      }
-    } catch {
-      this.hasStoredSettings = false;
-      this.musicPreferenceEnabled = false;
-      this.settings = { ...DEFAULT_SETTINGS };
-    }
+    } catch { /* Keep the default volume mix. */ }
   }
 
   saveSettings() {
     try {
-      this.hasStoredSettings = true;
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings));
-    } catch {
-      // Ignore storage errors.
-    }
+      window.localStorage.setItem(GAME_AUDIO_SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch { /* Keep the in-memory mix. */ }
   }
 
   getSettings() {
-    return { ...this.settings };
-  }
-
-  shouldEnableMusicOnUserGesture() {
-    if (this.settings.muted) {
-      return false;
-    }
-
-    if (!this.hasStoredSettings) {
-      return true;
-    }
-
-    return this.musicPreferenceEnabled;
+    const enabled = audioPreference.get() === true;
+    return { ...this.settings, musicEnabled: enabled, muted: !enabled };
   }
 
   enableMusicFromUserGesture() {
-    if (!this.shouldEnableMusicOnUserGesture()) {
-      return false;
-    }
-
-    this.ensureAudibleSettings();
-
-    if (!this.settings.musicEnabled) {
-      this.setMusicEnabled(true);
-    }
-
-    return true;
+    return audioPreference.enableDefaultForGame();
   }
 
-  setMusicEnabled(value) {
-    this.settings.musicEnabled = !!value;
-    this.musicPreferenceEnabled = !!value;
-
-    if (this.settings.musicEnabled) {
-      this.ensureAudibleSettings();
-    }
-
-    this.saveSettings();
+  isActive(scene) {
+    return this.soundOwners.get(scene.sound) !== false;
   }
 
-  setMuted(value) {
-    this.settings.muted = !!value;
-
-    if (!this.settings.muted) {
-      this.ensureAudibleSettings();
+  bindSoundManager(sound, initiallyActive) {
+    const owners = this.soundOwners;
+    owners.set(sound, initiallyActive);
+    function sync() {
+      const muted = !owners.get(sound) || audioPreference.get() !== true;
+      sound.mute = muted;
+      if (muted) {
+        // Discard queued effects as well as their current output. Keep
+        // scene-owned loops so the current cue can continue after a pause.
+        sound.getAll().forEach(voice => {
+          if (!voice.pendingRemove && !voice.loop) sound.remove(voice);
+        });
+      }
     }
-
-    this.saveSettings();
-  }
-
-  ensureAudibleSettings() {
-    let didChange = false;
-
-    if (this.settings.masterVolume < MIN_AUDIBLE_VOLUME) {
-      this.settings.masterVolume = DEFAULT_SETTINGS.masterVolume;
-      didChange = true;
-    }
-
-    if (this.settings.musicVolume < MIN_AUDIBLE_VOLUME) {
-      this.settings.musicVolume = DEFAULT_SETTINGS.musicVolume;
-      didChange = true;
-    }
-
-    if (this.settings.sfxVolume < MIN_AUDIBLE_VOLUME) {
-      this.settings.sfxVolume = DEFAULT_SETTINGS.sfxVolume;
-      didChange = true;
-    }
-
-    if (this.settings.ambientVolume < MIN_AUDIBLE_VOLUME) {
-      this.settings.ambientVolume = DEFAULT_SETTINGS.ambientVolume;
-      didChange = true;
-    }
-
-    if (this.settings.uiVolume < MIN_AUDIBLE_VOLUME) {
-      this.settings.uiVolume = DEFAULT_SETTINGS.uiVolume;
-      didChange = true;
-    }
-
-    if (didChange) {
-      this.saveSettings();
-    }
+    const unsubscribe = audioPreference.subscribe(sync);
+    sync();
+    return {
+      setActive(value) {
+        if (owners.get(sound) === value) return;
+        owners.set(sound, value);
+        sync();
+      },
+      destroy() {
+        unsubscribe();
+        owners.delete(sound);
+      },
+    };
   }
 
   setMasterVolume(value) {
@@ -197,13 +113,7 @@ class AudioManager {
   }
 
   getEffectiveVolume(category, baseVolume = 1) {
-    if (this.settings.muted) {
-      return 0;
-    }
-
-    if (category === 'music' && !this.settings.musicEnabled) {
-      return 0;
-    }
+    if (audioPreference.get() !== true) return 0;
 
     const scalar = this.settings.masterVolume * this.getCategoryMultiplier(category);
     return clamp01(baseVolume) * scalar;
@@ -226,11 +136,11 @@ class AudioManager {
   }
 
   playSfx(scene, key, config = {}, options = {}) {
-    if (!scene.sound || !scene.cache.audio.exists(key)) {
+    if (!scene.sound || !this.isActive(scene) || !scene.cache.audio.exists(key)) {
       return;
     }
 
-    if (scene.sound.locked) {
+    if (scene.sound.locked || (scene.sound.context && scene.sound.context.state !== 'running')) {
       return;
     }
 
@@ -341,13 +251,16 @@ class AudioManager {
   async unlockSceneAudio(scene) {
     const sound = scene?.sound;
 
-    if (!sound) {
+    if (!sound || audioPreference.get() !== true) {
       return false;
     }
 
     if (!sound.locked && sound.context?.state !== 'suspended' && sound.context?.state !== 'interrupted') {
       return true;
     }
+
+    const context = sound.context;
+    if (globalThis.navigator?.userActivation?.isActive) authorizeQuestAudio(context);
 
     if (sound.locked && typeof sound.unlock === 'function') {
       try {
@@ -357,8 +270,7 @@ class AudioManager {
       }
     }
 
-    const context = sound.context;
-    this.warmUpWebAudioContext(context);
+    if (!context || globalThis.navigator?.userActivation?.isActive) this.warmUpWebAudioContext(context);
 
     const shouldResumeContext = context
       && typeof context.resume === 'function'
@@ -367,7 +279,7 @@ class AudioManager {
     if (shouldResumeContext) {
       try {
         await context.resume();
-        this.warmUpWebAudioContext(context);
+        if (audioPreference.get() !== true || context.state === 'closed') return false;
 
         if (sound.locked && context.state === 'running') {
           this.markSceneAudioUnlocked(sound);
@@ -385,7 +297,7 @@ class AudioManager {
       return this.waitForSceneAudioUnlock(scene);
     }
 
-    return true;
+    return !context || context.state === 'running';
   }
 
   ensureMusicTrack(scene, slot, key) {
@@ -421,9 +333,10 @@ class AudioManager {
   }
 
   syncMusicTrack(scene, slot, key, baseVolume = 1, fadeMs = 260) {
-    const track = this.ensureMusicTrack(scene, slot, key);
+    const enabled = audioPreference.get() === true;
+    const track = enabled ? this.ensureMusicTrack(scene, slot, key) : scene.__audioTracks?.[slot];
 
-    if (!track) {
+    if (!track || track.pendingRemove) {
       return null;
     }
 
@@ -433,7 +346,7 @@ class AudioManager {
 
     if (nextVolume <= 0.001) {
       if (track.isPlaying) {
-        if (fadeMs > 0) {
+        if (enabled && fadeMs > 0) {
           scene.tweens.add({
             targets: track,
             volume: 0,

@@ -9,7 +9,7 @@ import { QUEST_DIAGNOSTICS_BUILD, questCheckpoint } from '../experience/questDia
 import './fonts.css';
 import './parallax.css';
 
-export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onReadFullStory, onExit, onAssetError, onRendererError, onSettled, onStageActive, onReplay, mobileProfile, progressRef, journeyAnalytics, tablet, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
+export default function ParallaxExperience({ onEngine, onProgress, onReady, onChapterChange, onComplete, onEnterGame, onViewResume, onReadFullStory, onExit, onAssetError, onRendererError, prepareAudioRef, preparedMediaRef, onSettled, onStageActive, onReplay, mobileProfile, progressRef, journeyAnalytics, tablet, reducedMotion, debug = false, integrated = false, mobileDom = false }) {
   const root = useRef(null);
   const callbacks = useRef({});
   const instance = useRef(null);
@@ -19,6 +19,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
   useEffect(() => {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-initializing', { mobileDom });
     const soundtrack = createBackgroundAudio(setAudioState, {
+      createAudio: () => preparedMediaRef?.current?.shift() ?? new Audio(),
       allowPreload: !mobileDom, mobileBudget: mobileDom && Boolean(mobileProfile),
     });
     const renderingProfile = mobileDom ? (tablet ? 'tablet_' : 'mobile_') + mobileProfile : 'desktop';
@@ -68,6 +69,7 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
       throw error;
     }
     audio.current = soundtrack;
+    if (prepareAudioRef) prepareAudioRef.current = soundtrack.prepareForReturn;
     instance.current = engine;
     return () => {
       soundtrack.destroy();
@@ -75,9 +77,10 @@ export default function ParallaxExperience({ onEngine, onProgress, onReady, onCh
       callbacks.current.onStageActive?.(false);
       if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-disposed', { mobileDom });
       audio.current = null;
+      if (prepareAudioRef) prepareAudioRef.current = null;
       instance.current = null;
     };
-  }, [debug, integrated, mobileDom, mobileProfile, progressRef, journeyAnalytics, tablet]);
+  }, [debug, integrated, mobileDom, mobileProfile, progressRef, journeyAnalytics, tablet, prepareAudioRef, preparedMediaRef]);
   useEffect(() => {
     onEngine?.(instance.current);
     return () => onEngine?.(null);

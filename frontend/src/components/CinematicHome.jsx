@@ -1,3 +1,5 @@
+import { audioPreference } from '../experience/audioPreference.js';
+import { prepareCinematicMedia } from '../parallax/audio/mediaActivation.js';
 import { analytics } from '../services/analyticsService.js';
 import { Component, lazy, Suspense, useCallback, useRef, useReducer, useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Trophy } from 'lucide-react';
@@ -104,6 +106,8 @@ function StoryTranscript({ disclosure }) {
 
 export default function CinematicHome({ lightweight = false, tablet = false }) {
   const engine = useRef(null);
+  const prepareAudioRef = useRef(null);
+  const preparedMediaRef = useRef(null);
   const [journeyAnalytics] = useState(createCinematicAnalytics);
   const [gameAnalytics] = useState(createGameAnalytics);
   const opening = useRef(null);
@@ -200,6 +204,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('cinematic-to-game');
     recovery?.exit();
     engine.current?.pause();
+    preparedMediaRef.current = null;
     dispatch({ type: 'ENTER_GAME' });
     const game = document.getElementById('quest-section');
     game?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -229,7 +234,15 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     }
   }, [routeState, hash, enterGame]);
   const openingId = mobileAnimated ? 'mobile-cinematic' : 'cinematic-intro';
+  const prepareStoryAudio = useCallback(() => {
+    if (prepareAudioRef.current) {
+      prepareAudioRef.current();
+    } else if (mobileAnimated && audioPreference.get() === true && !preparedMediaRef.current?.length) {
+      try { preparedMediaRef.current = prepareCinematicMedia(); } catch { /* The story can still open. */ }
+    }
+  }, [mobileAnimated]);
   const replay = useCallback(() => {
+    prepareStoryAudio();
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('return-to-cinematic');
     // Keep the existing Phaser session mounted while returning to the opening.
     pendingJourney.current = null;
@@ -243,7 +256,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
     document.getElementById(openingId)?.scrollIntoView({ block: 'start', behavior: 'instant' });
     const target = lightweight ? stage.current : stage.current?.querySelector('.sg-parallax') ?? stage.current;
     target?.focus({ preventScroll: true });
-  }, [exitFullscreen, gameAnalytics, journeyAnalytics, lightweight, openingId, recovery]);
+  }, [exitFullscreen, gameAnalytics, journeyAnalytics, lightweight, openingId, prepareStoryAudio, recovery]);
   const showPortfolio = useCallback(() => {
     recovery?.exit();
     const profile = document.getElementById('cinematic-intro');
@@ -304,7 +317,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
               {state.owner === 'cinematic' && <>
                 <MobileIntroBoundary onFailure={mobileIntroFailure}>
                   <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-                    <ParallaxExperience key={mobileProfile} integrated mobileDom tablet={tablet} journeyAnalytics={journeyAnalytics} mobileProfile={mobileProfile} progressRef={chapterProgress}
+                    <ParallaxExperience key={mobileProfile} integrated prepareAudioRef={prepareAudioRef} preparedMediaRef={preparedMediaRef} mobileDom tablet={tablet} journeyAnalytics={journeyAnalytics} mobileProfile={mobileProfile} progressRef={chapterProgress}
                       onStageActive={recovery?.setStageActive} onSettled={recovery?.settle} onReplay={recovery?.replay}
                       onEngine={attach} onProgress={progress} onComplete={finale}
                       onEnterGame={enterFromCinematic} onViewResume={viewResume} onReadFullStory={readFullStory} onExit={showPortfolio}
@@ -348,7 +361,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
           <div ref={opening} className="portfolio-opening"><OpeningCopy onBegin={beginJourney} /></div>
           <div ref={stage} className="portfolio-stage" tabIndex={-1}>
             <Suspense fallback={<div className="intro-loading" role="status">Preparing the story…</div>}>
-              <ParallaxExperience integrated journeyAnalytics={journeyAnalytics} progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterFromCinematic} onViewResume={viewResume} onReadFullStory={readFullStory} />
+              <ParallaxExperience integrated prepareAudioRef={prepareAudioRef} journeyAnalytics={journeyAnalytics} progressRef={chapterProgress} onEngine={attach} onProgress={progress} onComplete={finale} onEnterGame={enterFromCinematic} onViewResume={viewResume} onReadFullStory={readFullStory} />
             </Suspense>
           </div>
         </section>
@@ -364,7 +377,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
               <button type="button" onClick={() => playGame('epilogue')}>{GAME_INVITATION.action} <ArrowRight size={17} aria-hidden="true" /></button>
             </div>
           </div>}
-          onReplayIntro={replay} returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
+          onReplayIntro={replay} onPrepareStoryAudio={prepareStoryAudio} returnLabel={lightweight && !mobileAnimated ? 'Back to portfolio' : undefined}
           onReady={ready} onPhaseChange={phase} onVisibilityChange={visible} onFailure={failure} onRetry={retry} />
         <div className="epilogue-secondary">
           <StoryTranscript disclosure={transcript} />
