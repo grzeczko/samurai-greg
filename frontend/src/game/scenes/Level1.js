@@ -17,6 +17,7 @@ import {
   preloadGameAssets,
 } from '../assets.js';
 import { createSectionSign } from '../ui/worldVisuals.js';
+import { audioPreference } from '../../experience/audioPreference.js';
 import { audioManager } from '../audio/AudioManager.js';
 import { RunTimer } from '../timing/RunTimer.js';
 import { GATE_PROBE_BUILD, gateProbeConfig, queueGateProbeReveal, traceGateProgress } from '../../experience/gateProbe.js';
@@ -191,7 +192,7 @@ export class Level1 extends Phaser.Scene {
     this.isBossResetting = false;
     this.isManualPaused = false;
     this.pendingGameMusicRetry = false;
-    this.waitingForGameAudioUnlock = false;
+    this.audioUnlockRequest = null;
     this.runTimer = new RunTimer();
     this.completionTimeMs = null;
     this.deathCount = 0;
@@ -221,7 +222,7 @@ export class Level1 extends Phaser.Scene {
     this.handleGameUnlockRetryKey = null;
     this.handleGameNativeUnlockRetry = null;
     this.handlePauseToggleKey = null;
-    this.waitingForGameAudioUnlock = false;
+    this.audioUnlockRequest = null;
     this.shouldAutoStart = false;
   }
 
@@ -424,7 +425,18 @@ export class Level1 extends Phaser.Scene {
     eventBridge.on('game:pause-restart-checkpoint', this.restartFromCheckpointPause, this);
     this.installPauseInputHandlers();
     this.installGameUnlockRetryHandlers();
+    const unsubscribeAudio = audioPreference.subscribe((enabled, gesture) => {
+      this.refreshGameSoundHud();
+      if (!enabled) {
+        this.audioUnlockRequest = null;
+        this.pendingGameMusicRetry = false;
+        this.startGameMusic();
+      } else {
+        this.requestGameAudioUnlockAndStart({ force: gesture });
+      }
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubscribeAudio();
       if (this.isManualPaused) {
         eventBridge.emit('game:pause-change', { paused: false });
       }
@@ -832,6 +844,7 @@ export class Level1 extends Phaser.Scene {
     const timer = this.runTimer;
     eventBridge.emit('game:started', () => timer.getElapsedMs());
     this.updateHud('Collect the career powerups.');
+    if (this.pendingGameMusicRetry) this.requestGameAudioUnlockAndStart();
     if (GATE_PROBE_BUILD && this.gateProbe?.checkpoint && this.currentCheckpoint.id === 'start') {
       this.isBossArenaReady = true;
       this.player.resetToPosition(BOSS_ARENA.checkpointX, BOSS_ARENA.checkpointY);
@@ -1708,7 +1721,7 @@ export class Level1 extends Phaser.Scene {
     }
 
     if (audioManager.enableMusicFromUserGesture()) {
-      this.requestGameAudioUnlockAndStart();
+      this.requestGameAudioUnlockAndStart({ force: true });
       return;
     }
 
@@ -1716,13 +1729,15 @@ export class Level1 extends Phaser.Scene {
   }
 
   startGameMusic() {
+    if (this.isBossDefeated || this.isQuestComplete) return false;
     const musicKey = this.shouldUseBossMusic() ? SFX_KEYS.BOSS_BGM : SFX_KEYS.GAME_BGM;
 
     if (!this.sound || !this.cache.audio.exists(musicKey)) {
       return false;
     }
 
-    if (this.sound.locked) {
+    if (audioPreference.get() === true && (!audioManager.isActive(this) || this.sound.locked ||
+        ['suspended', 'interrupted'].includes(this.sound.context?.state))) {
       this.pendingGameMusicRetry = true;
       this.refreshGameSoundHud();
       return false;
@@ -1740,33 +1755,9 @@ export class Level1 extends Phaser.Scene {
   }
 
   toggleGameMusic() {
-    const settings = audioManager.getSettings();
-    const audioOn = settings.musicEnabled && !settings.muted;
-
-    if (audioOn && this.pendingGameMusicRetry) {
-      this.requestGameAudioUnlockAndStart();
-      return;
-    }
-
-    if (audioOn) {
-      playSfx(this, SFX_KEYS.MENU_CONFIRM, { volume: 0.14 });
-      audioManager.setMusicEnabled(false);
-      audioManager.setMuted(true);
-    } else {
-      audioManager.setMuted(false);
-      audioManager.setMusicEnabled(true);
-      playSfx(this, SFX_KEYS.MENU_CONFIRM, { volume: 0.14 });
-    }
-
-    if (audioManager.getSettings().musicEnabled && !audioManager.getSettings().muted) {
-      this.requestGameAudioUnlockAndStart();
-    } else {
-      this.pendingGameMusicRetry = false;
-      this.startGameMusic();
-    }
-
-    this.refreshGameSoundHud();
-    eventBridge.emit('game:audio-toggle', !audioOn);
+    const enabled = audioPreference.toggle();
+    if (enabled) playSfx(this, SFX_KEYS.MENU_CONFIRM, { volume: 0.14 });
+    eventBridge.emit('game:audio-toggle', enabled);
   }
 
   installGameUnlockRetryHandlers() {
@@ -1810,41 +1801,24 @@ export class Level1 extends Phaser.Scene {
   }
 
   requestGameAudioUnlockAndStart({ force = false } = {}) {
-    if (!this.sound) return;
+    if (!this.sound || audioPreference.get() !== true || this.isBossDefeated || this.isQuestComplete) return;
     this.pendingGameMusicRetry = true;
-    // An entry/visibility pause can precede async audio resolution. Retry only
-    // the pending request on the supported Game RESUME event.
-    if (this.game.isPaused) return;
+    // The existing RESUME handler retries requests deferred by rotation or visibility.
+    if (this.game.isPaused || !audioManager.isActive(this) || (this.audioUnlockRequest && !force)) return;
 
-    if (this.waitingForGameAudioUnlock && !force) {
-      this.refreshGameSoundHud();
-      return;
-    }
-
-    this.waitingForGameAudioUnlock = true;
-
-    audioManager.unlockSceneAudio(this)
-      .then((unlocked) => {
-        this.waitingForGameAudioUnlock = false;
-
-        if (!this.sys.isActive() || this.game.isPaused) return;
-        if (!unlocked || this.sound?.locked) {
-          eventBridge.emit('game:audio-blocked', true);
-          this.pendingGameMusicRetry = true;
-          this.refreshGameSoundHud();
-          return;
-        }
-
-        eventBridge.emit('game:audio-blocked', false);
-        this.startGameMusic();
-      })
-      .catch(() => {
-        if (!this.sys.isActive() || this.game.isPaused) return;
-        eventBridge.emit('game:audio-blocked', true);
-        this.waitingForGameAudioUnlock = false;
-        this.pendingGameMusicRetry = true;
-        this.refreshGameSoundHud();
-      });
+    const request = {};
+    this.audioUnlockRequest = request;
+    const finish = unlocked => {
+      if (this.audioUnlockRequest !== request) return;
+      this.audioUnlockRequest = null;
+      if (!this.sys.isActive() || this.game.isPaused || !audioManager.isActive(this) ||
+          audioPreference.get() !== true || this.isBossDefeated || this.isQuestComplete) return;
+      const blocked = !unlocked || this.sound.locked;
+      eventBridge.emit('game:audio-blocked', blocked);
+      if (blocked) this.refreshGameSoundHud();
+      else this.startGameMusic();
+    };
+    audioManager.unlockSceneAudio(this).then(finish, () => finish(false));
   }
 
   cleanupLevelAudio() {
@@ -1878,7 +1852,7 @@ export class Level1 extends Phaser.Scene {
     this.gameSoundInlineLabel = null;
     this.gameAudioPanelBounds = null;
     this.pendingGameMusicRetry = false;
-    this.waitingForGameAudioUnlock = false;
+    this.audioUnlockRequest = null;
     eventBridge.emit('game:audio-panel', { visible: false });
 
     if (this.handleGamePanelOutsideClick) {

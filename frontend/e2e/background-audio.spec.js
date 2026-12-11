@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { exitFullscreenQuest, hidden, mockGameApi, observeExperiences, primaryDestination } from './helpers/experience.js';
 
-const preference = 'samurai-greg-background-audio';
+const preference = 'samurai-greg-audio';
 const audioButton = page => page.getByRole('button', { name: 'Background audio' });
 const mediaState = page => page.evaluate(() => window.__soundtrackMedia.map(audio => ({
   src: audio.getAttribute('src') ?? '',
@@ -116,12 +116,14 @@ test('starts silent, crossfades the native loops across Darkness Falls, and rele
 test('one gesture from an already active Chapter IV, preference restoration, autoplay rejection and visibility', async ({ page, isMobile }) => {
   await instrument(page);
   await page.addInitScript(() => {
-    document.addEventListener('click', event => {
-      if (event.isTrusted) window.__allowRestoredAudio = true;
-    }, true);
+    for (const name of ['click', 'keydown']) {
+      document.addEventListener(name, event => {
+        if (event.isTrusted) window.__allowRestoredAudio = true;
+      }, true);
+    }
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (...args) {
-      if (localStorage.getItem('samurai-greg-background-audio') === 'on' &&
+      if (localStorage.getItem('samurai-greg-audio') === 'on' &&
           !window.__allowRestoredAudio) {
         return Promise.reject(new DOMException('Test autoplay policy', 'NotAllowedError'));
       }
@@ -132,18 +134,19 @@ test('one gesture from an already active Chapter IV, preference restoration, aut
   await seek(page, 3.72, 3);
   await toggleAudio(page, isMobile);
   await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'true');
-  expect(await track(page, 'dark-mystery')).toMatchObject({ paused: false, loop: true });
+  await expect.poll(async () => (await track(page, 'dark-mystery'))?.paused).toBe(false);
+  expect(await track(page, 'dark-mystery')).toMatchObject({ loop: true });
   expect(await track(page, 'bamboo-wind')).toBeUndefined();
   expect(await page.evaluate(key => localStorage.getItem(key), preference)).toBe('on');
 
   await page.reload();
-  await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => {
     const players = await mediaState(page);
     return players.length > 0 && players.every(player => player.paused);
   }).toBe(true);
-  await toggleAudio(page, isMobile);
-  await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.sg-parallax').press('Shift');
+  await expect.poll(async () => (await mediaState(page)).some(audible)).toBe(true);
   await hidden(page, true);
   await expect.poll(async () => (await mediaState(page)).every(audio => audio.paused)).toBe(true);
   await hidden(page, false);
@@ -236,7 +239,7 @@ test('sign schedules a damped swing, suspends in the background, and honors redu
   await expect(suspension).toHaveCSS('animation-name', 'sg-audio-swing');
 });
 
-test('missing soundtrack leaves the sign off and chapter navigation available', async ({ page, isMobile }) => {
+test('missing soundtrack keeps the preference and chapter navigation available', async ({ page, isMobile }) => {
   await instrument(page);
   await page.route(/bamboo-wind[^/?]*\.mp3\?import&url$/, route => route.fulfill({
     contentType: 'application/javascript',
@@ -247,7 +250,7 @@ test('missing soundtrack leaves the sign off and chapter navigation available', 
   await open(page);
   await toggleAudio(page, isMobile);
   await expect.poll(async () => (await track(page, 'bamboo-wind'))?.paused, { timeout: 15000 }).toBe(true);
-  await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Darkness Falls', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Darkness Falls', exact: true })).toHaveAttribute('aria-current', 'step');
   expect(errors).toEqual([]);

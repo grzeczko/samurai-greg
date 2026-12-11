@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useDesktopFullscreen } from '../experience/fullscreen.js';
 import { DesktopFullscreenControls } from './DesktopFullscreen.jsx';
 
-export default function GameSlot({ gameAnalytics, requested, active, ownsPage, invitation, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure, onRetry }) {
+export default function GameSlot({ gameAnalytics, requested, active, ownsPage, invitation, onReplayIntro, onPrepareStoryAudio, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure, onRetry }) {
   const [Game, setGame] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -29,7 +29,7 @@ export default function GameSlot({ gameAnalytics, requested, active, ownsPage, i
       <button onClick={onReplayIntro}>{returnLabel ?? 'Return to the story'}</button>
       <button onClick={() => window.location.reload()}>Reload page</button>
     </div> : requested && Game ? <Game key={attempt} gameAnalytics={gameAnalytics} integrated active={active} ownsPage={ownsPage}
-      onReplayIntro={onReplayIntro} returnLabel={returnLabel} onReady={onReady} onPhaseChange={onPhaseChange}
+      onReplayIntro={onReplayIntro} onPrepareStoryAudio={onPrepareStoryAudio} returnLabel={returnLabel} onReady={onReady} onPhaseChange={onPhaseChange}
       onVisibilityChange={onVisibilityChange} onFailure={fail} /> : requested ? <div className="quest-loading" role="status">
       <p className="portfolio-experience">THE QUEST FOR THE GOLDEN RÉSUMÉ</p>
       <h2>Preparing the quest…</h2>

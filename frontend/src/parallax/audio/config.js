@@ -18,7 +18,6 @@ export const AUDIO_TIMING = Object.freeze({
   repeatSwingMax: 35_000,
 });
 
-export const AUDIO_PREFERENCE = 'samurai-greg-background-audio';
 export const TRACKS = Object.freeze({ bamboo, darkness, samurai });
 // Seconds in the original sample. The late tail is nearly silent.
 export const DRAW_SWORD_SAMPLE = Object.freeze({ start: 0.04, end: 0.92, tailFade: 0.03 });

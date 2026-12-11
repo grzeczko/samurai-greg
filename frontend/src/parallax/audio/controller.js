@@ -1,9 +1,8 @@
-import { AUDIO_PREFERENCE, AUDIO_TIMING, AUDIO_VOLUMES, DARKNESS_CHAPTER, DRAW_SWORD_SAMPLE, TRACKS } from './config.js';
+import { AUDIO_TIMING, AUDIO_VOLUMES, DARKNESS_CHAPTER, DRAW_SWORD_SAMPLE, TRACKS } from './config.js';
+import { audioPreference } from '../../experience/audioPreference.js';
 import { createCinematicEffects } from './effects.js';
 
-// A short PCM silence unlocks the spare Safari element during a gesture without
-// requesting the other soundtrack. Safari grants autoplay permission per element.
-const SILENT_CLIP = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
+import { primeCinematicMedia } from './mediaActivation.js';
 
 export function createBackgroundAudio(onState, {
   createAudio = () => new Audio(),
@@ -12,9 +11,9 @@ export function createBackgroundAudio(onState, {
   primeSpare = globalThis.navigator?.vendor === 'Apple Computer, Inc.',
   allowPreload = false,
   mobileBudget = false,
+  preference = audioPreference,
 } = {}) {
-  let wanted = false;
-  try { wanted = clock.localStorage.getItem(AUDIO_PREFERENCE) === 'on'; } catch { /* Storage is optional. */ }
+  let wanted = preference.get() === true;
 
   const players = [];
   const effects = createCinematicEffects();
@@ -33,22 +32,20 @@ export function createBackgroundAudio(onState, {
     : chapter > DARKNESS_CHAPTER ? TRACKS.samurai : TRACKS.bamboo;
   const available = () => ready && active && chapter !== null && inPage && !document.hidden;
   const publish = () => {
-    const enabled = players.some(player => player.playing && !player.media.paused && player.gain > 0);
+    const playing = players.some(player => player.playing && !player.media.paused && player.gain > 0);
+    const enabled = wanted;
     const visible = ready && active && chapter !== null;
-    const starting = wanted && !enabled && players.some(player => player.pending && (mobileBudget || player.pending.gesture));
+    const starting = wanted && !playing && players.some(player => player.pending && (mobileBudget || player.pending.gesture));
     if (lastState?.enabled !== enabled || lastState?.visible !== visible || Boolean(lastState?.starting) !== starting) {
       lastState = starting ? { enabled, visible, starting } : { enabled, visible };
       onState(lastState);
     }
   };
-  const persist = () => {
-    try { clock.localStorage.setItem(AUDIO_PREFERENCE, wanted ? 'on' : 'off'); } catch { /* Keep the session preference. */ }
-  };
-
   function setGain(player, gain) {
     player.gain = gain;
     if (nativeVolume) player.media.volume = gain * duck;
-    else player.media.muted = gain === 0;
+    const muted = !wanted || (gain === 0 && !nativeVolume);
+    if (player.media.muted !== muted) player.media.muted = muted;
   }
 
   function releaseSource(player) {
@@ -211,20 +208,13 @@ export function createBackgroundAudio(onState, {
     player.media.src = track;
   }
 
-  function prime(target) {
-    if (!primeSpare || !nativeVolume) return;
-    const spare = getSpare(target);
+  function primePlayer(spare) {
     if (!spare || spare.track !== null || spare.priming || spare.primed) return;
     spare.priming = true;
-    spare.media.src = SILENT_CLIP;
-    const finish = () => {
+    void primeCinematicMedia(spare.media).then(primed => {
       spare.priming = false;
-      if (spare.track === null && spare.media.src === SILENT_CLIP) stop(spare, true);
-    };
-    Promise.resolve(spare.media.play()).then(() => {
-      spare.primed = true;
-      finish();
-    }, finish);
+      spare.primed ||= primed;
+    });
   }
 
   function start(duration, gesture = false) {
@@ -264,15 +254,19 @@ export function createBackgroundAudio(onState, {
     request.timeout = clock.setTimeout(() => reject(), AUDIO_TIMING.startTimeout);
     try {
       // Call play before any asynchronous work, while the click still grants activation.
-      if (!nativeVolume) target.media.muted = false;
+      target.media.muted = false;
       Promise.resolve(target.media.play()).then(() => {
-        if (target.pending !== request) return;
+        if (target.pending !== request) {
+          if (!target.pending && !target.playing) target.media.pause();
+          return;
+        }
         clearPending(target);
         if (!wanted || !available() || track !== selected()) {
           stop(target, track !== selected() || !wanted);
           return;
         }
         target.playing = !target.media.paused;
+        if (target.playing) target.primed = true;
         if (target.playing) {
           fade(target, duration);
           preloadDarkness();
@@ -283,7 +277,7 @@ export function createBackgroundAudio(onState, {
     }
     if (gesture) {
       unlockEffects();
-      try { prime(target); } catch { /* The spare can still be retried from a future gesture. */ }
+      try { if (primeSpare && nativeVolume) primePlayer(getSpare(target)); } catch { /* The spare can still be retried from a future gesture. */ }
     }
     publish();
   }
@@ -336,7 +330,37 @@ export function createBackgroundAudio(onState, {
   clock.addEventListener('pagehide', pagehide);
   clock.addEventListener('pageshow', pageshow);
 
+  const unsubscribe = preference.subscribe((enabled, gesture) => {
+    wanted = enabled === true;
+    if (wanted) {
+      start(AUDIO_TIMING.toggle, gesture);
+      prepareEffects();
+    } else {
+      retryOnGesture = false;
+      suspend();
+      if (mobileBudget) {
+        players.forEach(releaseSource);
+        effects.retain(-1);
+      }
+    }
+    publish();
+  });
+
   return {
+    prepareForReturn() {
+      if (!wanted || document.hidden) return;
+      // Replay may leave fullscreen before the cinematic becomes visible.
+      // Authorize the same media elements within the original Replay click.
+      if (available() || players.some(player => player.priming)) return;
+      const player = players[0] ?? makePlayer();
+      try {
+        if (player && !player.primed) {
+          releaseSource(player);
+          primePlayer(player);
+        }
+        if (primeSpare && nativeVolume && player) primePlayer(getSpare(player));
+      } catch { /* Retry from the next trusted story interaction. */ }
+    },
     setReady() { ready = true; queueMicrotask(refresh); },
     setActive(value) {
       if (active === value) return;
@@ -383,33 +407,11 @@ export function createBackgroundAudio(onState, {
       effects.stop('drawSword');
       if (wanted && available()) setDucking(false);
     },
-    toggle() {
-      const playing = players.some(player => player.playing || player.pending);
-      const previous = wanted;
-      wanted = !(wanted && playing);
-      persist();
-      if (wanted) {
-        start(AUDIO_TIMING.toggle, true);
-        setDucking(false);
-        prepareEffects();
-      } else if (mobileBudget) {
-        retryOnGesture = false;
-        cancelMix();
-        for (const player of players) stop(player, true);
-        effects.retain(-1);
-        publish();
-      } else {
-        retryOnGesture = false;
-        duckRamp = null;
-        effects.suspend();
-        for (const player of players) if (player.pending) stop(player, true);
-        fade(null, AUDIO_TIMING.toggle, () => { duck = 1; });
-      }
-      return previous === wanted ? undefined : wanted;
-    },
+    toggle: preference.toggle,
     destroy() {
       if (disposed) return;
       disposed = true;
+      unsubscribe();
       effects.destroy();
       cancelMix();
       document.removeEventListener('visibilitychange', refresh);

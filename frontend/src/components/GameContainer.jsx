@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import Phaser from 'phaser';
@@ -26,6 +26,7 @@ import { ControlsButton, ControlsDialog, KeyboardGuide } from './DesktopControls
 import { createGameLifecycle, destroyGame, resetGameInput } from '../experience/gameLifecycle.js';
 import { GATE_PROBE_BUILD, gateProbeIsUnranked } from '../experience/gateProbe.js';
 import { QUEST_DIAGNOSTICS_BUILD, QUEST_DIAGNOSTICS_BUILD as GATE_TRACE_BUILD, observeQuestGame, questCheckpoint, questDiagnosticsRequested } from '../experience/questDiagnostics.js';
+import { audioPreference } from '../experience/audioPreference.js';
 import { createQuestAudioContext, authorizeQuestAudio } from '../experience/audioContext.js';
 import { gameControls } from '../game/input/controlsState.js';
 import MobileRotatePrompt from './MobileRotatePrompt.jsx';
@@ -142,7 +143,7 @@ const EMPTY_RECORD_STATE = {
   error: '',
 };
 
-export default function GameContainer({ integrated = false, active = true, ownsPage = active, gameAnalytics, onReplayIntro, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
+export default function GameContainer({ integrated = false, active = true, ownsPage = active, gameAnalytics, onReplayIntro, onPrepareStoryAudio, returnLabel, onReady, onPhaseChange, onVisibilityChange, onFailure }) {
   const navigate = useNavigate();
   const { state: routeState } = useLocation();
   const { enabled: desktop, expanded: desktopFullscreen, enter: enterFullscreen } = useDesktopFullscreen();
@@ -165,6 +166,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const [entryReady, setEntryReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const audioEnabled = useSyncExternalStore(audioPreference.subscribe, audioPreference.get) === true;
+  const soundOwnership = useRef(null);
+  const entryAudioRequest = useRef(null);
   const [inView, setInView] = useState(true);
   useEffect(() => { callbacks.current = { onReady, onPhaseChange, onVisibilityChange, onFailure }; });
   const gameAreaRef = useRef(null);
@@ -443,10 +447,11 @@ export default function GameContainer({ integrated = false, active = true, ownsP
 
   const syncGameActivity = useCallback(() => {
     // Phaser's scene updates dequeue the remaining preload files after the first batch.
+    if (integrated) soundOwnership.current?.setActive(activeRef.current);
     lifecycleRef.current?.setActive(!bootReadyRef.current || activeRef.current);
-  }, []);
+  }, [integrated]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     activeRef.current = active && inView && !document.hidden;
     syncGameActivity();
     lifecycleRef.current?.setManualPause(isPauseMenuOpen || isHallOfFameOpen || !!currentPowerup || gamePhase === 'rotate', {
@@ -829,7 +834,13 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       callbacks.current.onReady?.();
     };
     const handleLoadProgress = value => { if (!disposed) setLoadProgress(value); };
-    const handleAudioBlocked = blocked => { if (!disposed) setAudioBlocked(blocked); };
+    const handleAudioBlocked = blocked => {
+      if (!disposed) setAudioBlocked(blocked && audioPreference.get() === true);
+    };
+    const unsubscribeAudio = audioPreference.subscribe(() => {
+      entryAudioRequest.current = null;
+      handleAudioBlocked(false);
+    });
     eventBridge.on('game:audio-blocked', handleAudioBlocked);
     eventBridge.on('game:entry-ready', handleEntryReady);
     eventBridge.on('game:load-error', fail);
@@ -844,6 +855,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         gameInstanceRef.current = game;
         game.events.once(Phaser.Core.Events.READY, () => {
           if (disposed) return;
+          soundOwnership.current = audioManager.bindSoundManager(game.sound, !integrated || activeRef.current);
           if (QUEST_DIAGNOSTICS_BUILD) stopDiagnostics = observeQuestGame(game, eventBridge);
           const renderer = game.renderer;
           if (renderer?.type !== Phaser.WEBGL) return;
@@ -877,7 +889,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
             if (disposed) { game.loop.tick(); return; }
             lifecycleRef.current = createGameLifecycle(game, {
               captureKeys: GAMEPLAY_CAPTURE_KEYS, resetControls: () => gameControls.resetAll(), audioContext: ownedAudioContext,
-              onAudioBlocked: () => { if (!disposed) setAudioBlocked(true); },
+              onAudioBlocked: () => handleAudioBlocked(true),
             });
             syncGameActivity();
             lifecycleRef.current.setFocused(document.activeElement === gameAreaRef.current);
@@ -896,6 +908,10 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     // Cleanup on unmount
     return () => {
       disposed = true;
+      unsubscribeAudio();
+      entryAudioRequest.current = null;
+      soundOwnership.current?.destroy();
+      soundOwnership.current = null;
       window.clearTimeout(bootTimer);
       eventBridge.off('game:audio-blocked', handleAudioBlocked);
       eventBridge.off('game:entry-ready', handleEntryReady);
@@ -975,12 +991,18 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     if (integrated) authorizeQuestAudio(game?.sound?.context);
     requestMobileFullscreen();
     if (!ENABLE_LEGACY_GAME_INTRO && game?.scene.isActive(ENTRY_SCENE_KEY)) {
-      audioManager.enableMusicFromUserGesture();
-      audioManager.unlockSceneAudio(game.scene.getScene(ENTRY_SCENE_KEY)).catch(() => false).then(unlocked => {
-        if (gameInstanceRef.current === game) setAudioBlocked(!unlocked);
-      });
+      if (audioManager.enableMusicFromUserGesture()) {
+        const request = {};
+        entryAudioRequest.current = request;
+        audioManager.unlockSceneAudio(game.scene.getScene(ENTRY_SCENE_KEY)).catch(() => false).then(unlocked => {
+          if (entryAudioRequest.current === request && gameInstanceRef.current === game) setAudioBlocked(!unlocked);
+        });
+      }
     } else {
-      eventBridge.emit('ui:press-start');
+      // The fallback button can be used after Level1 has already started.
+      const level = game?.scene.isActive('Level1') && game.scene.getScene('Level1');
+      if (level) level.requestGameAudioUnlockAndStart({ force: true });
+      else eventBridge.emit('ui:press-start');
     }
     if (focus) focusGameArea();
   }, [focusGameArea, requestMobileFullscreen, integrated]);
@@ -1088,9 +1110,11 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, [integrated, focusGameArea]);
 
   const returnToStory = useCallback(() => {
+    soundOwnership.current?.setActive(false);
+    onPrepareStoryAudio?.();
     if (fullscreenElement()) exitNativeFullscreen().catch(() => {}).finally(() => onReplayIntro?.());
     else onReplayIntro?.();
-  }, [onReplayIntro]);
+  }, [onReplayIntro, onPrepareStoryAudio]);
 
   const handlePlayAgain = useCallback(() => {
     questAnalytics.replay();
@@ -1321,6 +1345,23 @@ export default function GameContainer({ integrated = false, active = true, ownsP
             >
               {!gameBootError && <div ref={phaserContainerRef} id="phaser-container" className="h-full w-full bg-black"
                 data-mobile-gameplay={mobileGameplayActive || undefined} aria-hidden="true" />}
+              {(!integrated || active) && entryReady && !gameBootError && !rendererLost &&
+                !controlsOpen && !isPauseMenuOpen && !isHallOfFameOpen && !currentPowerup &&
+                ['title', 'playing', 'portal'].includes(gamePhase) && (
+                <button type="button"
+                  className="sr-only focus:not-sr-only focus:absolute focus:bottom-2 focus:left-2 focus:z-50 focus:rounded focus:bg-black focus:px-3 focus:py-2 focus:text-amber-100"
+                  aria-label={audioEnabled ? 'Audio On — Game audio' : 'Audio Off — Game audio'}
+                  aria-pressed={audioEnabled}
+                  onKeyDown={event => event.stopPropagation()}
+                  onKeyUp={event => event.stopPropagation()}
+                  onClick={() => {
+                    const game = gameInstanceRef.current;
+                    if (game?.scene.isActive('Level1')) game.scene.getScene('Level1').toggleGameMusic();
+                    else if (ENABLE_LEGACY_GAME_INTRO && game?.scene.isActive(ENTRY_SCENE_KEY)) game.scene.getScene(ENTRY_SCENE_KEY).toggleTitleMusic();
+                  }}>
+                  {audioEnabled ? 'Audio On' : 'Audio Off'}
+                </button>
+              )}
               {mobileFullscreen && <button type="button" className="quest-fullscreen-close" aria-label="Exit fullscreen"
                 onClick={() => {
                   analytics.track('fullscreen_toggle', { fullscreen_enabled: false, experience: 'game' });
@@ -1339,7 +1380,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                   <button type="button" className="quest-fullscreen-open" onClick={() => setGameBootError(null)}>Retry game</button>
                 </div>
               )}
-              {integrated && audioBlocked && <div className="quest-audio-gesture" role="status">
+              {integrated && active && audioEnabled && audioBlocked && <div className="quest-audio-gesture" role="status">
                 Sound needs a tap. <button onClick={() => {
                   setAudioBlocked(false);
                   unlockGameFromGesture();
