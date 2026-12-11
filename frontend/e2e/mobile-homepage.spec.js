@@ -10,6 +10,32 @@ test.beforeEach(({ isMobile }) => {
   test.skip(!isMobile, 'Requires phone touch and screen emulation');
 });
 
+for (const [orientation, viewport] of [
+  ['portrait', { width: 320, height: 568 }],
+  ['landscape', { width: 568, height: 320 }],
+]) {
+  test(`Explore More fits and scrolls to the portfolio in compact ${orientation}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Begin the Journey', exact: true }).tap();
+    const link = page.getByRole('link', { name: 'Explore More', exact: true });
+    await expect(link).toHaveAttribute('href', '#cinematic-intro');
+    await expect(link).toBeInViewport({ ratio: 1 });
+    expect(await link.evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const label = range.getBoundingClientRect();
+      const target = element.getBoundingClientRect();
+      return range.getClientRects().length === 1 && label.left >= target.left
+        && label.right <= target.right && target.height >= 44 && target.width >= 44;
+    })).toBe(true);
+
+    await link.tap();
+    await expect(page).toHaveURL(/#cinematic-intro$/);
+    await expect(page.locator('#cinematic-intro')).toBeInViewport();
+  });
+}
+
 test('one tap opens the mobile menu without changing audio or chapter progress', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('[data-sg=loader]')).toHaveClass('done');
@@ -147,7 +173,7 @@ test('phone restores the DOM story with progressive art and keeps Phaser lazy', 
   expect(Math.abs(opening.stageTop - opening.headerBottom)).toBeLessThan(2);
   expect(opening.cueBottom).toBeLessThan(await page.evaluate(() => innerHeight));
   await expect(story.getByText('Scroll or swipe, use the arrows, or select a chapter.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Portfolio', exact: true })).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Explore More', exact: true })).toBeInViewport();
   const rail = story.locator('[data-sg=rail] button');
   await expect(story.locator('.cloak-fallback')).toBeVisible();
   const cloakDraws = await page.evaluate(() => window.__cloakDraws);
