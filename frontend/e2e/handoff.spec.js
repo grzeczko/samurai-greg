@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { observeExperiences, mockGameApi, beginQuest, enterQuest, exitFullscreenQuest, hidden, portfolioHero, primaryDestination } from './helpers/experience.js';
+import { observeExperiences, mockGameApi, beginQuest, enterQuest, exitFullscreenQuest, hidden, portfolioHero, primaryDestination, gameEntryScene, legacyIntroEnabled, replayPhase } from './helpers/experience.js';
 
 async function open(page) {
   await observeExperiences(page); await mockGameApi(page); await page.goto('/');
@@ -95,20 +95,23 @@ test('replay, offscreen and hidden-tab transitions freeze simulation, preserve p
   await expect(page.locator('#phaser-container canvas')).toHaveCount(1);
 });
 
-test('title, Hall of Fame, gesture audio preferences and route-abandon confirmation remain functional', async ({ page, isMobile }) => {
+test('game entry, Hall of Fame, gesture audio preferences and route-abandon confirmation remain functional', async ({ page, isMobile }) => {
   await page.addInitScript(() => localStorage.setItem('samurai-greg-audio-settings', JSON.stringify({ muted: true, musicEnabled: false, musicVolume: .2 })));
   await open(page); if (isMobile) await page.setViewportSize({ width: 844, height: 390 });
   await enterQuest(page);
   await exitFullscreenQuest(page);
-  await page.getByRole('button', { name: 'View Title Screen', exact: true }).click();
-  await expect(page.locator('.game-phase-title')).toHaveCount(1);
-  await expect(page.locator('#quest-game')).toBeFocused();
+  const title = page.getByRole('button', { name: 'View Title Screen', exact: true });
+  if (legacyIntroEnabled) {
+    await title.click();
+    await expect(page.locator('.game-phase-title')).toHaveCount(1);
+    await expect(page.locator('#quest-game')).toBeFocused();
+  } else await expect(title).toHaveCount(0);
   await page.getByRole('button', { name: 'Hall of Fame', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Hall of Fame', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Close Hall of Fame', exact: true }).click();
   await page.locator('#quest-game').focus();
   await expect.poll(() => page.evaluate(() => window.__testGame.input.keyboard.enabled && window.__testGame.loop.running)).toBe(true);
-  await page.keyboard.press('Enter', { delay: 100 });
+  if (legacyIntroEnabled) await page.keyboard.press('Enter', { delay: 100 });
   await expect(page.locator('.objective-screen, .mobile-rotate-prompt')).toBeVisible();
   await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
   await page.waitForFunction(() => window.__testGame.scene.keys.Level1?.isGameActive);
@@ -172,9 +175,11 @@ test('all 18 codexes, completion, mocked high-score submission and play-again pr
   expect(submission.body).toMatchObject({ codexes_collected: 18, total_codexes: 18, player_name: 'QA Warrior', location: 'Local Test', session_id: 'local-test-session' });
   expect(submission.body).not.toHaveProperty('ip_address');
   await page.getByRole('button', { name: /Play Again/i }).click();
-  await expect(page.locator('.game-phase-title')).toHaveCount(1);
+  await expect(page.locator('.' + replayPhase)).toHaveCount(1);
   await expect(page.locator('#quest-game')).toBeFocused();
-  await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene'));
+  await page.waitForFunction(scene => window.__testGame.scene.isActive(scene), gameEntryScene);
+  if (!legacyIntroEnabled) await expect(page.getByRole('button', { name: 'Begin Journey' })).toBeEnabled();
+  expect(requests.filter(request => /\/session$/.test(request.url))).toHaveLength(1);
   await expect(page.locator('.game-stage-progress')).toHaveText('Skills collected: 0 / 18');
   expect(await page.evaluate(() => window.__gameBoots)).toBe(1);
 });
@@ -232,6 +237,21 @@ test('keyboard and mobile controls retain ownership, rotation and manual pause',
   }
   await expect(page.getByText('Quest Paused', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.__testGame.loop.running)).toBe(false);
+  await page.getByRole('button', { name: 'Restart from Checkpoint' }).click();
+  await page.waitForFunction(() => window.__testGame.scene.keys.Level1.isGameActive);
+  await page.evaluate(() => {
+    const level = window.__testGame.scene.keys.Level1;
+    level.lives = 1;
+    level.isPlayerInvulnerable = false;
+    level.damagePlayer('Final life lost');
+  });
+  await page.waitForFunction(() => {
+    const level = window.__testGame.scene.keys.Level1;
+    return level.isGameActive && level.lives === 3 && level.deathCount === 1;
+  });
+  await expect(page.getByRole('button', { name: 'Begin Journey' })).toHaveCount(0);
+  if (isMobile) await page.getByRole('button', { name: 'Pause quest', exact: true }).click();
+  else await page.keyboard.press('p', { delay: 100 });
   await page.getByRole('button', { name: /Return to the story|Back to portfolio/ }).click();
   await expect(page.locator(isMobile ? '.mobile-cinematic' : '.portfolio-opening')).toBeInViewport();
   await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true }).click();
@@ -265,7 +285,7 @@ test('route cycles dispose game loops, canvases, audio and bridge listeners', as
       await page.waitForFunction(() => window.__testGame.scene.keys.Level1?.isGameActive);
     }
     await page.evaluate(() => { window.__lastContext = window.__testGame.sound.context; });
-    await expect.poll(() => page.evaluate(async () => (await import('/src/game/events.js')).eventBridge.listenerCount('ui:press-start'))).toBe(1);
+    await expect.poll(() => page.evaluate(async () => (await import('/src/game/events.js')).eventBridge.listenerCount('ui:press-start'))).toBe(legacyIntroEnabled || i === 1 ? 1 : 0);
     await hidden(page, true); await hidden(page, false);
     await exitFullscreenQuest(page);
     await (await primaryDestination(page, 'Résumé')).click();

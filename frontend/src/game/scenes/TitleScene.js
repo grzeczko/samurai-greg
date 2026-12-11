@@ -7,8 +7,8 @@ import {
   createBackgroundTile,
   createGameAnimations,
   playSfx,
-  preloadGameAssets,
 } from '../assets.js';
+import { GameEntryScene } from './GameEntryScene.js';
 import { audioManager } from '../audio/AudioManager.js';
 import { GAME_HEADER_COPY, PROFESSIONAL_TITLE } from '../../components/gameHeaderCopy.js';
 
@@ -25,9 +25,9 @@ function fitTextToWidth(textObject, maxWidth) {
   textObject.setScale(maxWidth / textObject.width);
 }
 
-export class TitleScene extends Phaser.Scene {
+export class TitleScene extends GameEntryScene {
   constructor() {
-    super({ key: 'TitleScene' });
+    super('TitleScene', true);
     this.backgroundLayers = [];
     this.menuStarted = false;
     this.lastHoverSoundAt = 0;
@@ -53,36 +53,6 @@ export class TitleScene extends Phaser.Scene {
     this.levelStarting = false;
   }
 
-  preload() {
-    const { ADD, PROGRESS, FILE_COMPLETE, FILE_LOAD_ERROR, POST_PROCESS } = Phaser.Loader.Events;
-    const pending = new Map();
-    this.bootAssetError = null;
-
-    const added = (key, _type, _loader, file) => pending.set(key, file.url);
-    const completed = key => pending.delete(key);
-    const reportProgress = value => eventBridge.emit('game:load-progress', value);
-    const reportFailure = (key, url) => {
-      if (this.bootAssetError) return;
-      this.bootAssetError = new Error(`Could not load game asset ${key} (${url})`);
-      eventBridge.emit('game:load-error', this.bootAssetError);
-    };
-    const downloadFailed = file => reportFailure(file.key, file.url);
-    this.load.on(ADD, added);
-    this.load.on(FILE_COMPLETE, completed);
-    this.load.on(PROGRESS, reportProgress);
-    this.load.on(FILE_LOAD_ERROR, downloadFailed);
-    this.load.once(POST_PROCESS, () => {
-      this.load.off(ADD, added);
-      this.load.off(FILE_COMPLETE, completed);
-      this.load.off(PROGRESS, reportProgress);
-      this.load.off(FILE_LOAD_ERROR, downloadFailed);
-      // Phaser's transport error event does not cover image or audio decode failures.
-      const failed = pending.entries().next().value;
-      if (failed) reportFailure(...failed);
-    });
-    preloadGameAssets(this);
-  }
-
   create() {
     if (this.bootAssetError) return;
     createGameAnimations(this);
@@ -103,7 +73,6 @@ export class TitleScene extends Phaser.Scene {
     eventBridge.on('ui:menu-confirm', this.handleExternalMenuConfirm, this);
     eventBridge.on('ui:press-start', this.handleExternalPressStart, this);
     eventBridge.on('objective:begin-journey', this.handleBeginJourney, this);
-    eventBridge.emit('game:title-ready');
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       eventBridge.off('ui:menu-hover', this.handleExternalMenuHover, this);
@@ -112,6 +81,7 @@ export class TitleScene extends Phaser.Scene {
       eventBridge.off('objective:begin-journey', this.handleBeginJourney, this);
       this.cleanupTitleAudio();
     });
+    super.create();
   }
 
   update(_time, delta) {

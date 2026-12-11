@@ -1,3 +1,5 @@
+import { ENABLE_LEGACY_GAME_INTRO } from '../featureFlags.js';
+
 export const KEYBOARD_GUIDE = [
   {
     heading: 'Movement',
@@ -19,7 +21,7 @@ export const KEYBOARD_GUIDE = [
   {
     heading: 'Interaction',
     commands: [
-      { id: 'begin', label: 'Begin the Quest on the title screen', keys: ['Enter', 'Space'] },
+      ...(ENABLE_LEGACY_GAME_INTRO ? [{ id: 'begin', label: 'Begin the Quest on the title screen', keys: ['Enter', 'Space'] }] : []),
       { id: 'continue', label: 'Continue after reading a codex', keys: ['Enter', 'Space'] },
     ],
   },

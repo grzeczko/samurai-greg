@@ -8,6 +8,9 @@ import gameConfig, { GAMEPLAY_CAPTURE_KEYS } from '../game/config.js';
 import { SFX_KEYS } from '../game/assets.js';
 import { Level1 } from '../game/scenes/Level1.js';
 import { LEVEL_POWERUP_IDS } from '../data/levelPowerups.js';
+import { ENABLE_LEGACY_GAME_INTRO } from '../game/featureFlags.js';
+import { audioManager } from '../game/audio/AudioManager.js';
+import { GameEntryScene } from '../game/scenes/GameEntryScene.js';
 import { TitleScene } from '../game/scenes/TitleScene.js';
 import { eventBridge } from '../game/events.js';
 import { resumePowerups } from '../data/resumePowerups.js';
@@ -42,6 +45,9 @@ import {
   qualifiesForLeaderboard,
   submitHighScore,
 } from '../services/highScoreService.js';
+
+const EntryScene = ENABLE_LEGACY_GAME_INTRO ? TitleScene : GameEntryScene;
+const ENTRY_SCENE_KEY = ENABLE_LEGACY_GAME_INTRO ? 'TitleScene' : 'GameEntryScene';
 
 const CONTROLS_REMINDER_KEY = 'samurai-greg-desktop-controls-seen';
 
@@ -156,7 +162,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const controlsReminderShown = useRef(false);
   const blockHeldKeys = useControlsInputGuard(desktop, controlsOpenRef);
   const callbacks = useRef({});
-  const [titleReady, setTitleReady] = useState(false);
+  const [entryReady, setEntryReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [inView, setInView] = useState(true);
@@ -177,7 +183,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const hallOfFameRequest = useRef(null);
   const mobileDeviceRef = useRef(false);
   const landscapeRef = useRef(true);
-  const [gamePhase, setGamePhase] = useState(integrated ? 'loading' : 'title');
+  const [gamePhase, setGamePhase] = useState(integrated || !ENABLE_LEGACY_GAME_INTRO ? 'loading' : 'title');
   const [victoryRevealed, setVictoryRevealed] = useState(false);
   const [replayMobileTitle, setReplayMobileTitle] = useState(false);
   const [fullscreenDismissed, setFullscreenDismissed] = useState(false);
@@ -533,7 +539,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     if (QUEST_DIAGNOSTICS_BUILD) questCheckpoint('game-phase', { phase: gamePhase, paused, codex: currentPowerup?.id });
   }, [gamePhase, isPauseMenuOpen, isHallOfFameOpen, currentPowerup, rendererLost]);
 
-  const focusGameArea = useCallback((realign = false) => {
+  const focusGameArea = useCallback((realign = false, alignStage = false) => {
     if (controlsOpenRef.current) return;
     if (integrated && !realign && !activeRef.current) return;
     if (mobileDeviceRef.current && !integrated) {
@@ -556,7 +562,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         if (gameAreaRef.current?.closest('[data-game-fullscreen="true"]')) {
           gameAreaRef.current.focus({ preventScroll: true });
         } else {
-          focusQuestGame();
+          focusQuestGame(alignStage ? gameAreaRef.current : undefined);
         }
         return;
       }
@@ -577,8 +583,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   useEffect(() => {
     if (victoryVisible) return;
     if (mobileFullscreen) focusGameArea(true);
-    else if (integrated && gamePhase === 'playing') focusGameArea();
-  }, [integrated, mobileFullscreen, gamePhase, victoryVisible, focusGameArea]);
+    else if (integrated && gamePhase === 'playing') focusGameArea(false, desktop && !ENABLE_LEGACY_GAME_INTRO);
+  }, [desktop, integrated, mobileFullscreen, gamePhase, victoryVisible, focusGameArea]);
 
   useEffect(() => {
     if (!integrated) return;
@@ -732,14 +738,12 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     };
     const handleGameAudioToggle = enabled => analytics.track('audio_toggle', { audio_enabled: enabled, experience: 'game' });
 
+    const showBriefing = () => setGamePhase(mobileDeviceRef.current && !landscapeRef.current ? 'rotate' : 'objective');
+
     const handleTitleBegin = ({ fromTitle } = {}) => {
       if (!integrated) questAnalytics.enter('legacy_title', getDeviceType());
       if (fromTitle && !preserveReplayPresentation.current) enterFullscreen();
-      setGamePhase(
-        mobileDeviceRef.current && !landscapeRef.current
-          ? 'rotate'
-          : 'objective'
-      );
+      showBriefing();
     };
 
     const handleGameReady = async () => {
@@ -777,7 +781,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     };
 
     eventBridge.on('collectible:collected', handleCollectibleCollected);
-    eventBridge.on('title:begin', handleTitleBegin);
+    if (ENABLE_LEGACY_GAME_INTRO) eventBridge.on('title:begin', handleTitleBegin);
     eventBridge.on('game:ready', handleGameReady);
     eventBridge.on('game:started', handleActualStart);
     eventBridge.on('game:audio-toggle', handleGameAudioToggle);
@@ -796,13 +800,13 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       setGameBootError(error);
       callbacks.current.onFailure?.();
     };
-    const handleTitleReady = () => {
+    const handleEntryReady = () => {
       if (disposed) return;
       window.clearTimeout(bootTimer);
-      setTitleReady(true);
-      if (integrated && !bootReadyRef.current) {
-        setGamePhase(mobileDeviceRef.current && !landscapeRef.current ? 'rotate' : 'objective');
-        if (activeRef.current) focusGameArea();
+      setEntryReady(true);
+      if ((integrated || !ENABLE_LEGACY_GAME_INTRO) && !bootReadyRef.current) {
+        showBriefing();
+        if (integrated && activeRef.current) focusGameArea();
       }
       bootReadyRef.current = true;
       syncGameActivity();
@@ -811,7 +815,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     const handleLoadProgress = value => { if (!disposed) setLoadProgress(value); };
     const handleAudioBlocked = blocked => { if (!disposed) setAudioBlocked(blocked); };
     eventBridge.on('game:audio-blocked', handleAudioBlocked);
-    eventBridge.on('game:title-ready', handleTitleReady);
+    eventBridge.on('game:entry-ready', handleEntryReady);
     eventBridge.on('game:load-error', fail);
     eventBridge.on('game:load-progress', handleLoadProgress);
 
@@ -820,7 +824,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       if (disposed) return;
       try {
         ownedAudioContext = integrated ? createQuestAudioContext() : undefined;
-        const game = new Phaser.Game({ ...gameConfig, ...(ownedAudioContext ? { audio: { ...gameConfig.audio, context: ownedAudioContext } } : {}), scene: [TitleScene, Level1] });
+        const game = new Phaser.Game({ ...gameConfig, ...(ownedAudioContext ? { audio: { ...gameConfig.audio, context: ownedAudioContext } } : {}), scene: [EntryScene, Level1] });
         gameInstanceRef.current = game;
         game.events.once(Phaser.Core.Events.READY, () => {
           if (disposed) return;
@@ -878,12 +882,12 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       disposed = true;
       window.clearTimeout(bootTimer);
       eventBridge.off('game:audio-blocked', handleAudioBlocked);
-      eventBridge.off('game:title-ready', handleTitleReady);
+      eventBridge.off('game:entry-ready', handleEntryReady);
       eventBridge.off('game:load-error', fail);
       eventBridge.off('game:load-progress', handleLoadProgress);
 
       eventBridge.off('collectible:collected', handleCollectibleCollected);
-      eventBridge.off('title:begin', handleTitleBegin);
+      if (ENABLE_LEGACY_GAME_INTRO) eventBridge.off('title:begin', handleTitleBegin);
       eventBridge.off('game:ready', handleGameReady);
       eventBridge.off('game:started', handleActualStart);
       eventBridge.off('game:audio-toggle', handleGameAudioToggle);
@@ -951,9 +955,17 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   }, []);
 
   const unlockGameFromGesture = useCallback(() => {
-    if (integrated) authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
+    const game = gameInstanceRef.current;
+    if (integrated) authorizeQuestAudio(game?.sound?.context);
     requestMobileFullscreen();
-    eventBridge.emit('ui:press-start');
+    if (!ENABLE_LEGACY_GAME_INTRO && game?.scene.isActive(ENTRY_SCENE_KEY)) {
+      audioManager.enableMusicFromUserGesture();
+      audioManager.unlockSceneAudio(game.scene.getScene(ENTRY_SCENE_KEY)).catch(() => false).then(unlocked => {
+        if (gameInstanceRef.current === game) setAudioBlocked(!unlocked);
+      });
+    } else {
+      eventBridge.emit('ui:press-start');
+    }
     focusGameArea();
   }, [focusGameArea, requestMobileFullscreen, integrated]);
 
@@ -966,7 +978,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const handleHeroPlayGame = event => {
     if (!desktop || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
-    questAnalytics.enter('legacy_title', getDeviceType());
+    questAnalytics.enter(ENABLE_LEGACY_GAME_INTRO ? 'legacy_title' : 'navigation', getDeviceType());
     enterFullscreen();
   };
 
@@ -984,9 +996,16 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     setGamePhase('playing');
     pendingRunDeviceRef.current = getDeviceType();
     pendingAnalyticsRef.current = { device: pendingRunDeviceRef.current, token: analytics.token() };
-    eventBridge.emit('objective:begin-journey');
+    if (ENABLE_LEGACY_GAME_INTRO) {
+      eventBridge.emit('objective:begin-journey');
+    } else {
+      if (!integrated) questAnalytics.enter('navigation', pendingRunDeviceRef.current);
+      const game = gameInstanceRef.current;
+      game?.scene.stop(ENTRY_SCENE_KEY);
+      game?.scene.start('Level1', { autoStart: true });
+    }
     focusGameArea();
-  }, [focusGameArea, isLandscape, isMobileGameDevice, requestMobileFullscreen]);
+  }, [focusGameArea, isLandscape, isMobileGameDevice, requestMobileFullscreen, integrated, questAnalytics]);
 
   const closeHallOfFame = useCallback(() => {
     setIsHallOfFameOpen(false);
@@ -1061,8 +1080,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     // Desktop fullscreen already deduplicates requests. Keep the title's
     // existing entry behavior if the player later exits that presentation.
     preserveReplayPresentation.current = !desktopFullscreen;
-    setReplayMobileTitle(integrated ? canFillViewport : isMobileGameDevice);
-    setGamePhase('title');
+    setReplayMobileTitle(ENABLE_LEGACY_GAME_INTRO && (integrated ? canFillViewport : isMobileGameDevice));
+    setGamePhase(ENABLE_LEGACY_GAME_INTRO ? 'title'
+      : isMobileGameDevice && !landscapeRef.current ? 'rotate' : 'objective');
     setVictoryRevealed(false);
     setCurrentPowerup(null);
     setIsPauseMenuOpen(false);
@@ -1078,7 +1098,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     const game = gameInstanceRef.current;
     game?.sound.stopByKey(SFX_KEYS.PORTAL);
     game?.scene.stop('Level1');
-    game?.scene.start('TitleScene');
+    game?.scene.start(ENTRY_SCENE_KEY);
     focusGameArea();
   }, [canFillViewport, desktopFullscreen, integrated, isMobileGameDevice, focusGameArea, questAnalytics]);
 
@@ -1224,15 +1244,15 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         onActionHover={handleHeroActionHover}
         onActionPress={handleHeroActionPress}
         onPlayGame={handleHeroPlayGame}
-        onPressStart={handleHeroPressStart}
+        onPressStart={ENABLE_LEGACY_GAME_INTRO ? handleHeroPressStart : undefined}
         onDepart={questAnalytics.depart}
         preserveQuest={['playing', 'portal', 'complete'].includes(gamePhase)}
       />}
       {integrated && <div className="quest-entry">
         <h2>The Interactive Quest</h2>
         <nav aria-label="Game options">
-          {gamePhase !== 'title' && !['playing', 'portal'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(desktop); }}>View Title Screen</button>}
-          <button disabled={!titleReady} onClick={() => {
+          {ENABLE_LEGACY_GAME_INTRO && entryReady && ['objective', 'rotate'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(desktop); }}>View Title Screen</button>}
+          <button disabled={!entryReady} onClick={() => {
             analytics.track('leaderboard_view', { leaderboard_view: 'overall', selected_device: 'all' });
             setIsHallOfFameOpen(true);
           }}>Hall of Fame</button>
@@ -1270,7 +1290,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
           </div>}
           <div className="game-stage-shell relative overflow-hidden rounded-[1.65rem] border border-orange-200/12 bg-[#050607] shadow-[0_28px_95px_rgba(0,0,0,0.62),0_0_65px_rgba(251,146,60,0.08)]">
             {desktop && <DesktopFullscreenControls>
-              {!victoryVisible && <ControlsButton onClick={openControls} disabled={!titleReady || !!gameBootError || rendererLost} />}
+              {!victoryVisible && <ControlsButton onClick={openControls} disabled={!entryReady || !!gameBootError || rendererLost} />}
             </DesktopFullscreenControls>}
             <div
               ref={gameFrameRef}
@@ -1301,11 +1321,11 @@ export default function GameContainer({ integrated = false, active = true, ownsP
               )}
               {integrated && audioBlocked && <div className="quest-audio-gesture" role="status">
                 Sound needs a tap. <button onClick={() => {
-                  authorizeQuestAudio(gameInstanceRef.current?.sound?.context);
-                  eventBridge.emit('ui:press-start'); setAudioBlocked(false);
+                  setAudioBlocked(false);
+                  unlockGameFromGesture();
                 }}>Enable audio</button>
               </div>}
-              {!gameBootError && integrated && !titleReady && <div className="quest-loading quest-loading--overlay" role="status">
+              {!gameBootError && (integrated || !ENABLE_LEGACY_GAME_INTRO) && !entryReady && <div className="quest-loading quest-loading--overlay" role="status">
                 <h2>Preparing the quest…</h2><p>Loading game artwork and sound: {Math.round(loadProgress * 100)}%</p>
               </div>}
               {!gameBootError && gamePhase === 'objective' && (

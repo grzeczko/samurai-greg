@@ -48,6 +48,7 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         env:
+          VITE_ENABLE_LEGACY_GAME_INTRO: 'false'
           GA_DISABLED: ${{ vars.VITE_GA_DISABLED }}
           GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID }}
         run: |

@@ -1,7 +1,7 @@
 import { env } from 'node:process';
 import { interceptAnalytics, restoreAnalyticsPreference } from './helpers/analytics.js';
 import { expect, test } from '@playwright/test';
-import { mockGameApi, observeExperiences } from './helpers/experience.js';
+import { mockGameApi, observeExperiences, gameEntryScene, legacyIntroEnabled } from './helpers/experience.js';
 
 const toggle = page => page.getByRole('button', { name: 'Full Screen', exact: true });
 const exitToggle = page => page.getByRole('button', { name: 'Exit Full Screen', exact: true });
@@ -297,23 +297,31 @@ test('boss progress, victory and the ranked submission survive fullscreen change
   expect(requests.find(request => request.method === 'POST' && path(request).endsWith('/high-scores'))?.body)
     .toMatchObject({ session_id: 'local-test-session', player_name: 'Fullscreen QA', codexes_collected: 18 });
   await page.getByRole('button', { name: 'Play Again', exact: true }).click();
-  if (tracking) await expect.poll(() => tracking.events('game_replay').length).toBe(1);
+  if (tracking) {
+    await expect.poll(() => tracking.events('game_replay').length).toBe(1);
+    expect(tracking.events('game_enter')).toHaveLength(1);
+    expect(tracking.events('game_start')).toHaveLength(1);
+  }
   await expect(page.getByRole('heading', { name: 'The Golden Résumé Reclaimed' })).toHaveCount(0);
-  await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene'));
+  await page.waitForFunction(scene => window.__testGame.scene.isActive(scene), gameEntryScene);
   await expect(exitToggle(page)).toBeVisible();
   await page.getByRole('button', { name: 'Controls', exact: true }).click();
   await expect(guide).toBeVisible();
   await guide.getByRole('button', { name: 'Close keyboard controls' }).click();
-  expect(await page.evaluate(() => window.__testGame.scene.isActive('TitleScene'))).toBe(true);
+  expect(await page.evaluate(scene => window.__testGame.scene.isActive(scene), gameEntryScene)).toBe(true);
   await close(page).click();
   await expect(toggle(page)).toBeVisible();
   await expect(page.locator('.game-hud-strip')).toBeVisible();
-  // The title canvas also has a Begin the Quest action bound to Enter.
-  await page.keyboard.press('Enter');
+  if (legacyIntroEnabled) await page.keyboard.press('Enter');
+  else await toggle(page).click();
   await expect(page.locator('.objective-screen')).toBeVisible();
   await expect(exitToggle(page)).toBeVisible();
   await page.getByRole('button', { name: 'BEGIN JOURNEY', exact: true }).click();
   await ready();
+  if (tracking) {
+    await expect.poll(() => tracking.events('game_start').length).toBe(2);
+    expect(tracking.events('game_enter')).toHaveLength(1);
+  }
   await expect(page.locator('.quest-controls-reminder')).toHaveCount(0);
   expect(await page.evaluate(() => window.__gameBoots)).toBe(1);
 });

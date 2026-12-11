@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockGameApi, observeExperiences } from './helpers/experience.js';
+import { mockGameApi, observeExperiences, gameEntryScene, replayPhase } from './helpers/experience.js';
 
 for (const replayFullscreen of [true, false]) {
   test(`mobile victory sleeps Phaser and Play Again preserves ${replayFullscreen ? 'fullscreen' : 'inline'}`, async ({ page, isMobile }) => {
@@ -42,11 +42,13 @@ for (const replayFullscreen of [true, false]) {
     await expect(overlay).toBeVisible();
     await expect(shell).toHaveAttribute('data-game-fullscreen', 'true');
     expect(await overlay.evaluate(screen => screen.scrollTop)).toBe(0);
-    const registration = overlay.getByRole('button', { name: 'Claim Your Place in History' });
-    await expect(registration).toBeInViewport({ ratio: 1 });
+    const registration = overlay.getByRole('button', { name: 'Record My Run' }).and(overlay.locator('.victory-register-shortcut'));
     expect(await page.evaluate(() => document.activeElement.tagName)).not.toBe('INPUT');
-    await registration.tap();
-    await expect(overlay.getByRole('heading', { name: 'Claim Your Place in History' })).toBeFocused();
+    if (await registration.isVisible()) {
+      await expect(registration).toBeInViewport({ ratio: 1 });
+      await registration.tap();
+      await expect(overlay.getByRole('heading', { name: 'Claim Your Place in History' })).toBeFocused();
+    }
     await expect(overlay.getByLabel('Display name')).toBeInViewport();
     await page.waitForFunction(() => {
       const game = window.__testGame;
@@ -82,11 +84,11 @@ for (const replayFullscreen of [true, false]) {
 
     if (replayFullscreen) await expect(shell).toHaveAttribute('data-game-fullscreen', 'true');
     else await expect(shell).not.toHaveAttribute('data-game-fullscreen', 'true');
-    await expect(shell).toHaveClass(/game-phase-title/);
-    await page.waitForFunction(() => {
+    await expect(shell).toHaveClass(new RegExp(replayPhase));
+    await page.waitForFunction(scene => {
       const game = window.__testGame;
-      return game.scene.isActive('TitleScene') && game.loop.running && game.input.enabled;
-    });
+      return game.scene.isActive(scene) && game.loop.running && game.input.enabled;
+    }, gameEntryScene);
     expect(await page.evaluate(() => window.__testGame.getFrame())).toBeGreaterThan(completedFrame);
     expect(await page.evaluate(() => window.__gameBoots)).toBe(1);
     expect(await page.evaluate(() => window.fullscreenRequests)).toBe(0);
@@ -131,7 +133,7 @@ test('victory audio plays and completes while desktop Phaser frames are suspende
     window.victoryAudioProbe.cue.destroy();
   });
   await page.getByRole('button', { name: 'Play Again', exact: true }).click();
-  await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene') && window.__testGame.loop.running);
+  await page.waitForFunction(scene => window.__testGame.scene.isActive(scene) && window.__testGame.loop.running, gameEntryScene);
   await expect(page.getByRole('button', { name: 'Exit Full Screen', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__gameBoots)).toBe(1);
 });

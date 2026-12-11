@@ -96,24 +96,26 @@ export default function GameHeader({ onActionHover, onActionPress, onPlayGame, o
         <div className="game-header__action-panel mt-8 w-full max-w-4xl overflow-hidden rounded-[30px] border border-amber-200/14 bg-[linear-gradient(180deg,rgba(20,16,12,0.8),rgba(9,12,18,0.92))] px-4 py-5 shadow-[0_24px_80px_rgba(0,0,0,0.35),0_0_30px_rgba(245,158,11,0.08)] backdrop-blur-md sm:px-6 sm:py-6">
           <div className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/45 to-transparent" aria-hidden="true" />
           <div className="game-header__action-shell relative flex flex-col items-center gap-4">
-            <button
-              type="button"
-              onClick={onPressStart}
-              onPointerEnter={onActionHover}
-              onFocus={onActionHover}
-              className="game-header__cta-primary group inline-flex min-h-14 items-center justify-center gap-3 rounded-full border border-amber-200/55 bg-[linear-gradient(135deg,rgba(255,226,154,0.96),rgba(245,158,11,0.92)_44%,rgba(190,24,93,0.84))] px-7 py-3 text-sm font-black uppercase tracking-[0.22em] text-[#150b07] shadow-[0_14px_36px_rgba(190,24,93,0.28),0_0_28px_rgba(251,191,36,0.18)] transition duration-200 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 active:translate-y-px active:scale-[0.985] sm:min-h-16 sm:px-10 sm:text-base"
-              aria-label="Move focus to the Samurai Greg game area and enable game audio"
-              aria-describedby={pressStartHelperId}
-            >
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/12 ring-1 ring-black/10 transition duration-200 group-hover:bg-black/16">
-                <Play size={18} aria-hidden="true" className="translate-x-[1px]" />
-              </span>
-              Press Start
-            </button>
+            {onPressStart && <>
+              <button
+                type="button"
+                onClick={onPressStart}
+                onPointerEnter={onActionHover}
+                onFocus={onActionHover}
+                className="game-header__cta-primary group inline-flex min-h-14 items-center justify-center gap-3 rounded-full border border-amber-200/55 bg-[linear-gradient(135deg,rgba(255,226,154,0.96),rgba(245,158,11,0.92)_44%,rgba(190,24,93,0.84))] px-7 py-3 text-sm font-black uppercase tracking-[0.22em] text-[#150b07] shadow-[0_14px_36px_rgba(190,24,93,0.28),0_0_28px_rgba(251,191,36,0.18)] transition duration-200 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 active:translate-y-px active:scale-[0.985] sm:min-h-16 sm:px-10 sm:text-base"
+                aria-label="Move focus to the Samurai Greg game area and enable game audio"
+                aria-describedby={pressStartHelperId}
+              >
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/12 ring-1 ring-black/10 transition duration-200 group-hover:bg-black/16">
+                  <Play size={18} aria-hidden="true" className="translate-x-[1px]" />
+                </span>
+                Press Start
+              </button>
 
-            <p id={pressStartHelperId} className="game-header__cta-helper text-sm italic tracking-[0.1em] text-amber-100/80 sm:text-[0.95rem]">
-              Begin the interactive résumé quest
-            </p>
+              <p id={pressStartHelperId} className="game-header__cta-helper text-sm italic tracking-[0.1em] text-amber-100/80 sm:text-[0.95rem]">
+                Begin the interactive résumé quest
+              </p>
+            </>}
 
             <ResumeDownloadButtons
               className="w-full"

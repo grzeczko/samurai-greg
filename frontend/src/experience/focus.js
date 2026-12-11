@@ -1,5 +1,4 @@
-export function focusQuestGame() {
-  const target = document.getElementById('quest-section');
+export function focusQuestGame(target = document.getElementById('quest-section')) {
   const area = document.getElementById('quest-game');
   if (!target || !area) return;
   const headerHeight = document.querySelector('.portfolio-nav')?.getBoundingClientRect().height || 0;

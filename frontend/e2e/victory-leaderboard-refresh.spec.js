@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { env } from 'node:process';
 import { expect, test as base } from '@playwright/test';
-import { beginQuest, exitFullscreenQuest, observeExperiences } from './helpers/experience.js';
+import { beginQuest, exitFullscreenQuest, observeExperiences, gameEntryScene, legacyIntroEnabled } from './helpers/experience.js';
 import { openIsolatedLeaderboard } from './helpers/isolated-leaderboard.js';
 
 const test = base.extend({
@@ -245,9 +245,9 @@ test('desktop fullscreen ignores older ranking responses and refreshes after rep
   await expectAuthoritativeRows(victory, latest, 13);
 
   await victory.getByRole('button', { name: 'Play Again' }).click();
-  await page.waitForFunction(() => window.__testGame.scene.isActive('TitleScene'));
+  await page.waitForFunction(scene => window.__testGame.scene.isActive(scene), gameEntryScene);
   await page.locator('#quest-game').focus();
-  await page.keyboard.press('Enter');
+  if (legacyIntroEnabled) await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Begin Journey' }).click();
   await page.waitForFunction(() => window.__leaderboardTestStarts === 2 && window.__testGame.scene.keys.Level1?.isGameActive);
   const nextVictory = await finishSampleRun(page, 110000);
