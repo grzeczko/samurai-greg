@@ -311,7 +311,7 @@ export default function CinematicHome({ lightweight = false, tablet = false }) {
                       onAssetError={mobileIntroFailure} onRendererError={mobileIntroFailure} />
                   </Suspense>
                 </MobileIntroBoundary>
-                <a className="mobile-cinematic-portfolio" href="#cinematic-intro">Portfolio</a>
+                <a className="mobile-cinematic-portfolio" href="#cinematic-intro">Explore More</a>
               </>}
             </div>
           </section>}
