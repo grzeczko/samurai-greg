@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { beginQuest, observeExperiences } from './helpers/experience.js';
+import { beginQuest, observeExperiences, replayPhase } from './helpers/experience.js';
 
 const viewports = [
   [844, 390], [844, 280], [932, 430], [667, 375],
@@ -168,7 +168,7 @@ test('submission error keeps the form available and retry shows only recorded re
   await expect(victory.getByRole('button', { name: 'Record My Run' })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('recorded.png') });
   await victory.getByRole('button', { name: 'Play Again' }).click();
-  await expect(page.locator('.game-phase-title')).toHaveAttribute('data-game-fullscreen', 'true');
+  await expect(page.locator('.' + replayPhase)).toHaveAttribute('data-game-fullscreen', 'true');
 });
 
 test('unranked victory has no registration form or shortcut', async ({ page }, testInfo) => {

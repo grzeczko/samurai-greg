@@ -1,4 +1,9 @@
+import { env } from 'node:process';
 import { expect } from '@playwright/test';
+
+export const legacyIntroEnabled = env.VITE_ENABLE_LEGACY_GAME_INTRO === 'true';
+export const gameEntryScene = legacyIntroEnabled ? 'TitleScene' : 'GameEntryScene';
+export const replayPhase = legacyIntroEnabled ? 'game-phase-title' : 'game-phase-objective';
 
 export const portfolioHero = page => page.locator('.portfolio-opening, .mobile-opening:has(.portfolio-title)');
 export async function primaryDestination(page, name) {

@@ -1,5 +1,5 @@
 import { expect, test, devices } from '@playwright/test';
-import { exitFullscreenQuest, hidden, mockGameApi, observeExperiences } from './helpers/experience.js';
+import { exitFullscreenQuest, hidden, mockGameApi, observeExperiences, legacyIntroEnabled } from './helpers/experience.js';
 
 const play = page => page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Play Game', exact: true });
 const live = page => page.waitForFunction(() => {
@@ -216,7 +216,7 @@ for (const path of ['direct', 'cinematic', 'tablet']) {
         });
         await page.getByRole('button', { name: 'Play Again', exact: true }).click();
         await page.locator('#quest-game').focus();
-        await page.keyboard.press('Enter', { delay: 100 });
+        if (legacyIntroEnabled) await page.keyboard.press('Enter', { delay: 100 });
         await begin.click();
         await live(page);
         expect(await page.evaluate(() => {

@@ -821,7 +821,7 @@ export class Level1 extends Phaser.Scene {
   }
 
   startGame() {
-    if (this.isQuestComplete) {
+    if (this.runTimer.isStarted || this.isQuestComplete) {
       return;
     }
 

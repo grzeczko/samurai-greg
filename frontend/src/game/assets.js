@@ -122,9 +122,9 @@ export const GAME_ASSETS = {
     { key: TEXTURE_KEYS.SAMURAI_SHURIKEN, url: new URL('../../assets/characters/FULL_Samurai 2D Pixel Art v1.2/shuriken.png', import.meta.url).href },
   ],
   audio: [
-    { key: SFX_KEYS.TITLE_BGM, url: new URL('../../assets/music/monkredeysounds-taiko-amp-brams-scene-171340.mp3', import.meta.url).href },
+    { key: SFX_KEYS.TITLE_BGM, legacyIntroOnly: true, url: new URL('../../assets/music/monkredeysounds-taiko-amp-brams-scene-171340.mp3', import.meta.url).href },
     { key: SFX_KEYS.GAME_BGM, url: new URL('../../assets/music/ebunny-samurai-loop-370026.mp3', import.meta.url).href },
-    { key: SFX_KEYS.TITLE_AMBIENT, url: new URL('../../assets/sounds/Fireball_sounds/floraphonic-fireball-whoosh-1-179125.mp3', import.meta.url).href },
+    { key: SFX_KEYS.TITLE_AMBIENT, legacyIntroOnly: true, url: new URL('../../assets/sounds/Fireball_sounds/floraphonic-fireball-whoosh-1-179125.mp3', import.meta.url).href },
     { key: SFX_KEYS.MENU_HOVER, url: new URL('../../assets/sounds/12_Sword_Combat_Sounds/UI_Menu_Grab_Swod.wav', import.meta.url).href },
     { key: SFX_KEYS.MENU_CONFIRM, url: new URL('../../assets/sounds/12_Sword_Combat_Sounds/Sword_Draw.wav', import.meta.url).href },
     { key: SFX_KEYS.JUMP, url: new URL('../../assets/sounds/12_Sword_Combat_Sounds/Whoosh_Weapon_01.wav', import.meta.url).href },
@@ -141,7 +141,7 @@ export const GAME_ASSETS = {
   ],
 };
 
-export function preloadGameAssets(scene) {
+export function preloadGameAssets(scene, { includeLegacyIntro = false } = {}) {
   GAME_ASSETS.spritesheets.forEach(asset => {
     scene.load.spritesheet(asset.key, asset.url, {
       frameWidth: asset.frameWidth,
@@ -154,7 +154,7 @@ export function preloadGameAssets(scene) {
   });
 
   GAME_ASSETS.audio.forEach(asset => {
-    scene.load.audio(asset.key, asset.url);
+    if (!asset.legacyIntroOnly || includeLegacyIntro) scene.load.audio(asset.key, asset.url);
   });
 }
 
