@@ -172,7 +172,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const phaserContainerRef = useRef(null);
   const lastHeroHoverAtRef = useRef(0);
   const pendingRunDeviceRef = useRef(null);
-  const pendingAnalyticsRef = useRef(null);
+  const journeyStartRef = useRef(null);
   const [legacyAnalytics] = useState(createGameAnalytics);
   const questAnalytics = gameAnalytics ?? legacyAnalytics;
   const preserveReplayPresentation = useRef(false);
@@ -183,7 +183,8 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const hallOfFameRequest = useRef(null);
   const mobileDeviceRef = useRef(false);
   const landscapeRef = useRef(true);
-  const [gamePhase, setGamePhase] = useState(integrated || !ENABLE_LEGACY_GAME_INTRO ? 'loading' : 'title');
+  const [phase, setGamePhase] = useState(integrated || !ENABLE_LEGACY_GAME_INTRO ? 'loading' : 'title');
+  const [startingJourney, setStartingJourney] = useState(false);
   const [victoryRevealed, setVictoryRevealed] = useState(false);
   const [replayMobileTitle, setReplayMobileTitle] = useState(false);
   const [fullscreenDismissed, setFullscreenDismissed] = useState(false);
@@ -205,6 +206,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   const [completionLeaderboard, setCompletionLeaderboard] = useState(EMPTY_COMPLETION_LEADERBOARD);
   const [recordState, setRecordState] = useState(EMPTY_RECORD_STATE);
   const { isMobileGameDevice, isLandscape } = useMobileGameDevice();
+  const gamePhase = startingJourney && phase === 'objective' && isMobileGameDevice && !isLandscape
+    ? 'rotate'
+    : phase;
   const victoryVisible = gamePhase === 'complete';
   const mobileReplayTitle = gamePhase === 'title' && replayMobileTitle;
   const canFillViewport = integrated && isMobileGameDevice && isLandscape
@@ -733,7 +737,19 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     };
 
     const handleActualStart = elapsed => {
-      const attempt = pendingAnalyticsRef.current;
+      const attempt = journeyStartRef.current;
+      if (attempt?.dispatched) {
+        preserveReplayPresentation.current = false;
+        setReplayMobileTitle(false);
+        setStartingJourney(false);
+        setGamePhase('playing');
+        const frame = gameFrameRef.current;
+        if (!controlsOpenRef.current) {
+          const target = isFullscreenStage(frame) ? frame : gameAreaRef.current;
+          target?.focus({ preventScroll: true });
+        }
+        if (!integrated) focusGameArea();
+      }
       questAnalytics.start(attempt?.device ?? getDeviceType(), GAME_VERSION, elapsed, attempt ? attempt.token : analytics.token());
     };
     const handleGameAudioToggle = enabled => analytics.track('audio_toggle', { audio_enabled: enabled, experience: 'game' });
@@ -954,7 +970,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     eventBridge.emit('ui:menu-confirm');
   }, []);
 
-  const unlockGameFromGesture = useCallback(() => {
+  const unlockGameFromGesture = useCallback(({ focus = true } = {}) => {
     const game = gameInstanceRef.current;
     if (integrated) authorizeQuestAudio(game?.sound?.context);
     requestMobileFullscreen();
@@ -966,7 +982,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     } else {
       eventBridge.emit('ui:press-start');
     }
-    focusGameArea();
+    if (focus) focusGameArea();
   }, [focusGameArea, requestMobileFullscreen, integrated]);
 
   const handleHeroPressStart = useCallback(() => {
@@ -983,29 +999,31 @@ export default function GameContainer({ integrated = false, active = true, ownsP
   };
 
   const handleBeginJourney = useCallback(() => {
-    requestMobileFullscreen();
+    if (journeyStartRef.current) return;
+    journeyStartRef.current = { device: getDeviceType(), token: analytics.token(), dispatched: false };
+    setStartingJourney(true);
+    // Browser audio and native fullscreen need the trusted click or key activation.
+    unlockGameFromGesture({ focus: false });
+  }, [unlockGameFromGesture]);
 
-    if (isMobileGameDevice && !isLandscape) {
-      setGamePhase('rotate');
-      focusGameArea();
-      return;
-    }
+  useEffect(() => {
+    if (!startingJourney || gamePhase !== 'objective' || !entryReady || rendererLost || controlsOpen || isHallOfFameOpen) return;
+    if (integrated && (!active || !inView)) return;
+    const game = gameInstanceRef.current;
+    const attempt = journeyStartRef.current;
+    if (!attempt || attempt.dispatched || !game?.scene.isActive(ENTRY_SCENE_KEY)) return;
 
-    preserveReplayPresentation.current = false;
-    setReplayMobileTitle(false);
-    setGamePhase('playing');
-    pendingRunDeviceRef.current = getDeviceType();
-    pendingAnalyticsRef.current = { device: pendingRunDeviceRef.current, token: analytics.token() };
+    // Keep one request across rotation and loading. Level1 acknowledges it when gameplay starts.
+    attempt.dispatched = true;
+    pendingRunDeviceRef.current = attempt.device;
     if (ENABLE_LEGACY_GAME_INTRO) {
       eventBridge.emit('objective:begin-journey');
     } else {
-      if (!integrated) questAnalytics.enter('navigation', pendingRunDeviceRef.current);
-      const game = gameInstanceRef.current;
-      game?.scene.stop(ENTRY_SCENE_KEY);
-      game?.scene.start('Level1', { autoStart: true });
+      if (!integrated) questAnalytics.enter('navigation', attempt.device);
+      game.scene.stop(ENTRY_SCENE_KEY);
+      game.scene.start('Level1', { autoStart: true });
     }
-    focusGameArea();
-  }, [focusGameArea, isLandscape, isMobileGameDevice, requestMobileFullscreen, integrated, questAnalytics]);
+  }, [active, controlsOpen, entryReady, gamePhase, integrated, inView, isHallOfFameOpen, questAnalytics, rendererLost, startingJourney]);
 
   const closeHallOfFame = useCallback(() => {
     setIsHallOfFameOpen(false);
@@ -1076,7 +1094,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
 
   const handlePlayAgain = useCallback(() => {
     questAnalytics.replay();
-    pendingAnalyticsRef.current = null;
+    journeyStartRef.current = null;
+    setStartingJourney(false);
+    setEntryReady(false);
     // Desktop fullscreen already deduplicates requests. Keep the title's
     // existing entry behavior if the player later exits that presentation.
     preserveReplayPresentation.current = !desktopFullscreen;
@@ -1251,7 +1271,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
       {integrated && <div className="quest-entry">
         <h2>The Interactive Quest</h2>
         <nav aria-label="Game options">
-          {ENABLE_LEGACY_GAME_INTRO && entryReady && ['objective', 'rotate'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(desktop); }}>View Title Screen</button>}
+          {ENABLE_LEGACY_GAME_INTRO && entryReady && !startingJourney && ['objective', 'rotate'].includes(gamePhase) && <button onClick={() => { setGamePhase('title'); focusGameArea(desktop); }}>View Title Screen</button>}
           <button disabled={!entryReady} onClick={() => {
             analytics.track('leaderboard_view', { leaderboard_view: 'overall', selected_device: 'all' });
             setIsHallOfFameOpen(true);
@@ -1329,7 +1349,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
                 <h2>Preparing the quest…</h2><p>Loading game artwork and sound: {Math.round(loadProgress * 100)}%</p>
               </div>}
               {!gameBootError && gamePhase === 'objective' && (
-                <ObjectiveScreen onBeginJourney={handleBeginJourney} onBeginJourneyGesture={unlockGameFromGesture}
+                <ObjectiveScreen onBeginJourney={handleBeginJourney} startingJourney={startingJourney}
                   showKeyboardGuide={desktop} />
               )}
               {!gameBootError && gamePhase === 'rotate' && (

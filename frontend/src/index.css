@@ -380,11 +380,6 @@ body.game-mobile-viewport-lock {
     inset 0 0 90px rgba(0, 0, 0, 0.72);
 }
 
-.objective-screen--leaving {
-  pointer-events: none;
-  animation: objectiveScreenOut 460ms ease-in both;
-}
-
 .objective-screen__fog,
 .objective-screen__embers {
   position: absolute;
@@ -612,6 +607,7 @@ body.game-mobile-viewport-lock {
 }
 
 .objective-screen__button:disabled {
+  animation: none;
   cursor: wait;
   opacity: 0.72;
 }
@@ -1283,16 +1279,6 @@ body.game-mobile-viewport-lock {
   }
 }
 
-@keyframes objectiveScreenOut {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
-}
-
 @keyframes objectiveTextRise {
   from {
     opacity: 0;
@@ -1339,7 +1325,6 @@ body.game-mobile-viewport-lock {
   .game-hud-strip,
   .game-hud-strip__item,
   .objective-screen,
-  .objective-screen--leaving,
   .objective-screen__fog,
   .objective-screen__embers,
   .objective-screen__header,

@@ -13,12 +13,13 @@ export async function primaryDestination(page, name) {
   if (await menu.isVisible() && await menu.getAttribute('aria-expanded') === 'false') await menu.click();
   return nav.getByRole('link', { name, exact: true });
 }
-export async function observeExperiences(page) {
+export async function observeExperiences(page, { cinematic = true } = {}) {
   // Test-only interception: application builds expose no diagnostic globals.
   for (const [module, marker, replacement] of [
     ['components/GameContainer.jsx', 'gameInstanceRef.current = game;', 'gameInstanceRef.current = game; window.__testGame = game; window.__gameBoots = (window.__gameBoots || 0) + 1;'],
     ['parallax/ParallaxExperience.jsx', 'instance.current = engine;', 'instance.current = engine; window.__testIntro = engine;'],
   ]) {
+    if (!cinematic && module.startsWith('parallax/')) continue;
     await page.route(`**/src/${module}*`, async route => {
       const response = await route.fetch();
       await route.fulfill({ response, body: (await response.text()).replace(marker, replacement) });
