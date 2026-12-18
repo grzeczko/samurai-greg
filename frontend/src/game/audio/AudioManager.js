@@ -175,46 +175,18 @@ class AudioManager {
     if (!started) scene.sound.remove(sound);
   }
 
-  waitForSceneAudioUnlock(scene, timeoutMs = 900) {
-    const sound = scene?.sound;
-
-    if (!sound || !sound.locked) {
-      return Promise.resolve(true);
-    }
-
-    if (typeof sound.once !== 'function') {
-      return Promise.resolve(false);
-    }
-
-    return new Promise((resolve) => {
-      let settled = false;
-      let timeoutId = null;
-
-      const finish = (unlocked) => {
-        if (settled) {
-          return;
-        }
-
-        settled = true;
-
-        if (timeoutId !== null) {
-          window.clearTimeout(timeoutId);
-        }
-
-        if (typeof sound.off === 'function') {
-          sound.off(PHASER_SOUND_UNLOCKED_EVENT, handleUnlock);
-        }
-
-        resolve(unlocked);
+  waitForHtmlAudioUnlock(sound) {
+    if (sound.locked) sound.unlock?.();
+    if (!sound.locked) return Promise.resolve(true);
+    if (!sound.once) return Promise.resolve(false);
+    return new Promise(resolve => {
+      const finish = () => {
+        clearTimeout(timeout);
+        sound.off?.(PHASER_SOUND_UNLOCKED_EVENT, finish);
+        resolve(!sound.locked);
       };
-
-      const handleUnlock = () => finish(true);
-
-      sound.once(PHASER_SOUND_UNLOCKED_EVENT, handleUnlock);
-      timeoutId = window.setTimeout(() => {
-        const contextRunning = sound.context?.state === 'running';
-        finish(!sound.locked || contextRunning);
-      }, timeoutMs);
+      const timeout = setTimeout(finish, 900);
+      sound.once(PHASER_SOUND_UNLOCKED_EVENT, finish);
     });
   }
 
@@ -250,54 +222,35 @@ class AudioManager {
 
   async unlockSceneAudio(scene) {
     const sound = scene?.sound;
-
-    if (!sound || audioPreference.get() !== true) {
-      return false;
-    }
-
-    if (!sound.locked && sound.context?.state !== 'suspended' && sound.context?.state !== 'interrupted') {
-      return true;
-    }
+    if (!sound || audioPreference.get() !== true) return false;
 
     const context = sound.context;
-    if (globalThis.navigator?.userActivation?.isActive) authorizeQuestAudio(context);
+    if (!context) return this.waitForHtmlAudioUnlock(sound);
+    if (context.state === 'closed') return false;
 
-    if (sound.locked && typeof sound.unlock === 'function') {
+    // Phaser's Web Audio unlock() only installs more DOM listeners. Resume
+    // here, within the gesture, even when Phaser already considers itself unlocked.
+    if (context.state !== 'running') {
+      if (globalThis.navigator?.userActivation?.isActive) {
+        authorizeQuestAudio(context);
+        this.warmUpWebAudioContext(context);
+      }
+      let timeout;
       try {
-        sound.unlock();
+        await Promise.race([
+          context.resume(),
+          new Promise(resolve => { timeout = setTimeout(resolve, 900); }),
+        ]);
       } catch {
-        // Browser unlock quirks vary; direct context resume below is the reliable mobile path.
+        // A concurrent resume can still succeed. Check the actual state below.
+      } finally {
+        clearTimeout(timeout);
       }
     }
 
-    if (!context || globalThis.navigator?.userActivation?.isActive) this.warmUpWebAudioContext(context);
-
-    const shouldResumeContext = context
-      && typeof context.resume === 'function'
-      && (context.state === 'suspended' || context.state === 'interrupted');
-
-    if (shouldResumeContext) {
-      try {
-        await context.resume();
-        if (audioPreference.get() !== true || context.state === 'closed') return false;
-
-        if (sound.locked && context.state === 'running') {
-          this.markSceneAudioUnlocked(sound);
-        }
-      } catch {
-        return this.waitForSceneAudioUnlock(scene, 450);
-      }
-    }
-
-    if (sound.locked && context?.state === 'running') {
-      this.markSceneAudioUnlocked(sound);
-    }
-
-    if (sound.locked) {
-      return this.waitForSceneAudioUnlock(scene);
-    }
-
-    return !context || context.state === 'running';
+    if (audioPreference.get() !== true || context.state !== 'running') return false;
+    this.markSceneAudioUnlocked(sound);
+    return true;
   }
 
   ensureMusicTrack(scene, slot, key) {

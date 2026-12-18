@@ -425,6 +425,13 @@ export class Level1 extends Phaser.Scene {
     eventBridge.on('game:pause-restart-checkpoint', this.restartFromCheckpointPause, this);
     this.installPauseInputHandlers();
     this.installGameUnlockRetryHandlers();
+    // A device can start rendering after the gesture request timed out.
+    const onAudioRunning = () => {
+      if (this.pendingGameMusicRetry && this.sound.context.state === 'running') {
+        this.requestGameAudioUnlockAndStart({ force: true });
+      }
+    };
+    this.sound.context?.addEventListener('statechange', onAudioRunning);
     const unsubscribeAudio = audioPreference.subscribe((enabled, gesture) => {
       this.refreshGameSoundHud();
       if (!enabled) {
@@ -436,6 +443,7 @@ export class Level1 extends Phaser.Scene {
       }
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.sound.context?.removeEventListener('statechange', onAudioRunning);
       unsubscribeAudio();
       if (this.isManualPaused) {
         eventBridge.emit('game:pause-change', { paused: false });

@@ -42,7 +42,8 @@ test('production flag, navigation, metadata, downloads and playable fallback', a
     expect(scripts.some(url => /GameContainer-/.test(url))).toBe(false);
     await audio.click();
     await expect(audio).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
-    expect(soundtrackRequests.some(url => url.includes('bamboo-wind'))).toBe(true);
+    // The preference updates before the browser dispatches the media request.
+    await expect.poll(() => soundtrackRequests.some(url => url.includes('bamboo-wind'))).toBe(true);
     expect(soundtrackRequests.every(url => url.includes('bamboo-wind'))).toBe(true);
     await page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game' }).click();
     await expect(audio).toHaveCount(0);

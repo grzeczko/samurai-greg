@@ -742,6 +742,9 @@ export default function GameContainer({ integrated = false, active = true, ownsP
     };
 
     const handleActualStart = elapsed => {
+      // Level1 now owns unlock feedback, including any late device recovery.
+      entryAudioRequest.current = null;
+      setAudioBlocked(false);
       const attempt = journeyStartRef.current;
       if (attempt?.dispatched) {
         preserveReplayPresentation.current = false;
@@ -856,6 +859,7 @@ export default function GameContainer({ integrated = false, active = true, ownsP
         game.events.once(Phaser.Core.Events.READY, () => {
           if (disposed) return;
           soundOwnership.current = audioManager.bindSoundManager(game.sound, !integrated || activeRef.current);
+          if (import.meta.env.DEV) window.__traceGameAudio?.(game, eventBridge, audioManager);
           if (QUEST_DIAGNOSTICS_BUILD) stopDiagnostics = observeQuestGame(game, eventBridge);
           const renderer = game.renderer;
           if (renderer?.type !== Phaser.WEBGL) return;
