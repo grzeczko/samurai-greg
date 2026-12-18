@@ -248,8 +248,12 @@ test('missing soundtrack keeps the preference and chapter navigation available',
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await open(page);
+  const requested = page.waitForRequest('**/missing-bamboo-wind.mp3');
   await toggleAudio(page, isMobile);
-  await expect.poll(async () => (await track(page, 'bamboo-wind'))?.paused, { timeout: 15000 }).toBe(true);
+  await requested;
+  // Mobile releases the failed source, so its URL can disappear before the first poll.
+  await expect.poll(async () => (await mediaState(page)).filter(audio => audio.loop).map(audio => audio.paused),
+    { timeout: 15000 }).toEqual([true]);
   await expect(audioButton(page)).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Darkness Falls', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Darkness Falls', exact: true })).toHaveAttribute('aria-current', 'step');

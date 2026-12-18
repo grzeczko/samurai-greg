@@ -24,34 +24,41 @@ async function output(page) {
         media.loop && !media.paused && !media.muted && media.volume > 0 && media.currentTime > 0).length,
       game: sound?.context?.state === 'running' && samples.some(sample => Math.abs(sample) > 0.0001),
       loops: sound?.getAll().filter(voice => !voice.pendingRemove && voice.isPlaying && voice.loop).map(voice => voice.key),
+      state: sound?.context?.state,
+      locked: sound?.locked,
+      muted: sound?.mute,
       contexts: window.__audioContexts.length,
       paused: window.__testGame?.isPaused,
     };
   });
 }
 
+async function observeAudio(page) {
+  await page.addInitScript(() => {
+    window.__soundtrackMedia = [];
+    window.__audioContexts = [];
+    window.Audio = new Proxy(window.Audio, {
+      construct(Target, args) {
+        const media = new Target(...args);
+        window.__soundtrackMedia.push(media);
+        return media;
+      },
+    });
+    const key = window.AudioContext ? 'AudioContext' : 'webkitAudioContext';
+    window[key] = new Proxy(window[key], {
+      construct(Target, args) {
+        const context = new Target(...args);
+        window.__audioContexts.push(context);
+        return context;
+      },
+    });
+  });
+}
+
 for (const initial of [true, false]) {
   test(`shared audio plays only in the active experience when the story starts ${initial ? 'on' : 'off'}`, async ({ page, isMobile }) => {
     test.setTimeout(100_000);
-    await page.addInitScript(() => {
-      window.__soundtrackMedia = [];
-      window.__audioContexts = [];
-      window.Audio = new Proxy(window.Audio, {
-        construct(Target, args) {
-          const media = new Target(...args);
-          window.__soundtrackMedia.push(media);
-          return media;
-        },
-      });
-      const key = window.AudioContext ? 'AudioContext' : 'webkitAudioContext';
-      window[key] = new Proxy(window[key], {
-        construct(Target, args) {
-          const context = new Target(...args);
-          window.__audioContexts.push(context);
-          return context;
-        },
-      });
-    });
+    await observeAudio(page);
     if (isMobile && !initial) {
       // Exercise WebKit's per-element authorization on the mobile remount,
       // where the previous cinematic media elements have already been released.
@@ -224,3 +231,82 @@ for (const initial of [true, false]) {
     }
   });
 }
+
+test('game audio recovers from a denied or stalled Web Audio resume on the original context', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium' || legacyIntroEnabled, 'Exercise Chromium Web Audio on direct game entry');
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await observeAudio(page);
+  await mockGameApi(page);
+  await observeExperiences(page);
+  await page.addInitScript(() => {
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = function () {
+      if (window.blockResume === 'deny') return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'));
+      if (window.blockResume === 'stall') return new Promise(() => {});
+      window.resumeActivation = navigator.userActivation.isActive;
+      return resume.call(this);
+    };
+  });
+  await page.goto('/');
+  await storyAudio(page).click();
+  await expect.poll(() => output(page)).toMatchObject({ cinematic: 1 });
+  const play = page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('button', { name: 'Play Game', exact: true });
+  await play.click();
+  await expect(begin(page)).toBeVisible();
+  await page.evaluate(async () => {
+    window.blockResume = 'deny';
+    await window.__testGame.sound.context.suspend();
+  });
+  await begin(page).click();
+  await expect(gameAudio(page)).toHaveAttribute('aria-pressed', 'true');
+  const retry = page.getByRole('button', { name: 'Enable audio', exact: true });
+  const playing = { cinematic: 0, state: 'running', locked: false, muted: false, game: true, loops: ['sfx-game-bgm'], contexts: 1 };
+  await expect(retry).toBeVisible({ timeout: 4000 });
+  expect(await output(page)).toMatchObject({ state: 'suspended', game: false, loops: [] });
+  await page.evaluate(() => { window.blockResume = null; });
+  await retry.click();
+  await expect.poll(() => output(page)).toMatchObject(playing);
+  await expect(retry).toBeHidden();
+
+  await gameAudio(page).press('Space');
+  await page.evaluate(async () => {
+    window.__testGame.sound.locked = true;
+    window.blockResume = 'stall';
+    window.resumeActivation = null;
+    await window.__testGame.sound.context.suspend();
+  });
+  await gameAudio(page).press('Space');
+  await expect(retry).toBeVisible({ timeout: 4000 });
+  expect(await output(page)).toMatchObject({ state: 'suspended', game: false, loops: [] });
+  await page.evaluate(() => { window.blockResume = null; });
+  await gameAudio(page).press('Space');
+  await gameAudio(page).press('Space');
+  await expect.poll(() => output(page)).toMatchObject(playing);
+  expect(await page.evaluate(() => window.resumeActivation)).toBe(true);
+  await expect(retry).toBeHidden();
+
+  // The device may recover after the original promise has timed out.
+  await gameAudio(page).press('Space');
+  await page.evaluate(async () => {
+    window.blockResume = 'stall';
+    await window.__testGame.sound.context.suspend();
+  });
+  await gameAudio(page).press('Space');
+  await expect(retry).toBeVisible({ timeout: 4000 });
+  await page.evaluate(() => {
+    window.blockResume = null;
+    return AudioContext.prototype.resume.call(window.__testGame.sound.context);
+  });
+  await expect.poll(() => output(page)).toMatchObject(playing);
+  await expect(retry).toBeHidden();
+
+  for (let trip = 0; trip < 2; trip++) {
+    await exitFullscreenQuest(page);
+    await page.getByRole('navigation', { name: 'Game options' }).getByRole('button', { name: 'Replay Intro', exact: true }).click();
+    await expect.poll(() => output(page)).toMatchObject({ cinematic: 1, game: false, loops: [], state: 'suspended' });
+    await play.click();
+    await expect.poll(() => output(page)).toMatchObject(playing);
+  }
+  expect(errors).toEqual([]);
+});

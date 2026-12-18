@@ -32,3 +32,19 @@ VITE_GA_MOCK=true npm run test:e2e -- shared-audio.spec.js \
 ```
 
 The playback test reads the cinematic media clock and PCM samples after Phaser's master output. Mobile projects use browser emulation. Verify native iOS audio interruptions and hardware volume on a physical device.
+
+## Chromebook playback check
+
+Phaser can report an unlocked sound manager while Web Audio is still suspended. The game now checks that the context is running before starting a cue. A failed resume or a wait longer than 900 ms brings back **Enable audio**. A new gesture can retry immediately. If the device resumes later, only the active scene can start its pending cue, and only while sound remains enabled.
+
+1. On the affected Chromebook, note the Chrome version and whether the cinematic is audible on the live site. In DevTools under **Application → Local storage**, check only `samurai-greg-audio` and `samurai-greg-audio-settings`. Record any zero volume values, including `masterVolume`. Keep the settings intact. A local origin has separate preferences and site permissions.
+2. On a trusted network, run the following from `frontend` on the development machine. Replace `LAN_IP` with that machine’s private network address.
+
+   ```sh
+   VITE_PARALLAX_INTRO=true VITE_HIGH_SCORES_API_URL=/api/high-scores npm run dev -- --host LAN_IP --port 5192 --strictPort
+   ```
+
+3. Open `http://LAN_IP:5192/?audioDebug=1` on the Chromebook. Open DevTools Console, enable **Preserve log**, and reload. Turn sound on, confirm cinematic playback, choose **Play Game**, then **Begin Journey**. Wait two seconds. Toggle game audio off and on, waiting two seconds after each change. Try **Enable audio** if shown, switch tabs and return. On a touchscreen, repeat with a tap and a mouse click.
+4. Save the `[audioDebug]` lines and any surrounding media errors. Note when sound was audible. Stop Vite with Ctrl+C. The trace runs only in development and writes only to the console.
+
+Check for `sfx-game-bgm` with a positive duration in `game:entry-ready`. Compare `gameContext`, `gameState`, `clock`, `locked`, `muted`, `mix`, `voices` and `peak` in the output samples. A suspended state or a resume error points to engine recovery or [Chrome playback policy](https://developer.chrome.com/blog/autoplay). A running clock with zero output warrants checking the mix and decoded cues. Repeated nonzero peaks mean Phaser is producing samples. If the speakers are silent, check site sound permission, [Chromebook output selection](https://support.google.com/chromebook/answer/10045949?hl=en), and any managed policies with the administrator.
